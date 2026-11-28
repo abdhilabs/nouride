@@ -12,7 +12,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BUILT_IN_CLIS, type CliRow } from "@nouride/acp";
 import type { Client } from "@nouride/cli-kit";
-import { installCli, scriptInstall } from "../../../cli/src/commands/agents-install.ts";
+import type { CliJobView } from "@nouride/wire";
+import { installCli } from "../../../cli/src/commands/agents-install.ts";
+import { scriptInstall } from "@/modules/external-agents/script-install.ts";
 import { plain } from "../cli-harness.ts";
 
 const of = (id: string) => BUILT_IN_CLIS.find((row) => row.id === id)!;
@@ -106,7 +108,7 @@ describe("the install, run for real against a stand-in installer", () => {
   });
 });
 
-describe("`nouride agents install`", () => {
+describe("`nouride agents install`, following the daemon's job", () => {
   let lines: string[] = [];
   let spies: ReturnType<typeof spyOn>[] = [];
   class Exit extends Error {
@@ -128,44 +130,36 @@ describe("`nouride agents install`", () => {
     for (const spy of spies) spy.mockRestore();
   });
 
-  /** A daemon whose scan says `installed` before the install and `after` once it ran; each install's words kept. */
-  function daemon(installed: boolean, after: boolean) {
-    const ran: string[][] = [];
+  const job = (over: Partial<CliJobView>): CliJobView => ({ cli: "antigravity", action: "install", phase: "installing", changed: true, output: [], lines: 0, startedAt: 0, ...over });
+
+  function daemon(reads: CliJobView[]) {
+    const posted: string[] = [];
     const client = {
-      get: async () => ({ room: { enough: true, bytes: 0, needs: 0 }, clis: [{ id: "antigravity", name: "Antigravity", command: "agy", install: "", login: true, installed: ran.length > 0 ? after : installed, version: "1.5.18" }] }),
+      get: async (path: string) => (path.endsWith("/job") ? { job: reads.shift() ?? null } : { room: { enough: true, bytes: 0, needs: 0 }, clis: [{ id: "antigravity", name: "Antigravity", command: "agy", install: "", login: true, installed: false }] }),
+      post: async (path: string) => (posted.push(path), { job: reads.shift() ?? null }),
     } as unknown as Client;
-    return { client, ran, install: async (command: readonly string[], exitCode = 0) => (ran.push([...command]), { exitCode, shared: exitCode === 0 ? { ok: true } : null }) };
+    return { client, posted };
   }
+  const pause = async () => {};
 
-  test("runs the maker's script as `tools run` installs, and says it is there for every agent", async () => {
-    const { client, ran, install } = daemon(false, true);
-    await installCli(client, ["antigravity"], install);
-    expect(ran).toEqual([scriptInstall(of("antigravity") as CliRow & { script: NonNullable<CliRow["script"]> })]);
-    expect(lines.join("\n")).toContain("Antigravity 1.5.18 is installed for every agent");
+  test("asks the daemon to install it, prints how it goes, and says it is there for every agent", async () => {
+    const { client, posted } = daemon([job({}), job({ phase: "checking", output: ["downloaded"], lines: 1 }), job({ phase: "done", output: ["downloaded"], lines: 1, version: "1.5.18" })]);
+    await installCli(client, ["antigravity"], pause);
+    expect(posted).toEqual(["/external-clis/antigravity/install"]);
+    expect(lines).toEqual(["installing Antigravity", "downloaded", "checking that Antigravity runs where the agents run it", "✓ Antigravity 1.5.18 is installed for every agent. Sign in to it on the Models page."]);
   });
 
-  test("installed already: nothing is run", async () => {
-    const { client, ran, install } = daemon(true, true);
-    await installCli(client, ["antigravity"], install);
-    expect(ran).toEqual([]);
-    expect(lines.join("\n")).toContain("Antigravity is installed already, at 1.5.18");
+  test("installed already: said so", async () => {
+    const { client } = daemon([job({ phase: "done", changed: false, version: "1.5.18" })]);
+    await installCli(client, ["antigravity"], pause);
+    expect(lines).toEqual(["✓ Antigravity is installed already, at 1.5.18"]);
   });
 
-  test("an installer that did not finish, or a CLI not found after it, fails and says which", async () => {
-    const failed = daemon(false, false);
-    await expect(installCli(failed.client, ["antigravity"], (command) => failed.install(command, 1))).rejects.toThrow("exit 1");
+  test("a failed install exits 1 with the daemon's reason; a CLI it does not know is a usage error", async () => {
+    const { client, posted } = daemon([job({ phase: "failed", problem: "Antigravity's installer did not finish (exit 1)" })]);
+    await expect(installCli(client, ["antigravity"], pause)).rejects.toThrow("exit 1");
     expect(lines.join("\n")).toContain("Antigravity's installer did not finish (exit 1)");
-    lines = [];
-    const missing = daemon(false, false);
-    await expect(installCli(missing.client, ["antigravity"], missing.install)).rejects.toThrow("exit 1");
-    expect(lines.join("\n")).toContain("`agy` does not run where the agents run it");
-  });
-
-  test("an npm one is pointed at the install it has, and one not built in is refused, with nothing run", async () => {
-    const { client, ran, install } = daemon(false, true);
-    await expect(installCli(client, ["claude-code"], install)).rejects.toThrow("exit 1");
-    expect(lines.join("\n")).toContain("nouride tools run -- npm i -g @agentclientprotocol/claude-agent-acp");
-    await expect(installCli(client, ["vim"], install)).rejects.toThrow("exit 2");
-    expect(ran).toEqual([]);
+    await expect(installCli(client, ["vim"], pause)).rejects.toThrow("exit 2");
+    expect(posted).toEqual(["/external-clis/antigravity/install"]);
   });
 });

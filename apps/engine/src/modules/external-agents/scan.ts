@@ -36,6 +36,8 @@ export interface ScannedCli {
   standing?: CliVersionView;
   /** What it runs on, the CLI itself first (`parts.ts`); absent where nothing of it could be read. */
   parts?: CliPart[];
+  /** Nouride installs it itself, from its card: a package, or its maker's script. Absent: some other way. */
+  installs?: true;
 }
 
 /**
@@ -72,6 +74,8 @@ export async function scanCli(row: CliRow, run: typeof runCommand = runCommand, 
     ...(row.loginNote ? { loginNote: row.loginNote } : {}),
     ...(row.package ? { package: row.package } : {}),
     ...(row.tested ? { tested: row.tested } : {}),
+    // A package, or its maker's script: what the card's Install runs (`cli-jobs.ts`). Another way is a person's to run.
+    ...(row.package || row.script ? { installs: true as const } : {}),
   };
   try {
     const out = await run([row.command, ...row.versionArgs], { cwd: "/", env, timeoutMs: 20_000, maxOutputBytes: 8192 });

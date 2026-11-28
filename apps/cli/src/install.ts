@@ -8,7 +8,6 @@
  */
 
 import type { Locate } from "@nouride/cli-kit";
-import type { InstallShared } from "./commands/agents-update.ts";
 
 /** A command that works on the install itself, given the arguments after its name. */
 type Local = (args: string[]) => Promise<void>;
@@ -24,8 +23,6 @@ export interface Install {
   start(): Promise<void>;
   /** `nouride stop`: signal the running daemon and wait for it to go. */
   stop(): Promise<void>;
-  /** A program installed for every agent, as `nouride tools run` does: what `agents install` and `agents update` install a coding CLI with. */
-  installShared: InstallShared;
   setup: Local;
   service: Local;
   doctor: Local;

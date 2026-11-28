@@ -143,14 +143,3 @@ export interface TurnSummary {
   usd: number | null;
   cause?: TurnCause;
 }
-
-/** What checking a coding CLI after an update found (`external-agents/cli-update.ts`). */
-export interface UpdateChecked {
-  cli: string;
-  passed: boolean;
-  /** The version its handshake gave, where it started. */
-  version?: string;
-  problem?: string;
-  /** The version before: the last that passed, offered back. */
-  before?: string;
-}

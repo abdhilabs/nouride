@@ -51,6 +51,10 @@ export interface CliAccountsView {
   canLogin: boolean;
   loginNote?: string;
   accounts: CliAccountView[];
+  /** Nouride installs it itself, from its card: a package, or its maker's script. */
+  installs?: true;
+  /** Its version failed its check and this one passed before it: offered back. */
+  wayBack?: string;
 }
 
 export interface AccountsDeps {
@@ -158,6 +162,7 @@ export class CliAccounts {
         canLogin: Boolean(row.sharedLogin ?? row.login?.length),
         ...(row.loginNote ? { loginNote: row.loginNote } : {}),
         accounts,
+        ...(scan?.installs ? { installs: true as const } : {}),
       });
     }
     return views;

@@ -4,6 +4,7 @@ import type {
   CatalogDraft,
   AgentDeleted,
   AgentDeletion,
+  CliJobView,
   CliLoginView,
   CliRoom,
   MissionView as WireMissionView,
@@ -479,6 +480,11 @@ export interface MissionDeletedResponse {
 export interface ExternalClisResponse {
   room: CliRoom;
   clis: ScannedCli[];
+}
+
+/** `POST /external-clis/:cli/install|update` and `GET /external-clis/:cli/job`: a coding CLI's install or update. */
+export interface CliJobResponse {
+  job: CliJobView | null;
 }
 
 /** `POST /agents/:id/cli/login`, and `…/answer` — the sign-in as the terminal shows it. */

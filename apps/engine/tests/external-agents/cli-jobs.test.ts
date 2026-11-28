@@ -1,0 +1,361 @@
+/**
+ * A coding CLI installed or updated by the daemon, as a job: what the card's Install and
+ * Update buttons start and `nouride agents install|update` follow. An update waits until no turn runs in the CLI, installs
+ * through the shared tools folder, then checks; an install runs the package or the maker's script, then scans. One job
+ * per CLI, its start and end audited with who asked, admin only, and the daemon's proxy settings reach the installer.
+ */
+
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Hono } from "hono";
+import { BUILT_IN_CLIS, type CliRow } from "@nouride/acp";
+import type { LoadedAgent } from "@nouride/shared";
+import { openDatabase, type SqliteDb } from "@nouride/runtime";
+import { CliJobs, type CliJobsHost, type InstallShared, type JobClock } from "@/modules/external-agents/cli-jobs.ts";
+import type { ScannedCli } from "@/modules/external-agents/scan.ts";
+import type { UpdateChecked } from "@/modules/external-agents/cli-update.ts";
+import { scriptInstall } from "@/modules/external-agents/script-install.ts";
+import { runShared } from "@/modules/toolchain/run-shared.ts";
+import { migrate } from "@/db/index.ts";
+import { AuditLog } from "@/commons/audit.store.ts";
+import { UserStore } from "@/modules/users/users.store.ts";
+import { DEFAULT_CONFIG } from "@/modules/config/defaults.ts";
+import { mountControlRoutes } from "@/modules/web/control/index.ts";
+import type { ControlDeps } from "@/modules/web/control/types.ts";
+import { cheapPasswords } from "../helpers.ts";
+import { eventually } from "../wait.ts";
+
+const of = (id: string) => BUILT_IN_CLIS.find((row) => row.id === id)!;
+const agent = (id: string, cli: string) => ({ config: { id, external: { cli } } }) as unknown as LoadedAgent;
+const PKG = "@agentclientprotocol/claude-agent-acp";
+const CLAUDE_SCAN: ScannedCli = { id: "claude-code", name: "Claude Code", command: "claude-agent-acp", install: "", login: true, installed: true, version: "0.95.0", package: PKG, tested: { lowest: "0.95.0", highest: "0.100.0" }, standing: { standing: "update", offer: "0.100.0" }, installs: true };
+
+interface Box {
+  host: CliJobsHost;
+  order: string[];
+  audited: { action: string; actor: string; details?: Record<string, unknown> }[];
+  clock: JobClock;
+  /** What the next installs exit with and print. */
+  exits: number[];
+  /** Hold answers: how many turns still run, one per hold asked. */
+  busy: number[];
+  scans: ScannedCli[][];
+  checked: UpdateChecked;
+}
+
+function box(first: ScannedCli[] = [CLAUDE_SCAN]): Box {
+  let now = 0;
+  const b: Box = {
+    order: [],
+    audited: [],
+    exits: [],
+    busy: [],
+    scans: [first],
+    checked: { cli: "claude-code", passed: true, version: "0.100.0", before: "0.95.0" },
+    clock: { now: () => now, pause: async (ms) => void (b.order.push(`wait ${ms}`), (now += ms)) },
+    host: undefined as unknown as CliJobsHost,
+  };
+  const install: InstallShared = async (command, onOutput) => {
+    b.order.push(`install ${command.join(" ")}`);
+    onOutput("added 3 packages\nin 2s");
+    onOutput("\n");
+    const code = b.exits.shift() ?? 0;
+    return { exitCode: code, shared: code === 0 ? { ok: true } : null };
+  };
+  b.host = {
+    row: (id) => BUILT_IN_CLIS.find((row) => row.id === id),
+    // The first scan is the one before; every later one, the next in line, else the last.
+    scan: async () => (b.order.push("scan"), b.scans.length > 1 ? b.scans.shift()! : b.scans[0]!),
+    updates: {
+      hold: async (cli) => (b.order.push(`hold ${cli}`), b.busy.shift() ?? 0),
+      release: (cli) => void b.order.push(`release ${cli}`),
+      check: async (cli, agents) => (b.order.push(`check ${cli} ${agents.map((one) => one.config.id).join(",")}`), b.checked),
+    },
+    install,
+    audit: { record: (entry) => void b.audited.push(entry as Box["audited"][number]) },
+  };
+  return b;
+}
+
+const ended = async (jobs: CliJobs, cli: string) => {
+  await eventually(() => ["done", "failed"].includes(jobs.view(cli)?.phase ?? ""), 4_000, `${cli}'s job to end`);
+  return jobs.view(cli)!;
+};
+const AGENTS = () => [agent("nix", "claude-code"), agent("kuro", "codex")];
+
+describe("an update, as a job", () => {
+  test("waits while a turn runs, installs what is on offer, then checks: in that order, its phases said as it goes", async () => {
+    const b = box();
+    b.busy = [1, 1, 0];
+    b.scans.push([{ ...CLAUDE_SCAN, version: "0.100.0" }]);
+    const jobs = new CliJobs(b.host, b.clock);
+    const started = await jobs.update("claude-code", undefined, "admin:mira", AGENTS);
+    expect("status" in started).toBe(false);
+    expect(started).toMatchObject({ cli: "claude-code", action: "update", phase: "waiting", to: "0.100.0", from: "0.95.0", changed: true });
+    const job = await ended(jobs, "claude-code");
+    expect(b.order).toEqual(["scan", "hold claude-code", "wait 2000", "hold claude-code", "wait 2000", "hold claude-code", `install npm install -g ${PKG}@0.100.0`, "check claude-code nix,kuro", "scan"]);
+    expect(job).toMatchObject({ phase: "done", version: "0.100.0", output: ["added 3 packages", "in 2s"], lines: 2 });
+  });
+
+  test("its phases move from waiting to installing to checking", async () => {
+    const b = box();
+    const seen: string[] = [];
+    const jobs: CliJobs = new CliJobs({
+      ...b.host,
+      updates: { ...b.host.updates, hold: async (cli): Promise<number> => (seen.push(jobs.view(cli)!.phase), 0), check: async (cli) => (seen.push(jobs.view(cli)!.phase), b.checked) },
+      install: async (command, onOutput) => (seen.push(jobs.view("claude-code")!.phase), b.host.install!(command, onOutput)),
+    }, b.clock);
+    await jobs.update("claude-code", undefined, "admin:mira", AGENTS);
+    await ended(jobs, "claude-code");
+    expect(seen).toEqual(["waiting", "installing", "checking"]);
+  });
+
+  test("a second press while one runs gets that job back, and starts nothing", async () => {
+    const b = box();
+    let letGo = () => {};
+    const jobs = new CliJobs({ ...b.host, updates: { ...b.host.updates, hold: () => new Promise<number>((resolve) => (letGo = () => resolve(0))) } }, b.clock);
+    const first = await jobs.update("claude-code", undefined, "admin:mira", AGENTS);
+    const again = await jobs.update("claude-code", "0.99.0", "admin:other", AGENTS);
+    const install = await jobs.install("claude-code", "admin:other");
+    expect(again).toEqual(first);
+    expect(install).toEqual(first);
+    letGo();
+    await ended(jobs, "claude-code");
+    expect(b.order.filter((step) => step.startsWith("install"))).toEqual([`install npm install -g ${PKG}@0.100.0`]);
+    expect(b.audited.filter((entry) => entry.details?.stage === "started")).toHaveLength(1);
+  });
+
+  test("its start and its end are audited as cli_updated, with who asked", async () => {
+    const b = box();
+    b.scans.push([{ ...CLAUDE_SCAN, version: "0.100.0" }]);
+    const jobs = new CliJobs(b.host, b.clock);
+    await jobs.update("claude-code", undefined, "admin:mira", AGENTS);
+    await ended(jobs, "claude-code");
+    expect(b.audited).toEqual([
+      { action: "cli_updated", actor: "admin:mira", details: { cli: "claude-code", stage: "started", to: "0.100.0", from: "0.95.0" } },
+      { action: "cli_updated", actor: "admin:mira", details: { cli: "claude-code", stage: "done", to: "0.100.0", from: "0.95.0", version: "0.100.0" } },
+    ]);
+  });
+
+  test("a failed check: failed, the way back named, said in plain words, and audited so", async () => {
+    const b = box();
+    b.checked = { cli: "claude-code", passed: false, problem: "Claude Code 0.100.0 did not pass Nouride's check: it no longer offers steering", before: "0.95.0" };
+    const jobs = new CliJobs(b.host, b.clock);
+    await jobs.update("claude-code", undefined, "admin:mira", AGENTS);
+    const job = await ended(jobs, "claude-code");
+    expect(job).toMatchObject({ phase: "failed", wayBack: "0.95.0", problem: b.checked.problem, plain: "Claude Code 0.100.0 does not work with this Nouride, so its agents cannot answer. Go back to 0.95.0." });
+    expect(b.audited.at(-1)).toMatchObject({ action: "cli_updated", details: { stage: "failed", wayBack: "0.95.0" } });
+  });
+
+  test("an install that does not finish lets the CLI go as it was, and nothing is checked", async () => {
+    const b = box();
+    b.exits = [1];
+    const jobs = new CliJobs(b.host, b.clock);
+    await jobs.update("claude-code", undefined, "admin:mira", AGENTS);
+    const job = await ended(jobs, "claude-code");
+    expect(b.order.slice(-2)).toEqual([`install npm install -g ${PKG}@0.100.0`, "release claude-code"]);
+    expect(job).toMatchObject({ phase: "failed", problem: `installing ${PKG}@0.100.0 did not finish (exit 1)` });
+    expect(job.wayBack).toBeUndefined();
+  });
+
+  test("a turn that keeps running ten minutes: let go, nothing installed", async () => {
+    const b = box();
+    b.busy = Array.from({ length: 400 }, () => 1);
+    const jobs = new CliJobs(b.host, b.clock);
+    await jobs.update("claude-code", undefined, "admin:mira", AGENTS);
+    const job = await ended(jobs, "claude-code");
+    expect(b.order.some((step) => step.startsWith("install"))).toBe(false);
+    expect(b.order.at(-1)).toBe("release claude-code");
+    // Ten minutes of two-second waits, and no more: the limit is not loosened.
+    expect(b.order.filter((step) => step === "wait 2000")).toHaveLength(300);
+    expect(job.plain).toBe("An agent on Claude Code kept working for ten minutes, so nothing was installed. Try again when it is done.");
+  });
+
+  test("the way back is the same with the version named; a version that is not one is refused", async () => {
+    const b = box();
+    const jobs = new CliJobs(b.host, b.clock);
+    await jobs.update("claude-code", "0.95.1", "admin:mira", AGENTS);
+    await ended(jobs, "claude-code");
+    expect(b.order).toContain(`install npm install -g ${PKG}@0.95.1`);
+    for (const bad of ["latest", "file:../x", "0.95.1 --foo"]) expect(await jobs.update("codex", bad, "admin:mira", AGENTS)).toMatchObject({ status: 400 });
+  });
+
+  test("at the version already, or with nothing newer on offer: nothing installed, a hold a cut-off run left let go, nothing audited", async () => {
+    const b = box([{ ...CLAUDE_SCAN, version: "0.107.0", standing: { standing: "newer" } }]);
+    const jobs = new CliJobs(b.host, b.clock);
+    expect(await jobs.update("claude-code", undefined, "admin:mira", AGENTS)).toMatchObject({ phase: "done", changed: false, to: "0.107.0" });
+    expect(b.order).toEqual(["scan", "release claude-code"]);
+    expect(b.audited).toEqual([]);
+  });
+
+  test("refused before anything starts: not there, not installed, no package", async () => {
+    const b = box([{ ...CLAUDE_SCAN, installed: false }, { ...CLAUDE_SCAN, id: "cursor", name: "Cursor CLI", package: undefined } as ScannedCli]);
+    b.scans = [[{ ...CLAUDE_SCAN, installed: false }, { ...CLAUDE_SCAN, id: "cursor", name: "Cursor CLI", package: undefined } as unknown as ScannedCli]];
+    const jobs = new CliJobs(b.host, b.clock);
+    expect(await jobs.update("nope", undefined, "admin:mira", AGENTS)).toMatchObject({ status: 404 });
+    expect(await jobs.update("claude-code", undefined, "admin:mira", AGENTS)).toMatchObject({ status: 400, why: "not-installed" });
+    expect(await jobs.update("cursor", undefined, "admin:mira", AGENTS)).toMatchObject({ status: 400 });
+    expect(b.order.filter((step) => step !== "scan")).toEqual([]);
+  });
+
+  test("an ended job is shown for ten minutes, then no longer", async () => {
+    let now = 0;
+    const b = box();
+    const jobs = new CliJobs(b.host, { now: () => now, pause: async () => {} });
+    await jobs.update("claude-code", undefined, "admin:mira", AGENTS);
+    await ended(jobs, "claude-code");
+    now = 10 * 60_000;
+    expect(jobs.view("claude-code")?.phase).toBe("done");
+    now = 10 * 60_000 + 1;
+    expect(jobs.view("claude-code")).toBeNull();
+  });
+});
+
+describe("an install, as a job", () => {
+  const NONE: ScannedCli[] = [{ id: "antigravity", name: "Antigravity", command: "agy", install: "", login: true, installed: false, installs: true }, { ...CLAUDE_SCAN, installed: false }];
+  const THERE: ScannedCli[] = [{ ...NONE[0]!, installed: true, version: "1.5.18" }, { ...CLAUDE_SCAN, version: "0.107.0" }];
+
+  test("a maker's script, run as `tools run` installs, then scanned: there for every agent, and audited as cli_installed", async () => {
+    const b = box(NONE);
+    b.scans.push(THERE);
+    const jobs = new CliJobs(b.host, b.clock);
+    expect(await jobs.install("antigravity", "admin:mira")).toMatchObject({ action: "install", phase: "installing", changed: true });
+    const job = await ended(jobs, "antigravity");
+    expect(b.order).toEqual(["scan", `install ${scriptInstall({ ...of("antigravity"), script: of("antigravity").script! }).join(" ")}`, "scan"]);
+    expect(job).toMatchObject({ phase: "done", version: "1.5.18" });
+    expect(b.audited.map((entry) => [entry.action, entry.actor, entry.details?.stage])).toEqual([["cli_installed", "admin:mira", "started"], ["cli_installed", "admin:mira", "done"]]);
+  });
+
+  test("an npm one by its package, the newest out", async () => {
+    const b = box(NONE);
+    b.scans.push(THERE);
+    const jobs = new CliJobs(b.host, b.clock);
+    await jobs.install("claude-code", "admin:mira");
+    expect(await ended(jobs, "claude-code")).toMatchObject({ phase: "done", version: "0.107.0" });
+    expect(b.order).toContain(`install npm install -g ${PKG}`);
+  });
+
+  test("an installer that did not finish, or a CLI not found after it, fails and says which", async () => {
+    const b = box(NONE);
+    b.exits = [1];
+    const jobs = new CliJobs(b.host, b.clock);
+    await jobs.install("antigravity", "admin:mira");
+    expect(await ended(jobs, "antigravity")).toMatchObject({ phase: "failed", problem: "Antigravity's installer did not finish (exit 1)", plain: "The install did not finish. Nothing was set up for the agents." });
+    await jobs.install("antigravity", "admin:mira");
+    const job = await ended(jobs, "antigravity");
+    expect(job.problem).toContain("`agy` does not run where the agents run it");
+    expect(b.audited.filter((entry) => entry.details?.stage === "failed")).toHaveLength(2);
+  });
+
+  test("installed already: nothing run, nothing audited; a CLI it cannot install, or does not know, refused", async () => {
+    const b = box(THERE);
+    const jobs = new CliJobs({ ...b.host, row: (id) => (id === "mine" ? ({ id: "mine", name: "Mine", install: "make install", command: "mine" } as CliRow) : b.host.row(id)) }, b.clock);
+    expect(await jobs.install("antigravity", "admin:mira")).toMatchObject({ phase: "done", changed: false, version: "1.5.18" });
+    expect(await jobs.install("mine", "admin:mira")).toMatchObject({ status: 400, why: "other-way" });
+    expect(await jobs.install("vim", "admin:mira")).toMatchObject({ status: 404 });
+    expect(b.order.some((step) => step.startsWith("install"))).toBe(false);
+    expect(b.audited).toEqual([]);
+  });
+});
+
+describe("the installer, run by the daemon for real", () => {
+  let root: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "nr-cli-jobs-"));
+    mkdirSync(join(root, "bin"), { recursive: true });
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  test("the daemon's proxy settings reach it, and its lines reach the job (hosted pods reach npm only through a proxy)", async () => {
+    // A stand-in npm first on the PATH the install is given: it prints what it was handed.
+    const npm = join(root, "bin", "npm");
+    writeFileSync(npm, '#!/bin/sh\necho "https=$HTTPS_PROXY lower=$https_proxy no=$NO_PROXY home=$HOME"\necho "installing $3"\n');
+    chmodSync(npm, 0o755);
+    const from = { HTTPS_PROXY: "http://egress-proxy:8888", https_proxy: "http://egress-proxy:8888", NO_PROXY: "localhost,127.0.0.1", SECRET_TOKEN: "never-passed" };
+    const b = box([{ id: "antigravity", name: "Antigravity", command: "agy", install: "", login: true, installed: false }, { ...CLAUDE_SCAN, installed: false }]);
+    b.scans.push([{ ...CLAUDE_SCAN, version: "0.107.0" }]);
+    const jobs = new CliJobs({ ...b.host, install: (command, onOutput) => runShared(root, command, { from, onOutput: (_stream, text) => onOutput(text) }) }, b.clock);
+    await jobs.install("claude-code", "admin:mira");
+    const job = await ended(jobs, "claude-code");
+    expect(job.phase).toBe("done");
+    expect(job.output).toEqual([`https=http://egress-proxy:8888 lower=http://egress-proxy:8888 no=localhost,127.0.0.1 home=${join(root, "home")}`, `installing ${PKG}`]);
+    expect(job.output.join("\n")).not.toContain("never-passed");
+  });
+
+  test("with no proxy set, none is made up", async () => {
+    const out = join(root, "env.txt");
+    const ran = await runShared(root, ["sh", "-c", `env > ${out}`], { from: { LANG: "C.UTF-8" } });
+    expect(ran.exitCode).toBe(0);
+    expect(readFileSync(out, "utf8")).not.toMatch(/proxy=/i);
+  });
+});
+
+describe("the job's routes", () => {
+  const TOKEN = "control-token-for-tests-0000000000";
+  const OPERATOR_PASSWORD = "operator-password-1";
+  let dir = "";
+  let db: SqliteDb;
+  let app: Hono;
+  let b: Box;
+  let audit: AuditLog;
+
+  beforeEach(async () => {
+    dir = mkdtempSync(join(tmpdir(), "cli-jobs-routes-"));
+    db = openDatabase(join(dir, "t.db"));
+    await migrate(db);
+    const users = new UserStore({ db, passwords: cheapPasswords });
+    await users.create({ username: "opal", password: OPERATOR_PASSWORD, role: "operator", createdBy: "test" });
+    b = box();
+    b.scans.push([{ ...CLAUDE_SCAN, version: "0.100.0" }]);
+    audit = new AuditLog(db);
+    const jobs = new CliJobs({ ...b.host, audit }, b.clock);
+    app = new Hono();
+    mountControlRoutes(app, {
+      ctx: { config: structuredClone(DEFAULT_CONFIG), db, gateways: new Map(), startedAt: Date.now(), status: "ready", agentCount: 1, providerErrors: new Map() },
+      token: TOKEN,
+      audit,
+      users,
+      files: {},
+      registry: { all: () => [agent("nix", "claude-code")], get: () => undefined },
+      externalAgents: { jobs },
+    } as unknown as ControlDeps);
+  });
+  afterEach(() => {
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
+
+  const call = (method: string, path: string, body?: unknown, cookie?: string) =>
+    app.request(`/api/control${path}`, { method, headers: { ...(cookie ? { cookie } : { "x-nouride-token": TOKEN }), "content-type": "application/json" }, ...(body ? { body: JSON.stringify(body) } : {}) }, { clientAddress: "203.0.113.10" });
+
+  test("an admin starts an update and reads it to its end; the audit has both, with who", async () => {
+    const started = (await (await call("POST", "/external-clis/claude-code/update", {})).json()) as { job: { phase: string } };
+    expect(started.job.phase).toBe("waiting");
+    await eventually(() => b.order.includes("check claude-code nix"), 4_000, "the check");
+    const read = async () => ((await (await call("GET", "/external-clis/claude-code/job")).json()) as { job: { phase: string } | null }).job;
+    let job = await read();
+    for (let tries = 0; job?.phase !== "done" && tries < 50; tries += 1) job = await read();
+    expect(job?.phase).toBe("done");
+    audit.flush();
+    const rows = db.prepare("SELECT action, actor, details FROM audit_log WHERE action = 'cli_updated' ORDER BY rowid").all() as { action: string; actor: string; details: string }[];
+    expect(rows.map((row) => [row.actor, JSON.parse(row.details).stage])).toEqual([["cli", "started"], ["cli", "done"]]);
+  });
+
+  test("an operator starts nothing and reads nothing; a version that is not text is refused", async () => {
+    const login = await call("POST", "/auth/login", { username: "opal", password: OPERATOR_PASSWORD });
+    const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+    expect((await call("POST", "/external-clis/claude-code/update", {}, cookie)).status).toBe(403);
+    expect((await call("POST", "/external-clis/claude-code/install", {}, cookie)).status).toBe(403);
+    expect((await call("GET", "/external-clis/claude-code/job", undefined, cookie)).status).toBe(403);
+    expect((await call("POST", "/external-clis/claude-code/update", { version: 1 })).status).toBe(400);
+    expect(b.order).toEqual([]);
+  });
+
+  test("a refusal is said in plain words with its status", async () => {
+    const answer = await call("POST", "/external-clis/vim/install", {});
+    expect(answer.status).toBe(404);
+    expect(await answer.json()).toMatchObject({ plain: "Nouride does not know that coding CLI. Reload the page." });
+  });
+});

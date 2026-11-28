@@ -1,27 +1,25 @@
 /**
- * Set it up on a coding CLI's card, and the three their makers install with a script of their own:
- * Antigravity, Cursor and Grok Build had none, their install being said as a terminal's work for whoever runs the server.
+ * Set it up on a coding CLI's card, for a CLI a person added that Nouride does not install itself: asked of the
+ * orchestrator where a package manager installs it, else said as whoever runs the server's to do. A built-in one an
+ * admin installs from its card (`cli-job.test.ts`).
  */
 
 import { describe, expect, test } from "bun:test";
 import { byInstaller, setUpMessage } from "@/commons/lib/set-up";
 
 describe("Set it up", () => {
-  test("an npm one has it, and one installed by its maker's script alike (each built-in's line: `cli-install.test.ts`)", () => {
-    for (const install of ["npm i -g @agentclientprotocol/codex-acp", "nouride agents install antigravity", "nouride agents install cursor", "nouride agents install grok"]) {
+  test("a package manager's install is offered to the orchestrator", () => {
+    for (const install of ["npm i -g @agentclientprotocol/codex-acp", "pipx install some-acp", "cargo install mine-acp"]) {
       expect({ install, offered: byInstaller(install) }).toEqual({ install, offered: true });
     }
   });
 
-  test("a person's own CLI that installs some other way does not: whoever runs the server does it", () => {
+  test("a person's own CLI that installs some other way is not: whoever runs the server does it", () => {
     expect(byInstaller("curl -fsSL https://example.com/install.sh | bash")).toBe(false);
     expect(byInstaller("nouride agents update codex")).toBe(false);
   });
 
-  test("the orchestrator is asked by the command that installs it, where Nouride has one", () => {
-    expect(setUpMessage("Antigravity", "nouride agents install antigravity")).toBe(
-      "Please install Antigravity on this server with `nouride agents install antigravity`, and tell me when it is ready to sign in.",
-    );
-    expect(setUpMessage("Codex", "npm i -g @agentclientprotocol/codex-acp")).toContain("with what Nouride needs to use it as an agent (its ACP adapter)");
+  test("the orchestrator is asked for the CLI with what Nouride needs of it", () => {
+    expect(setUpMessage("Mine")).toBe("Please install Mine on this server, with what Nouride needs to use it as an agent (its ACP adapter), and tell me when it is ready to sign in.");
   });
 });

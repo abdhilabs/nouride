@@ -4,7 +4,7 @@
  */
 
 import { control, post, request } from "./api.client";
-import type { AgentCli, CliAccountUse, CliAccountsView, CliLoginView, CliPreset, CliProfile, CliRoom, ScannedCli } from "@nouride/wire";
+import type { AgentCli, CliAccountUse, CliAccountsView, CliJobView, CliLoginView, CliPreset, CliProfile, CliRoom, ScannedCli } from "@nouride/wire";
 
 /** A coding CLI as it is listed: who makes it, then its name — "Anthropic: Claude Code" (0.8.1). */
 export const cliLabel = (cli: { name: string; maker?: string }): string => (cli.maker ? `${cli.maker}: ${cli.name}` : cli.name);
@@ -22,6 +22,11 @@ export const externalAgentsApi = {
   accountLogin: (cli: string, name: string) => request<{ login: CliLoginView | null }>(`${account(cli, name)}/login`),
   answerAccountLogin: (cli: string, name: string, text: string) => post<{ login: CliLoginView }>(`${account(cli, name)}/login/answer`, { text }),
   stopAccountLogin: (cli: string, name: string) => post<{ ok: true }>(`${account(cli, name)}/login/stop`, {}),
+  /** Admin only: the daemon installs or updates the CLI as a job, and the card reads it until it ends (`external-agents/cli-jobs.ts`). */
+  cliJob: (cli: string) => request<{ job: CliJobView | null }>(`${control}/external-clis/${encodeURIComponent(cli)}/job`),
+  installCli: (cli: string) => post<{ job: CliJobView }>(`${control}/external-clis/${encodeURIComponent(cli)}/install`, {}),
+  /** To `version`, the way back; with none, to what is on offer. */
+  updateCli: (cli: string, version?: string) => post<{ job: CliJobView }>(`${control}/external-clis/${encodeURIComponent(cli)}/update`, version ? { version } : {}),
   externalClis: (fresh = false) => request<{ room: CliRoom; clis: ScannedCli[] }>(`${control}/external-clis${fresh ? "?fresh=1" : ""}`),
   agentCli: (id: string) => request<AgentCli>(`${control}/agents/${id}/cli`),
   /** Admin only. An empty model is the key removed. */

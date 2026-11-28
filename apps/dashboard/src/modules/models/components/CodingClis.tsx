@@ -22,6 +22,7 @@ import { Card, EmptyState, ErrorNote } from "@/commons/components/ui/ui";
 import { CliSignIn } from "@/commons/components/agents/CliSignIn";
 import { AskAgentButton } from "@/commons/components/agents/AskAgentButton";
 import { CliStanding } from "@/commons/components/agents/CliStanding";
+import { CliJob } from "@/commons/components/agents/CliJob";
 import { CliOwnBadge, CliPartsLine } from "@/commons/components/agents/CliParts";
 import { Details } from "@/commons/components/ui/Details";
 import { isAdmin, useMe } from "@/commons/lib/session";
@@ -129,17 +130,20 @@ function CliCard({ cli, admin, onChanged, onRecheck }: { cli: CliAccountsView; a
               <CliOwnBadge parts={cli.parts} />
             </div>
             <CliPartsLine parts={cli.parts} />
-            <CliStanding name={cli.name} cli={cli.id} pkg={cli.package} version={cli.version} standing={cli.standing} parts={cli.parts} />
+            <CliStanding name={cli.name} cli={cli.id} admin={admin} wayBack={cli.wayBack} pkg={cli.package} version={cli.version} standing={cli.standing} parts={cli.parts} />
           </div>
         ) : (
           <div className="space-y-2">
             <p className="flex items-center gap-2">
               <Terminal size={16} className="text-base-content/60 shrink-0" aria-hidden="true" /> {cli.name} is not set up on this server yet.
             </p>
-            {/* The orchestrator installs with a package manager, as `tools run` does; one that installs otherwise is for
-                whoever runs the server, and the page says so rather than asking for what cannot be done. */}
-            {byInstaller(cli.install) ? (
-              <AskAgentButton task="to set it up" message={setUpMessage(cli.name, cli.install)} />
+            {/* Nouride installs a built-in one itself, from here, for an admin. One a person added is asked of the
+                orchestrator where a package manager installs it; one that installs otherwise is for whoever runs the
+                server, and the page says so rather than asking for what cannot be done. */}
+            {cli.installs ? (
+              admin ? <CliJob cli={cli.id} name={cli.name} offer={{ kind: "install" }} /> : <p className="text-base-content/70 text-xs">An admin of this server can install it here.</p>
+            ) : byInstaller(cli.install) ? (
+              <AskAgentButton task="to set it up" message={setUpMessage(cli.name)} />
             ) : (
               <p className="text-base-content/70 text-xs">Whoever runs this server needs to set this up.</p>
             )}

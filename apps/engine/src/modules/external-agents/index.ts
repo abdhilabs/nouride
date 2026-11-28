@@ -55,6 +55,7 @@ import { Instructed, type InstructedFile } from "./instructed.ts";
 import { promptTakes, type PromptTakes } from "./prompt.ts";
 import { scanCli, withStanding, type ScannedCli } from "./scan.ts";
 import { CliUpdates } from "./cli-update.ts";
+import { CliJobs, type InstallShared } from "./cli-jobs.ts";
 import type { NewestVersions } from "./newest.ts";
 import type { Situation } from "./situation.ts";
 import { OwnWords, ownKey, type OwnChat } from "./own-words.ts";
@@ -134,6 +135,8 @@ export interface ExternalAgentsDeps {
   accounts?: AccountsDeps;
   /** Where a shared account's sign-in that kept a token is written down, with who started it. */
   audit?: Pick<AuditPort, "record">;
+  /** A program installed for every agent, as `nouride tools run` does: a CLI's install and update run it (`cli-jobs.ts`). */
+  installShared?: InstallShared;
   /** Opens the page a sign-in sent the browser to, on this box. */
   openOnBox?: (url: URL) => Promise<string>;
   /** Runs a CLI's status words as the agent. */
@@ -206,6 +209,8 @@ export class ExternalAgents implements RunnerHost {
   private readonly groups: SessionGroups;
   /** A CLI being updated, held while its new version installs, and checked after (`cli-update.ts`, 0.8.24). */
   readonly updates: CliUpdates;
+  /** A CLI installed or updated from its card or the command, a job at a time (`cli-jobs.ts`). */
+  readonly jobs: CliJobs;
   /** What each conversation's CLI session last said of its context (`usage.ts`). */
   readonly contexts = new CliContexts();
   /** What each conversation's running CLI turn has spent so far, estimated (`usage.ts` `PromptSpend`). */
@@ -270,6 +275,7 @@ export class ExternalAgents implements RunnerHost {
       newVersion: (cliId, agentId, opened) => renewLists(this, agentId, opened, deps.agentsOn?.(cliId) ?? []),
       ...(deps.versions ? { versions: deps.versions } : {}),
     });
+    this.jobs = new CliJobs({ row: (id) => this.row(id), scan: (fresh) => this.scan(fresh), updates: this.updates, ...(deps.installShared ? { install: deps.installShared } : {}), ...(deps.audit ? { audit: deps.audit } : {}) });
   }
 
   /** Every CLI this install knows, built-in first. */
@@ -717,7 +723,9 @@ export class ExternalAgents implements RunnerHost {
 
   /** Every CLI with its accounts and the agents on each, for the Models page; `fresh` (Check again) asks the registry too. */
   async accountList(agents: readonly LoadedAgent[], fresh = false): Promise<CliAccountsView[]> {
-    return this.accounts.list(this.rows(), await this.scan(fresh, fresh), agents, (agent) => this.profiles(agent, fresh), this.rotation);
+    const views = await this.accounts.list(this.rows(), await this.scan(fresh, fresh), agents, (agent) => this.profiles(agent, fresh), this.rotation);
+    // A version that failed its check, with the one before offered back on its card.
+    return views.map((view) => ({ ...view, ...(this.updates.wayBack(view.id) ? { wayBack: this.updates.wayBack(view.id)! } : {}) }));
   }
 
   /**

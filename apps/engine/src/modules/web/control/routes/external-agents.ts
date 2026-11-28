@@ -9,13 +9,14 @@
  * with its secret still kept could not be told from a failed delete without them.
  */
 
-import type { AgentCli, CliAccountUse, CliAccountsView, CliLoginView, CliProfile, CliRoom, ScannedCli } from "@nouride/wire";
+import type { AgentCli, CliAccountUse, CliAccountsView, CliJobView, CliLoginView, CliProfile, CliRoom, ScannedCli } from "@nouride/wire";
 import { PROFILE_NAME } from "@nouride/persona";
 import { EXTERNAL_PERMISSIONS, LLM_EFFORTS, type ExternalAgentConfig, type LoadedAgent } from "@nouride/shared";
 import type { ExternalSettings } from "@/modules/setup/external-agent.ts";
 import { EFFORT_CHOICES, isEffortChoice } from "@/modules/setup/agent-effort.ts";
 import { atLeast } from "@/modules/users/auth.ts";
 import type { ExternalAgents } from "@/modules/external-agents/index.ts";
+import type { JobRefused } from "@/modules/external-agents/cli-jobs.ts";
 import type { UseSeen } from "@/modules/external-agents/account-use.ts";
 import type { ControlApp, ControlDeps } from "../types.ts";
 import { jsonBody } from "../payloads.ts";
@@ -79,37 +80,37 @@ export function registerExternalAgentRoutes(control: ControlApp, deps: ControlDe
   });
 
   /**
-   * A coding CLI updated, a step at a time for `nouride agents update` (0.8.24, `external-agents/cli-update.ts`): held
-   * until no turn runs in it, released where the install did not finish, checked once it has. An admin's: it changes
-   * what every agent on that CLI runs. The check is audited with what it came to.
+   * A coding CLI installed or updated by the daemon (`external-agents/cli-jobs.ts`): started here and returned at
+   * once, its job then read until it ends. The card's buttons and `nouride agents install|update` alike. An admin's: it
+   * changes what every agent on that CLI runs. Pressed again while one runs, the answer is that job. Audited in the job.
    */
-  control.post("/external-clis/:cli/hold", async (c) => {
-    const external = deps.externalAgents;
-    if (!external) return c.json({ error: "external agents are not available on this daemon", plain: NOT_RUNNING }, 501);
-    if (!atLeast(c.get("principal"), "admin")) return c.json({ error: "admin only" }, 403);
-    const cli = c.req.param("cli");
-    if (!external.row(cli)) return c.json({ error: `no coding CLI "${cli}" here` }, 404);
-    return c.json({ busy: await external.updates.hold(cli) });
-  });
-
-  control.post("/external-clis/:cli/release", (c) => {
-    const external = deps.externalAgents;
-    if (!external) return c.json({ error: "external agents are not available on this daemon", plain: NOT_RUNNING }, 501);
-    if (!atLeast(c.get("principal"), "admin")) return c.json({ error: "admin only" }, 403);
-    external.updates.release(c.req.param("cli"));
-    return c.json({ ok: true });
-  });
-
-  control.post("/external-clis/:cli/check", async (c) => {
+  control.post("/external-clis/:cli/install", async (c) => {
     const external = deps.externalAgents;
     if (!external) return c.json({ error: "external agents are not available on this daemon", plain: NOT_RUNNING }, 501);
     const principal = c.get("principal");
     if (!atLeast(principal, "admin")) return c.json({ error: "admin only" }, 403);
-    const cli = c.req.param("cli");
-    if (!external.row(cli)) return c.json({ error: `no coding CLI "${cli}" here` }, 404);
-    const checked = await external.updates.check(cli, deps.registry.all());
-    deps.audit.record({ action: "cli_updated", actor: principal.actor, details: { ...checked } });
-    return c.json(checked);
+    const job = await external.jobs.install(c.req.param("cli"), principal.actor);
+    return "status" in job ? c.json({ error: job.error, plain: refusedWords(job) }, job.status) : c.json({ job } satisfies { job: CliJobView });
+  });
+
+  /** `version`: the way back after a failed check; absent, what is on offer, the newest out. */
+  control.post("/external-clis/:cli/update", async (c) => {
+    const external = deps.externalAgents;
+    if (!external) return c.json({ error: "external agents are not available on this daemon", plain: NOT_RUNNING }, 501);
+    const principal = c.get("principal");
+    if (!atLeast(principal, "admin")) return c.json({ error: "admin only" }, 403);
+    const body = ((await jsonBody(c)) ?? {}) as { version?: unknown };
+    if (body.version !== undefined && typeof body.version !== "string") return c.json({ error: "version must be text" }, 400);
+    const job = await external.jobs.update(c.req.param("cli"), body.version, principal.actor, () => deps.registry.all());
+    return "status" in job ? c.json({ error: job.error, plain: refusedWords(job) }, job.status) : c.json({ job } satisfies { job: CliJobView });
+  });
+
+  /** The CLI's install or update: running, or ended in the last ten minutes; else null. */
+  control.get("/external-clis/:cli/job", (c) => {
+    const external = deps.externalAgents;
+    if (!external) return c.json({ error: "external agents are not available on this daemon", plain: NOT_RUNNING }, 501);
+    if (!atLeast(c.get("principal"), "admin")) return c.json({ error: "admin only" }, 403);
+    return c.json({ job: external.jobs.view(c.req.param("cli")) } satisfies { job: CliJobView | null });
   });
 
   /**
@@ -336,6 +337,22 @@ export function registerExternalAgentRoutes(control: ControlApp, deps: ControlDe
     found.ops.stopLogin(found.agent.config.id);
     return c.json({ ok: true } satisfies { ok: true });
   });
+}
+
+/** Why an install or an update did not start, in the page's words. */
+function refusedWords(refused: JobRefused): string {
+  switch (refused.why) {
+    case "unknown":
+      return "Nouride does not know that coding CLI. Reload the page.";
+    case "other-way":
+      return `Nouride cannot install or update ${refused.name} itself. Whoever runs this server needs to do it.`;
+    case "not-installed":
+      return `${refused.name} is not set up on this server yet. Install it first.`;
+    case "nothing-newer":
+      return `There is no newer ${refused.name} to update to.`;
+    case "not-a-version":
+      return "That is not a version Nouride can install.";
+  }
 }
 
 function externalAgent(deps: ControlDeps, id: string): { agent: LoadedAgent; external: ExternalAgentConfig; ops: Ops } | { error: string; plain: string; status: 404 | 501 } {

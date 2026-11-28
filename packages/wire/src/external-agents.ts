@@ -41,6 +41,8 @@ export interface ScannedCli {
   standing?: CliVersionView;
   /** What it runs on, the CLI itself first; absent where nothing of it could be read. */
   parts?: CliPart[];
+  /** Nouride installs it itself, from its card: a package, or its maker's script. Absent: some other way. */
+  installs?: true;
 }
 
 /** Where a coding CLI's version stands (`cliStanding` in `@nouride/acp`). */
@@ -157,4 +159,39 @@ export interface CliAccountsView {
   canLogin: boolean;
   loginNote?: string;
   accounts: CliAccountView[];
+  /** Nouride installs it itself (`ScannedCli.installs`). */
+  installs?: true;
+  /** Its version failed its check and this one passed before it: offered back. */
+  wayBack?: string;
+}
+
+/** Where a coding CLI's install or update stands. */
+export type CliJobPhase = "waiting" | "installing" | "checking" | "done" | "failed";
+
+/**
+ * A coding CLI installed or updated by the daemon, as its card and `nouride agents install|update` read it
+ * (`external-agents/cli-jobs.ts`). Kept for a while after it ends, so a page opened again says how it went.
+ */
+export interface CliJobView {
+  cli: string;
+  action: "install" | "update";
+  phase: CliJobPhase;
+  /** The version it installs, where one is named. */
+  to?: string;
+  /** The version there before, where there was one. */
+  from?: string;
+  /** False where there was nothing to do: installed already, or at that version already. */
+  changed: boolean;
+  /** The installer's last lines, and how many it printed in all: a reader prints only those it has not seen. */
+  output: string[];
+  lines: number;
+  startedAt: number;
+  endedAt?: number;
+  /** Done: the version there now, where it was read. */
+  version?: string;
+  /** Failed: why, in plain words for the page and in the installer's or the check's own. */
+  plain?: string;
+  problem?: string;
+  /** Failed with a version that passed before: the way back. */
+  wayBack?: string;
 }

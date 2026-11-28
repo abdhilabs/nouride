@@ -9,7 +9,6 @@ import { afterEach, beforeAll, describe, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import type { AgentCli, CliAccountsView, CliVersionView } from "@nouride/wire";
 import { standingWords } from "@/commons/lib/cli-standing";
-import { floatingChatAsked } from "./floating-chat-harness.ts";
 import { eventually } from "./wait.ts";
 
 const GLOBALS = ["window", "document", "navigator", "localStorage", "HTMLElement", "Element", "Node"] as const;
@@ -113,26 +112,21 @@ describe("the Models page", () => {
     expect(plainText(host)).not.toContain("0.90.0");
   });
 
-  test("an update on offer is a button that asks the orchestrator to run the update, in a message the person sends", async () => {
+  test("an update on offer is a button an admin presses on the card, named by the version it installs; none asks the orchestrator", async () => {
     const { host } = await mount([card("claude-code", "0.97.0", { standing: "update", offer: "0.100.0" }), card("codex", "2.5.0", { standing: "current" })]);
-    const asking = () => [...host.querySelectorAll("button")].filter((button) => button.textContent?.trim() === "Ask Nouva to update it");
-    await eventually(() => asking().length > 0, 3_000, "the update's button");
-    const asks = asking();
-    expect(asks).toHaveLength(1);
-    // Pressed, it opens the chat over the page on the orchestrator, with the request for its box.
-    asks[0]!.click();
-    expect(await floatingChatAsked()).toEqual({ open: true, agent: "nouva", draft: "Please update Claude Code on this server with `nouride agents update claude-code`, and tell me how it went." });
+    const updates = () => [...host.querySelectorAll("button")].filter((button) => button.textContent?.trim().startsWith("Update to"));
+    await eventually(() => updates().length > 0, 3_000, "the update's button");
+    expect(updates().map((button) => button.textContent?.trim())).toEqual(["Update to 0.100.0"]);
+    expect([...host.querySelectorAll("button")].some((button) => button.textContent?.includes("Ask Nouva"))).toBe(false);
   });
 
-  test("a version past the ones this Nouride was tested with is offered all the same: the button is there", async () => {
+  test("a version past the ones this Nouride was tested with is offered all the same: the button names the CLI's own version", async () => {
     // "Up to date" and no button, while a Claude Code with a newer model was out: the update was kept back for a release.
     const { host } = await mount([card("claude-code", "0.100.0", { standing: "update", offer: "0.107.0", offerUntested: true, brings: "2.1.323" })]);
-    const asking = () => [...host.querySelectorAll("button")].filter((button) => button.textContent?.trim() === "Ask Nouva to update it");
-    await eventually(() => asking().length > 0, 3_000, "the update's button");
+    const updates = () => [...host.querySelectorAll("button")].filter((button) => button.textContent?.trim().startsWith("Update to"));
+    await eventually(() => updates().length > 0, 3_000, "the update's button");
     expect(plainText(host)).toContain("It was not tested with this Nouride yet.");
-    asking()[0]!.click();
-    // The same request as for a tested one: the command installs what is on offer, the newest out.
-    expect(await floatingChatAsked()).toEqual({ open: true, agent: "nouva", draft: "Please update Claude Code on this server with `nouride agents update claude-code`, and tell me how it went." });
+    expect(updates()[0]!.textContent?.trim()).toBe("Update to 2.1.323");
   });
 
   test("a CLI's own version is on its badge, what carries and runs it under that, the rest under Details", async () => {
@@ -201,10 +195,10 @@ describe("the Brain tab of an agent that works in it", () => {
   test("after a failed check its plain words say so, and the version before is a button that puts it back", async () => {
     const failed = { ...CLI, unavailable: "Codex 2.6.0 did not pass Nouride's check: it no longer offers steering. Go back to 2.5.0 (`nouride agents update codex 2.5.0`), or update Nouride", plain: "Its coding CLI was updated to a version that does not work with this Nouride. The version before can be put back.", wayBack: "2.5.0" };
     const host = await brainTab(failed, { id: "codex", name: "Codex", command: "codex-acp", installed: true, version: "2.6.0", install: "npm i -g", login: true, standing: { standing: "newer" } });
-    const backs = () => [...host.querySelectorAll("button")].filter((button) => button.textContent?.trim() === "Ask Nouva to put it back");
+    const backs = () => [...host.querySelectorAll("button")].filter((button) => button.textContent?.trim() === "Go back to 2.5.0");
     await eventually(() => backs().length > 0, 3_000, "the way back");
-    backs()[0]!.click();
-    expect((await floatingChatAsked()).draft).toBe("Please put Codex on this server back to 2.5.0 with `nouride agents update codex 2.5.0`, and tell me how it went.");
+    expect(backs()).toHaveLength(1);
+    expect([...host.querySelectorAll("button")].some((button) => button.textContent?.includes("Ask Nouva"))).toBe(false);
     expect(plainText(host)).toContain("Its coding CLI was updated to a version that does not work with this Nouride.");
   });
 

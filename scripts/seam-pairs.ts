@@ -132,12 +132,6 @@ export const PAIRS: Pair[] = [
     relation: "into",
   },
   {
-    what: "a coding CLI checked after an update, as the CLI reads it",
-    from: { file: "apps/engine/src/modules/external-agents/cli-update.ts", type: "UpdateChecked" },
-    to: { file: "packages/cli-kit/src/records.ts", type: "UpdateChecked" },
-    relation: "into",
-  },
-  {
     what: "a background job, as the CLI and the dashboard read it",
     from: { file: "apps/engine/src/modules/jobs/jobs.store.ts", type: "JobSnapshot" },
     to: { file: "packages/wire/src/logs.ts", type: "BackgroundJob" },
