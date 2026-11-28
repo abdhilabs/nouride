@@ -14,7 +14,7 @@ import type { CliRow } from "@nouride/acp";
 import type { LoadedAgent, ToolDefinition } from "@nouride/shared";
 import { privateWorkspace } from "@nouride/persona";
 import { ExternalAgents } from "@/modules/external-agents/index.ts";
-import { FRONT_DESK_ON_CLI, situationOf, untold } from "@/modules/external-agents/situation.ts";
+import { frontDeskOnCli, situationOf, untold } from "@/modules/external-agents/situation.ts";
 import type { ExecutorDeps, TurnRequest } from "@/modules/llm/executor/types.ts";
 import { clockDeps } from "./fixtures/clock.ts";
 
@@ -97,11 +97,16 @@ describe("in a room", () => {
     expect(said).toContain(
       "- You are the orchestrator: where this room does not require a mention, a message that tags, names or\n  replies to nobody comes to you alone. Answer it yourself, or hand it to the agent whose line above\n  fits (with its token), and say you did.",
     );
-    // The words that carry the rule: which requests are its own, one agent, one line saying who, and the turn ends.
-    expect(FRONT_DESK_ON_CLI.join("\n")).toBe(
-      "- As the front desk you route more than you work: a short request you answer yourself. Work that is another\n  agent's goes to that one agent, with one line here saying who has it, and your turn ends there. Their answer\n  comes from them, in this chat.",
+    // The words that carry the rule: which requests are its own, one agent by its tag, one line saying who, the turn
+    // ending with that line; and that an answer fetched with `ask_agent` is its own to say.
+    expect(frontDeskOnCli(true).join("\n")).toBe(
+      "- As the front desk you route more than you work: a short request you answer yourself. Work that is another\n  agent's goes to that one agent by its tag, in one line that says who has it, and your turn ends with that\n  line: its answer comes from it, in this chat.\n" +
+        "- What you ask an agent with `ask_agent` instead comes back to you alone, and nobody here sees it: say it here.",
     );
-    expect(said).toContain(FRONT_DESK_ON_CLI.join("\n"));
+    expect(said).toContain(frontDeskOnCli(true).join("\n"));
+    // Not told of a tool its turn does not hold.
+    const without = situationOf(req("hello", { toolset: toolset(), otherAgents: ROOM(undefined, true) } as unknown as Partial<TurnRequest>)).agents;
+    expect([without.includes("As the front desk you route more than you work"), without.includes("`ask_agent`")]).toEqual([true, false]);
     // After the lines that name the agents and how to reach them, which it reads first.
     expect(said.indexOf("As the front desk")).toBeGreaterThan(said.indexOf("After 4 exchanges between agents"));
     // In a one-to-one chat nobody else is there to hand to in the open: neither is said, as to a model orchestrator.

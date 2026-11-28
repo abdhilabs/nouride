@@ -18,7 +18,7 @@
  * not told the hop limit.
  *
  * And the front desk's lines, where the agent is the orchestrator: a room's untagged message is its, as it is a model
- * orchestrator's, in the same words. With one more for a coding CLI (`FRONT_DESK_ON_CLI`): left to itself it takes
+ * orchestrator's, in the same words. With one more for a coding CLI (`frontDeskOnCli`): left to itself it takes
  * every request as work for its own shell, and the room's front desk then sits in one long turn while the agent whose
  * work it was is never asked.
  */
@@ -42,13 +42,20 @@ export interface Situation {
 
 /**
  * What a front desk on a coding CLI is told beside the orchestrator's own lines: which requests are its to answer, and
- * that handing one over ends its turn. Said as what the role is, after the lines that name the other agents.
+ * that handing one over by a tag ends its turn. Said as what the role is, after the lines that name the other agents.
+ *
+ * The two ways to hand over are told apart, where the turn holds `ask_agent`: told only that "their answer comes from
+ * them", an orchestrator on Codex asked the other agent with `ask_agent`, took the answer, and ended its turn with not
+ * a word in the room (the e2e VM). A tag's answer is said by the agent tagged; `ask_agent`'s comes back to the asker.
  */
-export const FRONT_DESK_ON_CLI = [
-  "- As the front desk you route more than you work: a short request you answer yourself. Work that is another",
-  "  agent's goes to that one agent, with one line here saying who has it, and your turn ends there. Their answer",
-  "  comes from them, in this chat.",
-];
+export function frontDeskOnCli(hasAskAgent: boolean): string[] {
+  return [
+    "- As the front desk you route more than you work: a short request you answer yourself. Work that is another",
+    "  agent's goes to that one agent by its tag, in one line that says who has it, and your turn ends with that",
+    "  line: its answer comes from it, in this chat.",
+    ...(hasAskAgent ? ["- What you ask an agent with `ask_agent` instead comes back to you alone, and nobody here sees it: say it here."] : []),
+  ];
+}
 
 /**
  * The other agents as a model's OTHER AGENTS section has them, from what the turn carries (`TurnRequest.otherAgents`):
@@ -64,7 +71,7 @@ function agentsOf(req: TurnRequest): string {
       ? busConventionLines({ others: others.names, ...(others.about ? { about: others.about } : {}), ...(others.orchestrator ? { orchestrator: others.orchestrator } : {}), hasTool: has("ask_agent"), hasDelegate: has("delegate") })
       : [
           ...mentionConventionLines({ others: others.names, ...(others.about ? { about: others.about } : {}), ...(others.orchestrator ? { orchestrator: others.orchestrator } : {}), ...(others.mentions ? { mentions: others.mentions } : {}), ...(others.frontDesk ? { frontDesk: true } : {}), maxHops: others.maxHops }).filter(Boolean),
-          ...(others.frontDesk ? FRONT_DESK_ON_CLI : []),
+          ...(others.frontDesk ? frontDeskOnCli(has("ask_agent")) : []),
         ];
   return lines.join("\n").trim();
 }
