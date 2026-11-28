@@ -7,7 +7,8 @@
  *
  * - A session opened under one account's token is loaded under another's in the same folder, and the model still has
  *   what was said: the account is the token the CLI starts with, and the folder stays the first account's.
- * - A limit is known from the refusal's data (`CliRow.limit`), never from its sentence.
+ * - A limit is known from the refusal's data (`CliRow.limit`), never from its sentence. Where a CLI's refusal marks
+ *   none, from what its maker says of the account's use at that moment: a window used up (`refusedAt`).
  * - It may be one model's alone: the same account went on answering on another model. So a mark is an account's for a
  *   model, and an agent moves only for a turn on that model.
  *
@@ -333,18 +334,48 @@ export class AccountRotation {
   refused(row: CliRow, agent: { id: string; name: string; external: ExternalAgentConfig }, error: unknown, model: string): string | null {
     const cause = error instanceof NourideError && error.cause !== undefined ? error.cause : error;
     const limit = limitOf(row, cause, this.now());
-    if (!limit) return null;
+    return limit ? this.marked(row, agent, limit, model) : null;
+  }
+
+  /**
+   * A message refused by nothing its connector marks as a limit, with the account's use as its maker said it just
+   * then. Where a window of it for the turn's model is used up, that was its limit, whatever the refusal's own words:
+   * no maker's error is read for it, so a CLI whose refusal was never seen moves all the same. Held until that window
+   * starts again where its maker says nothing is left beyond it; for an hour where it does not say, as a plan may go on
+   * past its limit on credits, and holding it to the window's end would leave it unused for weeks on a failure of
+   * another kind. Null where its maker says credits are left, or no window for the model is used up: another failure.
+   * A limit of named models is never the CLI's own model's, which is whichever it picks.
+   */
+  refusedAt(row: CliRow, agent: { id: string; name: string; external: ExternalAgentConfig }, use: CliUse | null, model: string): string | null {
+    if (!use || use.creditsLeft === true) return null;
+    const now = this.now();
+    const full: (number | null)[] = [];
+    for (const limit of use.limits) {
+      if (limit.models?.length && !limit.models.some((named) => named === model || namesModel(named, model))) continue;
+      for (const window of limit.windows) {
+        if (window.usedPercent >= 100 && (window.resetsAt === null || window.resetsAt > now)) full.push(window.resetsAt);
+      }
+    }
+    if (full.length === 0) return null;
+    const said = use.creditsLeft === false && full.every((end) => end !== null);
+    return this.marked(row, agent, said ? { until: Math.max(...(full as number[])), known: true } : { until: now + UNSAID_END_MS, known: false }, model);
+  }
+
+  /**
+   * The account an agent is on, marked at its limit for a model, for every agent on it; and what the chat is told of
+   * the agent's move, where it has another account. Every account spent is thrown as that.
+   */
+  private marked(row: CliRow, agent: { id: string; name: string; external: ExternalAgentConfig }, limit: LimitMark, model: string): string | null {
     const accounts = accountsOf(agent.external);
     const from = this.on.get(agent.id) ?? accounts[0]!;
-    const key = model;
-    this.kept = { ...this.kept, [`${row.id}|${from}|${key}`]: limit };
+    this.kept = { ...this.kept, [`${row.id}|${from}|${model}`]: limit };
     this.deps.file?.save(this.kept);
-    this.deps.record?.("cli_account_limited", { cli: row.id, account: from, model: key, until: limit.until, known: limit.known, agent: agent.id });
+    this.deps.record?.("cli_account_limited", { cli: row.id, account: from, model, until: limit.until, known: limit.known, agent: agent.id });
     if (accounts.length < 2) return null;
-    const to = this.pick(row, agent, key)?.account;
-    if (!to) throw this.spent(row, agent.name, accounts, key, "");
-    this.deps.record?.("cli_account_moved", { cli: row.id, agent: agent.id, from, to, model: key });
-    return `Account ${from} reached its limit${forModel(key)}: ${ends(limit, this.now())}. ${agent.name} goes on with ${to}.`;
+    const to = this.pick(row, agent, model)?.account;
+    if (!to) throw this.spent(row, agent.name, accounts, model, "");
+    this.deps.record?.("cli_account_moved", { cli: row.id, agent: agent.id, from, to, model });
+    return `Account ${from} reached its limit${forModel(model)}: ${ends(limit, this.now())}. ${agent.name} goes on with ${to}.`;
   }
 
   /**

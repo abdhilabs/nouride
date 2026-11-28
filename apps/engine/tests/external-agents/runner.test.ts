@@ -1188,6 +1188,34 @@ describe("an account at its limit, and the agent's next one", () => {
     expect(service.rotation.accountOf("coder")).toBe("first");
   });
 
+  test("a refusal its connector marks as nothing, where the account's maker then says a window is used up: sent again on the next account, the chat told; with room or credits left, it fails as it did", async () => {
+    const reads = { kind: "http" as const, method: "GET" as const, url: "https://maker.example.test/usage", token: [{ env: "FAKE_TOKEN" }], parse: (answer: unknown) => answer as CliUse };
+    const { limit: _limit, ...unmarked } = limited("tok-first");
+    const plan = (usedPercent: number, creditsLeft?: boolean): CliUse => ({ limits: [{ id: "plan", label: "Plan", windows: [{ usedPercent, minutes: 300, resetsAt: Date.now() + 2 * 3_600_000 + 60_000 }] }], ...(creditsLeft === undefined ? {} : { creditsLeft }) });
+    const run = async (atRefusal: CliUse, external: Record<string, unknown> = BOTH) => {
+      let reads1 = 0;
+      // The read beside the turn's start says room: only one asked at the refusal tells the window is used up.
+      const fetchUse = (async (_url: string, init: RequestInit) => {
+        if ((init.headers as Record<string, string>).authorization !== "Bearer tok-first") return new Response(JSON.stringify({ limits: [] }));
+        reads1 += 1;
+        return new Response(JSON.stringify(reads1 === 1 ? plan(40) : atRefusal));
+      }) as unknown as typeof fetch;
+      const { service, runner, req } = setup({ row: { ...unmarked, readUse: reads }, tokens: TOKENS, external, fetch: fetchUse });
+      const text = await runner.run(req("push the fix")).then((result) => result.text, (err: unknown) => `failed: ${(err as Error).message}`);
+      return { text, on: service.rotation.accountOf("coder"), reads: reads1 };
+    };
+    const moved = await run(plan(100, false));
+    expect(moved.text).toStartWith("_Account first reached its limit: for about 2 hours more. Coder goes on with second._\n\n");
+    expect(moved.text).toEndWith(`Mira: push the fix\n\n${CLOCK}`);
+    expect([moved.on, moved.reads]).toEqual(["second", 2]);
+    // Its maker does not say whether credits are left beyond the plan: held an hour, not to the plan's end.
+    expect((await run(plan(100))).text).toStartWith(NOTE);
+    // Room, or credits left: some other failure, said as it was, on the account it was on.
+    for (const use of [plan(60, false), plan(100, true)]) expect(await run(use)).toEqual({ text: "failed: Fake CLI refused the message: You have hit your limit.", on: "first", reads: 2 });
+    // The one account: nowhere to move, and nothing asked for it.
+    expect(await run(plan(100, false), { profile: "first" })).toEqual({ text: "failed: Fake CLI refused the message: You have hit your limit.", on: "first", reads: 0 });
+  });
+
   test("an account whose maker says a window of it is used up is left before a message is sent there, read beside a turn, never before it", async () => {
     const asked: string[] = [];
     const reads = { kind: "http" as const, method: "GET" as const, url: "https://maker.example.test/usage", token: [{ env: "FAKE_TOKEN" }], parse: (answer: unknown) => answer as CliUse };
@@ -1245,6 +1273,13 @@ describe("an account at its limit, and the agent's next one", () => {
     expect(fetched).toEqual(["Bearer tok-own"]);
     // An agent on its own sign-in has no account to move to: nothing is marked for anyone on the name "first".
     expect(service.rotation.limited("fake", "first", "default")).toBeNull();
+    // Nor is its account's use asked for when a message of its is refused: whatever a read there said would be taken
+    // for the account's, and hold off every other agent on that name.
+    const asked: unknown[] = [];
+    (service as unknown as { uses: { of: (...args: unknown[]) => Promise<unknown> } }).uses.of = async (...args) => (asked.push(args), { use: full, at: Date.now() });
+    service.rotation.started("coder", "first");
+    expect(await service.useNow(row, "coder")).toBeNull();
+    expect(asked).toHaveLength(0);
   });
 });
 

@@ -475,6 +475,65 @@ describe("a window of the account's used up, read before a message is refused", 
   });
 });
 
+describe("a message refused by nothing its connector marks, and the account's use as its maker said it then", () => {
+  const window = (usedPercent: number, hours: number | null) => ({ usedPercent, minutes: 300, resetsAt: hours === null ? null : NOW + hours * HOUR });
+  const plan = (creditsLeft: boolean | undefined, ...windows: ReturnType<typeof window>[]) => ({
+    limits: windows.map((each, index) => ({ id: `w${index}`, label: `w${index}`, windows: [each] })),
+    ...(creditsLeft === undefined ? {} : { creditsLeft }),
+  });
+  // A CLI whose refusal was never seen: its row says nothing of one.
+  const SILENT = { id: "claude-code", name: "Claude Code" } as CliRow;
+
+  test("a window used up, nothing left beyond it: the account is marked for the turn's model until the window starts again, and the move said", () => {
+    const { turn, said } = rotation();
+    turn.started("nix", "rina");
+    expect(turn.refusedAt(SILENT, NIX, plan(false, window(100, 2), window(100, 30), window(40, 1)), "fable")).toBe("Account rina reached its limit for `fable`: for about 30 hours more. Nix goes on with work.");
+    expect(turn.limited("claude-code", "rina", "fable")).toEqual({ until: NOW + 30 * HOUR, known: true });
+    expect(said.map(([action]) => action)).toEqual(["cli_account_limited", "cli_account_moved"]);
+  });
+
+  test("its maker does not say whether anything is left beyond it, or the window names no end: held an hour, said as not known", () => {
+    for (const use of [plan(undefined, window(100, 500)), plan(false, window(100, null)), plan(false, window(100, 2), window(100, null))]) {
+      const { turn } = rotation();
+      turn.started("nix", "rina");
+      expect(turn.refusedAt(SILENT, NIX, use, OWN_MODEL)).toBe("Account rina reached its limit: it did not say until when. Nix goes on with work.");
+      expect(turn.limited("claude-code", "rina", OWN_MODEL)).toEqual({ until: NOW + UNSAID_END_MS, known: false });
+    }
+  });
+
+  test("another failure: credits left, room in every window, a window already over, or nothing read", () => {
+    const { turn, kept } = rotation();
+    turn.started("nix", "rina");
+    for (const use of [plan(true, window(100, 2)), plan(false, window(99, 2)), plan(false, window(100, -1)), plan(false), null]) expect(turn.refusedAt(SILENT, NIX, use, "fable")).toBeNull();
+    expect(kept()).toEqual({});
+  });
+
+  test("a limit of named models is a turn's on one of them, by name or by id; never another model's, nor the CLI's own", () => {
+    // "o3": a name too short to be matched by its letters is still the model of that very word.
+    const group = { limits: [{ id: "g", label: "Gemini Models", models: ["Gemini 4 Hydrogen", "o3"], windows: [window(100, 50)] }], creditsLeft: false };
+    for (const model of ["gemini-4-hydrogen-sonar", "o3"]) {
+      const { turn } = rotation();
+      turn.started("nix", "rina");
+      expect(turn.refusedAt(SILENT, NIX, group, model)).toContain("Nix goes on with work.");
+    }
+    const { turn, kept } = rotation();
+    turn.started("nix", "rina");
+    for (const model of ["claude-opus-4-6", OWN_MODEL]) expect(turn.refusedAt(SILENT, NIX, group, model)).toBeNull();
+    expect(kept()).toEqual({});
+  });
+
+  test("an agent with the one account is marked and not moved; every account spent is said with each", () => {
+    const { turn } = rotation();
+    turn.started("nox", "spare");
+    expect(turn.refusedAt(SILENT, NOX, plan(false, window(100, 3)), "fable")).toContain("Nox goes on with rina.");
+    turn.started("solo", "rina");
+    expect(turn.refusedAt(SILENT, SOLO, plan(false, window(100, 2)), "fable")).toBeNull();
+    expect(turn.limited("claude-code", "rina", "fable")).toEqual({ until: NOW + 2 * HOUR, known: true });
+    turn.started("nox", "rina");
+    expect(() => turn.refusedAt(SILENT, NOX, plan(false, window(100, 2)), "fable")).toThrow("Every account of Nox is at its limit for `fable`: rina (for about 2 hours more), spare (for about 3 hours more).");
+  });
+});
+
 describe("when a turn held for its accounts' limits goes on", () => {
   test("at the first of their ends where every account's limit said its end; never where one did not, or one is not at a limit", () => {
     const { turn } = rotation({ kept: { "claude-code|rina|fable": { until: NOW + 5 * HOUR, known: true }, "claude-code|work|fable": { until: NOW + 2 * HOUR, known: true }, "claude-code|spare|fable": { until: NOW + HOUR, known: false } } });

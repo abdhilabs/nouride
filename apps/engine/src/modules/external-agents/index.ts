@@ -28,7 +28,7 @@
  * - `usage.ts` — what it says it spent, and of its context, as Nouride records and shows them.
  */
 
-import { BUILT_IN_CLIS, helpersUpdate, type CliRow, type McpServer } from "@nouride/acp";
+import { BUILT_IN_CLIS, helpersUpdate, type CliRow, type CliUse, type McpServer } from "@nouride/acp";
 import { contained, createLogger, NourideError, type ExternalPermissions, type LoadedAgent, type Skill } from "@nouride/shared";
 import { agentCommandsHaveOwnUsers, commandsRunningUnder, join, removePath, renamePath, runCommand, sha256Text, spawnInteractive, spawnLongLived, statFile } from "@nouride/runtime";
 import { privateWorkspace } from "@nouride/persona";
@@ -309,6 +309,16 @@ export class ExternalAgents implements RunnerHost {
     }
     const own = agents.filter((agent) => agent.config.external?.cli === row.id && (agent.config.external.profile ?? "default") === account);
     return { seen: null, agents: await Promise.all(own.map(async (agent) => ({ id: agent.config.id, seen: await this.uses.of(row, account, agent.config.id) }))) };
+  }
+
+  /**
+   * The use of the account an agent is on, asked of its maker now: a message of its was refused (`rotation.refusedAt`).
+   * Only of an account signed in once for its agents: an agent on its own sign-in has no other to move to.
+   */
+  async useNow(row: CliRow, agentId: string): Promise<CliUse | null> {
+    const account = this.rotation.accountOf(agentId);
+    if (account === undefined || !row.readUse || !this.sharedSignIn(row, account)) return null;
+    return (await this.uses.of(row, account, undefined, true))?.use ?? null;
   }
 
   private sharedSignIn(row: CliRow, account: string): boolean {

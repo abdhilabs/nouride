@@ -88,12 +88,13 @@ export class AccountUses {
   /**
    * The account's use: asked of its maker where its row says how and the last read is five minutes old, else the last
    * read; and what a CLI on it said while it worked, where that is newer. `agent`: that agent's own sign-in on the
-   * account, where each signs in by itself; absent, the account's shared one. Null: not known.
+   * account, where each signs in by itself; absent, the account's shared one. `now`: asked whatever was read before,
+   * for a message just refused, whose reason a read of minutes ago does not tell. Null: not known.
    */
-  async of(row: CliRow, account: string, agent?: string): Promise<UseSeen | null> {
+  async of(row: CliRow, account: string, agent?: string, now = false): Promise<UseSeen | null> {
     const key = keyOf(row, account, agent);
     const last = this.read.get(key);
-    const read = row.readUse && (!last || this.now() - last.at >= USE_FRESH_MS) ? await this.ask(key, row, row.readUse, account, agent) : (last?.seen ?? null);
+    const read = row.readUse && (now || !last || this.now() - last.at >= USE_FRESH_MS) ? await this.ask(key, row, row.readUse, account, agent) : (last?.seen ?? null);
     return this.newer(read, row, account, agent);
   }
 

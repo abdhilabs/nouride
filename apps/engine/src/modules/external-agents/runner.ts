@@ -9,7 +9,7 @@
  * a model. `/stop` and a shutdown are a `session/cancel`.
  */
 
-import { type CliRow, type McpServer, type PlanEntry, type PromptAnswer, type RequestPermissionParams, type StopReason as AcpStopReason } from "@nouride/acp";
+import { type CliRow, type CliUse, type McpServer, type PlanEntry, type PromptAnswer, type RequestPermissionParams, type StopReason as AcpStopReason } from "@nouride/acp";
 import { contained, createLogger, NourideError, type ChatMessage, type ExternalPermissions, type LoadedAgent, type StopReason } from "@nouride/shared";
 import type { ExecutorDeps, TurnRequest, TurnResult } from "@/modules/llm/executor/types.ts";
 import { clockNote, withReminders } from "@/modules/llm/executor/reminders.ts";
@@ -43,7 +43,9 @@ export interface RunnerHost {
   forTurn?(agent: LoadedAgent, signal?: AbortSignal, model?: string): Promise<{ cli: CliConnection; notYet: string[] }>;
   /** The agent's CLI as this install knows it, and the accounts at a limit: a refused message may move the agent (`rotation.ts`). */
   row?(id: string): CliRow | undefined;
-  rotation?: Pick<AccountRotation, "refused" | "early" | "used" | "freeAt">;
+  rotation?: Pick<AccountRotation, "refused" | "refusedAt" | "early" | "used" | "freeAt">;
+  /** The use of the account the agent is on, asked of its maker now, for a message just refused. */
+  useNow?(row: CliRow, agentId: string): Promise<CliUse | null>;
   /** The account's use as the agent's CLI last said it; null where it said none (`use.ts`). */
   accountUse?(agentId: string): AccountUse | null;
   /** After a turn: what the CLI changed of its account's sign-in (a refreshed token) kept as the account's (`account-sign-in.ts`). */
@@ -187,7 +189,7 @@ export class ExternalTurnRunner {
         }
         let note: string | null;
         try {
-          note = req.signal?.aborted || moves <= 0 ? null : this.movedBy(err, model);
+          note = req.signal?.aborted || moves <= 0 ? null : (this.movedBy(err, model) ?? (await this.movedByUse(model)));
         } catch (spent) {
           throw this.held(spent, model);
         }
@@ -206,6 +208,19 @@ export class ExternalTurnRunner {
     const external = this.agent.config.external;
     const row = external && this.host.row?.(external.cli);
     return row ? (this.host.rotation?.refused(row, { id: this.agent.config.id, name: this.agent.config.displayName, external }, err, model) ?? null) : null;
+  }
+
+  /**
+   * A message refused by nothing the CLI's connector marks as a limit, for an agent with another account to go on
+   * with: its account's use is asked of its maker then, and a window of it used up was the limit (`refusedAt`). One read
+   * a failed message, and none for an agent with the one account, which has nowhere to move.
+   */
+  private async movedByUse(model: string): Promise<string | null> {
+    const external = this.agent.config.external;
+    const row = external && this.host.row?.(external.cli);
+    if (!row || !external || !this.host.useNow || accountsOf(external).length < 2) return null;
+    const use = await this.host.useNow(row, this.agent.config.id).catch(() => null);
+    return this.host.rotation?.refusedAt(row, { id: this.agent.config.id, name: this.agent.config.displayName, external }, use, model) ?? null;
   }
 
   /**

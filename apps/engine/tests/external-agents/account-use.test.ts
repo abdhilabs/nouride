@@ -66,6 +66,9 @@ describe("an account's use, asked of its maker", () => {
     later(1);
     await uses.of(HTTP, "work");
     expect(asked).toHaveLength(2);
+    // Asked now, for a message just refused: a read of a moment ago does not tell why.
+    expect(await uses.of(HTTP, "work", undefined, true)).toEqual({ use: USE, at: NOW + USE_FRESH_MS });
+    expect(asked).toHaveLength(3);
   });
 
   test("an agent signed in by itself: its own sign-in file alone, read as that agent, with the headers beside it, never another's", async () => {
