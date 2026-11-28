@@ -10,7 +10,7 @@ import { ChevronLeft } from "lucide-react";
 import { api } from "@/commons/lib/api";
 import { homeAppPageBack, inHomeApp } from "@/commons/lib/home-app";
 import { ReconnectingBanner, ReconnectingScreen, RestartedToast, RestartPendingBar } from "./Reconnecting";
-import { UpdatedBanner } from "./UpdatedBanner";
+import { NewBuildBar, UpdatedBanner, useNewBuildWaiting } from "./UpdatedBanner";
 import { ImageMovedBanner } from "./ImageMovedBanner";
 import { bundleVersion, staleBundle } from "@/commons/lib/bundle";
 import { isAdmin, MCP_LOGIN_CALLBACK, offersSignOut, useGate } from "@/commons/lib/session";
@@ -128,6 +128,7 @@ export function RootLayout() {
   // minute is fine: it changes only with the binary or a flash.
   const health = useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: 60_000 });
   const onBox = isPairedBox(health.data);
+  const newBuild = useNewBuildWaiting();
 
   useEffect(() => {
     // `href`, not `to`: the login form's address carries the page it goes on to (`?next=`).
@@ -176,6 +177,7 @@ export function RootLayout() {
     return (
       <div className="bg-base-200/50 min-h-dvh text-base-content selection:bg-primary/20 *:animate-fade">
         <ReconnectingBanner offline={gate.offline} />
+        {newBuild && <NewBuildBar />}
         {/* No header here, and nothing held to the window: each of these pages draws its own way back to Nouride Home
             inside its content (`HomeAppLeave`). */}
         <Outlet />
@@ -249,7 +251,7 @@ export function RootLayout() {
         <ReconnectingBanner offline={gate.offline} />
         <RestartPendingBar />
         <RestartedToast />
-        {!gate.offline && health.data && staleBundle(bundleVersion(), health.data.version) && <UpdatedBanner running={health.data.version} />}
+        {newBuild ? <NewBuildBar /> : !gate.offline && health.data && staleBundle(bundleVersion(), health.data.version) && <UpdatedBanner running={health.data.version} />}
         {/* For whoever can change how the server runs: the image's new name is theirs to switch to. */}
         {where.admin && health.data?.imageMovedTo && <ImageMovedBanner to={health.data.imageMovedTo} />}
 

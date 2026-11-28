@@ -17,6 +17,7 @@ mkdirSync(join(dist, "assets"));
 writeFileSync(join(dist, "index.html"), '<!doctype html><script type="module" src="/dashboard/assets/index-BOaEL47T.js"></script>');
 writeFileSync(join(dist, "assets", "index-BOaEL47T.js"), "console.log('the build')");
 writeFileSync(join(dist, "favicon.png"), "png");
+writeFileSync(join(dist, "sw.js"), "shellWorker(self, 'build', []);");
 afterAll(() => rmSync(dist, { recursive: true, force: true }));
 
 describe("a hashed build file", () => {
@@ -77,6 +78,31 @@ describe("the app shell, and anything else that keeps its name", () => {
     const response = await dashboardFile(dist, "/dashboard/favicon.png", undefined);
     expect(response.headers.get("cache-control")).toBe("no-cache");
     expect(response.headers.get("etag")).toBeTruthy();
+  });
+});
+
+describe("the shell's service worker", () => {
+  test("is revalidated at every update check, never kept for a year, and typed as a script", async () => {
+    // A worker answered `immutable` would keep its build — and the shell it caches — for a year.
+    const response = await dashboardFile(dist, "/dashboard/sw.js", undefined);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-cache");
+    expect(response.headers.get("etag")).toBeTruthy();
+    expect(response.headers.get("content-type")).toContain("javascript");
+    expect(await response.text()).toContain("shellWorker");
+  });
+
+  test("missing from a build is a 404, not the app shell a browser would refuse as a script", async () => {
+    const bare = mkdtempSync(join(tmpdir(), "nouride-dashboard-dist-"));
+    try {
+      writeFileSync(join(bare, "index.html"), "<!doctype html>");
+      const response = await dashboardFile(bare, "/dashboard/sw.js", undefined);
+      expect(response.status).toBe(404);
+      // Every other unmatched address is still the shell.
+      expect((await dashboardFile(bare, "/dashboard/chat", undefined)).status).toBe(200);
+    } finally {
+      rmSync(bare, { recursive: true, force: true });
+    }
   });
 });
 

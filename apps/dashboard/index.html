@@ -8,8 +8,12 @@
     />
     <!--
       Installable as an app: added to a phone's home screen, or installed from a desktop browser. The icons are the
-      favicon's head, copied by scripts/sync-brand.ts. No service worker: the browsers install without one, and a cache is how an installed
-      dashboard stays on an old build after an update.
+      favicon's head, copied by scripts/sync-brand.ts.
+      The shell (this file, the scripts it names, the icons) is kept by a service worker, sw.js, so a dashboard far from
+      its Nouride draws at once (src/shell-worker/worker.ts). A cache is how a dashboard stays on an old build after an
+      update, and three things stop that here: the cache is named by the build, which the build writes into this head (nouride-build); each
+      opening asks for this file again and compares its build; and another build is cached and the page reloaded into
+      it, or told with a bar while something is being typed (src/commons/lib/shell-worker.ts).
     -->
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />

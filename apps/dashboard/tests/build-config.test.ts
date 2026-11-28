@@ -7,7 +7,7 @@
 
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { brotliDecompressSync, gunzipSync } from "node:zlib";
@@ -119,5 +119,20 @@ describe("a real build", () => {
     const preload = /<link rel="preload" href="([^"]+)" as="font" type="font\/woff2" crossorigin="">/.exec(html)?.[1];
     expect(preload).toMatch(/^\/dashboard\/assets\/manrope-latin-[\w-]{8}\.woff2$/);
     expect(named).toContain(preload!);
+  });
+
+  test("the shell's worker names the build index.html names, and every file it keeps is in the build", () => {
+    // A name in the list that the build does not have fails the worker's install, and no dashboard would keep its shell.
+    expect(built.status, built.stderr).toBe(0);
+    const html = readFileSync(join(out, "index.html"), "utf8");
+    const build = /<meta name="nouride-build" content="([^"]+)"/.exec(html)?.[1];
+    expect(build).toMatch(/^\d+\.\d+\.\d+-[0-9a-f]{12}$/);
+    const worker = readFileSync(join(out, "sw.js"), "utf8");
+    const call = /shellWorker\(self, ("[^"]+"), (\[.*\])\);/.exec(worker);
+    expect(JSON.parse(call![1]!)).toBe(build!);
+    const shell = JSON.parse(call![2]!) as string[];
+    expect(shell).toContain("index.html");
+    expect(shell).toContain("theme-boot.js");
+    expect(shell.filter((path) => !existsSync(join(out, path)))).toEqual([]);
   });
 });

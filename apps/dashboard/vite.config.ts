@@ -5,6 +5,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, loadEnv } from "vite";
 import { precompress } from "./scripts/precompress";
+import { shellWorker } from "./scripts/shell-worker.ts";
 import { preloadFont } from "./scripts/preload-font.ts";
 import { woff2Only } from "./scripts/woff2-only.ts";
 import { ROUTE_OPTIONS } from "./scripts/routes.ts";
@@ -57,6 +58,8 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       // `.br` and `.gz` beside each script and stylesheet, which the daemon serves by Accept-Encoding.
       precompress(),
+      // `dist/sw.js` and the build's name in `index.html`: the shell kept in the browser (`src/shell-worker/worker.ts`).
+      shellWorker(version),
       preloadFont("manrope-latin.woff2"),
       // The formulas' fonts (`commons/components/ui/viewers/math.tsx`), woff2 only.
       woff2Only(["katex/dist/katex.min.css"]),
