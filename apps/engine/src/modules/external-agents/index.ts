@@ -39,6 +39,7 @@ import type { AuditPort } from "@/commons/audit.store.ts";
 import { CliConnection, signedOut, unavailableReason, type ChildrenOf, type Spawn } from "./connection.ts";
 import { OfferedModels, offeredModels, renewLists } from "./models.ts";
 import { accountLaunch, launchFor, ownFolder, profileDirOf } from "./launch.ts";
+import { useSources } from "./use-sources.ts";
 import { AccountSignIns, signInFiles, signInRoot } from "./account-sign-in.ts";
 import { FRESH_POLL_MS, FRESH_WAIT_MS, hashedEach, notStartedWith, pause } from "./fresh-secrets.ts";
 import { CliAccounts, type AccountsDeps, type CliAccountsView } from "./accounts.ts";
@@ -253,6 +254,7 @@ export class ExternalAgents implements RunnerHost {
         const out = await (deps.run ?? runCommand)(["cat", "--", path], { cwd: "/", env: { PATH: "/usr/bin:/bin" }, timeoutMs: 10_000, maxOutputBytes: 256 * 1024, agent: agentId });
         return out.exitCode === 0 ? out.stdout : undefined;
       },
+      ...useSources({ signIns: this.signIns, privateDir: (agentId) => this.privateDir(agentId), secretsFor: deps.secretsFor, ...(deps.run ? { run: deps.run } : {}) }),
       running: (cli, account, agent) =>
         [...this.running].filter(([agentId, connection]) => !connection.closed && connection.row.id === cli && this.rotation.accountOf(agentId) === account && (agent === undefined || agentId === agent)).map(([, connection]) => connection),
       ...(deps.fetch ? { fetch: deps.fetch } : {}),
@@ -294,10 +296,10 @@ export class ExternalAgents implements RunnerHost {
   }
 
   /**
-   * An account's use as last read or said (`account-use.ts`), as it is signed in. Signed in once for all its agents:
-   * read with that sign-in, and a window of it used up is marked, so no agent sends a message there to be refused
-   * until it starts again (`rotation.ts`). Where each agent signs in by itself: each agent's own, marking nothing, as
-   * an agent on its own sign-in has no other account to move to.
+   * An account's use as last read or said (`account-use.ts`), as it is signed in. Signed in once for all its agents,
+   * by a kept token or by the files its sign-in wrote: read with that sign-in, and a window of it used up is marked,
+   * so no agent sends a message there to be refused until it starts again (`rotation.ts`). Where each agent signs in
+   * by itself: each agent's own, marking nothing, as an agent on its own sign-in has no other account to move to.
    */
   async useOf(row: CliRow, account: string, agents: readonly LoadedAgent[]): Promise<{ seen: UseSeen | null; agents?: { id: string; seen: UseSeen | null }[] }> {
     if (this.sharedSignIn(row, account)) {
@@ -310,7 +312,7 @@ export class ExternalAgents implements RunnerHost {
   }
 
   private sharedSignIn(row: CliRow, account: string): boolean {
-    return Boolean(row.sharedLogin) && this.accounts.token(row, account) !== undefined;
+    return row.sharedLogin ? this.accounts.token(row, account) !== undefined : this.signIns.signedIn(row, account);
   }
 
   /**
@@ -699,6 +701,12 @@ export class ExternalAgents implements RunnerHost {
 
   stopLogin(agentId: string): void {
     this.logins.get(agentId)?.login.stop();
+  }
+
+  /** Whether the account an agent's CLI runs on has had its sign-in renewed by another agent's since that CLI started. */
+  signInRenewed(agentId: string): boolean {
+    const given = this.given.get(agentId);
+    return given !== undefined && this.signIns.renewedSince(given.row, given.account, agentId);
   }
 
   /**

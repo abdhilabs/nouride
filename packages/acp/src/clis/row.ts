@@ -170,8 +170,9 @@ export interface CliRow {
   authenticate?: readonly string[];
   /**
    * How its account's use is asked for at any time, not only as it works: an address its maker answers with the
-   * account's token, or a method of its own over the protocol while it runs. Read into one shape for every CLI
-   * (`CliUse`), by the parse beside it. Absent: what it says while it works (`use`) is all there is.
+   * account's token, a method of its own over the protocol while it runs, or words of its own that print it. Read into
+   * one shape for every CLI (`CliUse`), by the parse beside it. Absent: what it says while it works (`use`) is all
+   * there is.
    */
   readUse?: UseReader;
 }
@@ -227,4 +228,14 @@ export type UseReader =
       /** A method of the CLI's own, asked on a connection that is open. */
       method: string;
       parse: (answer: unknown, now: number) => CliUse | null;
+    }
+  | {
+      kind: "command";
+      /**
+       * Words of the CLI's own that print the account's use and make no call to a model: run with the account's
+       * sign-in, in its own folder, never an agent's turn.
+       */
+      args: readonly string[];
+      /** What it printed, parsed. */
+      parse: (printed: string, now: number) => CliUse | null;
     };

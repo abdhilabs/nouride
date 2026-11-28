@@ -52,6 +52,10 @@ export const codex: CliRow = {
   // The account's use at any time, asked of OpenAI with the profile's own sign-in and its account.
   // Its ChatGPT sign-in, `codex login` writes in CODEX_HOME.
   signInFiles: ["auth.json"],
+  // Read in codex-acp 2.6.0's own code, not seen on a spent account: Codex's `usageLimitExceeded` fails the prompt as an
+  // internal error whose data carries it as `codexErrorInfo`, with no word of when it ends (its use, read below, says).
+  // Its `rateLimitExceeded` is a moment's rate limit, not the plan's, and is left as any failure.
+  limit: { key: "codexErrorInfo", value: "usageLimitExceeded" },
   readUse: {
     kind: "http",
     method: "GET",

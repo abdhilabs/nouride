@@ -8,9 +8,14 @@
  * what it wrote there is the account's sign-in, whatever the CLI names its files (Antigravity's are known only once one
  * has signed in). As an agent's CLI starts on the account they are written into the agent's folder, as the agent, over
  * what was there; after each of its turns, a file the CLI changed there (a token it refreshed) is copied back, so the
- * account holds the newest and the next CLI to start on it takes that. Two agents' CLIs running on one account at once
- * can still refresh a token under each other, which is why each signed in by itself before: narrowed to the time
- * between one's refresh and the other's next start, which restarts it with the newer one.
+ * account holds the newest and the next CLI to start on it takes that.
+ *
+ * Changed since it was given, not different from what the account holds now: two agents' CLIs run on one account at
+ * once, and one that renewed nothing ended its turn after the other had. Its copy, the older one, was then different
+ * from the account's and was written over it: the account lost the renewed sign-in to a token its maker had already
+ * replaced, and the next CLI to start on it was signed out. What an agent was given is remembered, and only a file
+ * its CLI changed from that goes back. A CLI left with the older one is started again on the account's at its next
+ * turn (`index.ts`), and one refused as signed out meanwhile is too, and sent its message again (`runner.ts`).
  */
 
 import { dirname, ensureDir, fileExistsSync, join, listDir, readBytesSync, removePath, renamePath, runCommand, sha256Text, writeBytesSync } from "@nouride/runtime";
@@ -88,6 +93,9 @@ done
 exit 0`;
 
 export class AccountSignIns {
+  /** What each agent's folder was last given of its account's sign-in, a hash a file: what its CLI changed is told from it. */
+  private readonly gave = new Map<string, Map<string, string>>();
+
   constructor(private readonly deps: { dir: () => string; run?: typeof runCommand }) {}
 
   /** The account's own HOME, where its CLI signed in. */
@@ -129,12 +137,14 @@ export class AccountSignIns {
       const why = out.stderr.trim() || (out.timedOut ? "it took too long" : `exit ${out.exitCode}`);
       throw new NourideError("external_agent", `${row.name}'s sign-in of the account ${account} could not be written into ${agentId}'s folder: ${why}`, `The account ${account}'s sign-in could not be given to this agent: ${why}`);
     }
+    this.gave.set(agentId, new Map(files.map((file) => [file.path, sha256Text(file.data)])));
     return files.map((file) => file.path);
   }
 
   /**
-   * What the agent's CLI changed of the account's sign-in in its folder (a token it refreshed), kept as the account's,
-   * each file whole: the paths changed. A file gone or emptied there is not taken back: the account keeps its own.
+   * What the agent's CLI changed of the account's sign-in in its folder (a token it refreshed) since it was given it,
+   * kept as the account's, each file whole: the paths changed. A file gone or emptied there is not taken back, nor one
+   * the CLI left as it was given: the account keeps its own, which another agent's CLI may have renewed since.
    */
   async copyBack(row: CliRow, account: string, agentId: string, target: string, paths: readonly string[]): Promise<string[]> {
     if (paths.length === 0) return [];
@@ -148,12 +158,16 @@ export class AccountSignIns {
     if (out.exitCode !== 0) return [];
     const root = signInRoot(row, this.home(row.id, account));
     const kept = new Map(signInFiles(row, root).map((file) => [file.path, file.data]));
+    const given = this.gave.get(agentId);
     const changed: string[] = [];
     for (const line of out.stdout.split("\n")) {
       const tab = line.indexOf("\t");
       const path = line.slice(0, tab);
       const data = line.slice(tab + 1);
       if (tab <= 0 || !data || !paths.includes(path) || kept.get(path) === data) continue;
+      // As it was given: its CLI renewed nothing, and what the account holds now is another's newer one.
+      if (given?.get(path) === sha256Text(data)) continue;
+      given?.set(path, sha256Text(data));
       const to = join(root, path);
       ensureDir(dirname(to), 0o700);
       writeBytesSync(`${to}.nouride-in`, Buffer.from(data, "base64"), 0o600);
@@ -161,6 +175,16 @@ export class AccountSignIns {
       changed.push(path);
     }
     return changed;
+  }
+
+  /**
+   * Whether the account holds a sign-in other than the one this agent's folder was last given: another agent's CLI
+   * renewed it since. An agent given none (its own sign-in, from its Brain tab) has nothing of the account's to be
+   * behind.
+   */
+  renewedSince(row: CliRow, account: string, agentId: string): boolean {
+    const given = this.gave.get(agentId);
+    return given !== undefined && this.files(row, account).some((file) => given.get(file.path) !== sha256Text(file.data));
   }
 
   /** The account's sign-in, gone with the account. */

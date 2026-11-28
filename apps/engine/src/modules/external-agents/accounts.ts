@@ -47,6 +47,11 @@ export interface CliAccountsView {
   install: string;
   /** Signed in once for every agent on an account, or once per agent. */
   shared: boolean;
+  /**
+   * A limit of its accounts is told: its connector marks a message refused for one, or its use is read. So an agent
+   * given several accounts moves to its next when one is used up (`rotation.ts`). Absent: nothing would ever move it.
+   */
+  moves?: true;
   /** Whether Nouride can run its sign-in here, and what to know beside it. */
   canLogin: boolean;
   loginNote?: string;
@@ -161,6 +166,7 @@ export class CliAccounts {
         ...(scan?.parts ? { parts: scan.parts } : {}),
         install: row.install,
         shared: Boolean(row.sharedLogin),
+        ...(row.limit || row.readUse || row.use ? { moves: true as const } : {}),
         canLogin: Boolean(row.sharedLogin ?? row.login?.length),
         ...(row.loginNote ? { loginNote: row.loginNote } : {}),
         accounts,

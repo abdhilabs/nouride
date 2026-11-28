@@ -208,9 +208,16 @@ describe("coding-CLI accounts", () => {
     await service.keepSignIn("coder");
     expect(readFileSync(join(dir, ".cli-accounts", "solo", "work", "profile", "auth.json"), "utf8")).toBe("solo-token-2, refreshed");
     expect(await service.connection(coder)).toBe(coders);
+    // Nox's CLI runs on the older one, which the account has renewed since: said, so a turn of its refused as signed
+    // out is started again on the newer one and not left for a person to sign in. Coder's own is the newest.
+    expect([service.signInRenewed("coder"), service.signInRenewed("nox")]).toEqual([false, true]);
+    // Nox's turn ends on its older copy, unchanged: it is not written over what Coder's CLI renewed.
+    await service.keepSignIn("nox");
+    expect(readFileSync(join(dir, ".cli-accounts", "solo", "work", "profile", "auth.json"), "utf8")).toBe("solo-token-2, refreshed");
     // Nox's CLI started with the older one: started again, and given the newest.
     expect(await service.connection(nox)).not.toBe(noxes);
     expect(readFileSync(join(privateWorkspace(dir, "nox"), ".cli", "solo", "work", "auth.json"), "utf8")).toBe("solo-token-2, refreshed");
+    expect(service.signInRenewed("nox")).toBe(false);
   });
 
   test("a sign-in that fails leaves the account's sign-in as it was", async () => {

@@ -158,6 +158,8 @@ export interface CliAccountsView {
   install: string;
   /** Signed in once for every agent on an account, or once per agent. */
   shared: boolean;
+  /** A limit of its accounts is told (a refusal's shape, or a read of its use): an agent with several moves to its next. */
+  moves?: true;
   canLogin: boolean;
   loginNote?: string;
   accounts: CliAccountView[];

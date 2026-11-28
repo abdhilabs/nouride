@@ -32,19 +32,24 @@ const HTTP: CliRow = {
   },
 };
 
-function harness(options: { shared?: string; files?: Record<string, string>; status?: number; running?: RunningOnAccount[] } = {}) {
+function harness(options: { shared?: string; files?: Record<string, string>; kept?: Record<string, string>; printed?: Record<string, string | undefined>; status?: number; running?: RunningOnAccount[] } = {}) {
   let now = NOW;
   const asked: { url: string; init: RequestInit }[] = [];
   const read: string[] = [];
+  const ran: string[] = [];
   const uses = new AccountUses({
     sharedToken: () => options.shared,
     folderOf: (row, agentId, account) => `/agents/${agentId}/.cli/${row.id}/${account}`,
     readAs: async (agentId, path) => (read.push(`${agentId} ${path}`), options.files?.[path]),
+    // The files an account signed in on the Models page keeps for all its agents, by account and path.
+    accountFile: async (row, account, file) => (read.push(`account ${row.id}/${account}/${file}`), options.kept?.[`${account}/${file}`]),
+    // The CLI's own words, run with the account's sign-in or one agent's own: what they printed, by whose it was.
+    runWith: async (row, account, agentId, args) => (ran.push(`${agentId ?? "account"} ${account}: ${row.command} ${args.join(" ")}`), options.printed?.[agentId ?? account]),
     running: () => options.running ?? [],
     fetch: (async (url: string, init: RequestInit) => (asked.push({ url, init }), new Response(JSON.stringify({ ok: true }), { status: options.status ?? 200 }))) as unknown as typeof fetch,
     now: () => now,
   });
-  return { uses, asked, read, later: (ms: number) => void (now += ms) };
+  return { uses, asked, read, ran, later: (ms: number) => void (now += ms) };
 }
 
 describe("an account's use, asked of its maker", () => {
@@ -78,7 +83,8 @@ describe("an account's use, asked of its maker", () => {
   test("the shared sign-in is read with its kept token alone: an agent's own file is not the account's", async () => {
     const { uses, asked, read } = harness({ files: { "/agents/kuro/.cli/maker-cli/work/auth.json": JSON.stringify({ tokens: { access: "tok-file" } }) } });
     expect(await uses.of(HTTP, "work")).toBeNull();
-    expect([asked, read]).toEqual([[], []]);
+    // What the account itself keeps is looked for, and it keeps none; Kuro's folder is not opened.
+    expect([asked, read]).toEqual([[], ["account maker-cli/work/auth.json"]]);
   });
 
   test("not known where no token is found, the maker refuses, or a CLI with no reader said nothing; a failed read is not asked again at once", async () => {
@@ -130,5 +136,49 @@ describe("an account's use, asked of its maker", () => {
     const { readUse: _none, ...silent } = HTTP;
     expect(await harness({ running: [{ ask: async () => null, accountUse: said }] }).uses.of(silent, "work")).toEqual({ ...said, said: true });
     expect(await harness({ shared: "tok-shared", running: [{ ask: async () => null, accountUse: { ...said, at: NOW - 1 } }] }).uses.of(HTTP, "work")).toEqual({ use: USE, at: NOW });
+  });
+});
+
+describe("an account signed in once for all its agents by the files its sign-in wrote", () => {
+  /** A CLI whose sign-in is files: no token it hands out, as every built-in but Claude Code's. */
+  const FILES: CliRow = { ...HTTP, id: "files-cli", sharedLogin: undefined as never, readUse: { ...(HTTP.readUse as Extract<NonNullable<CliRow["readUse"]>, { kind: "http" }>), token: [{ file: "auth.json", path: ["tokens", "access"] }] } };
+  const AUTH = JSON.stringify({ tokens: { access: "tok-account", account: "acct_1" } });
+
+  test("its use is read once, with the files the account keeps, by the daemon: no agent's folder is opened for it", async () => {
+    const { uses, asked, read } = harness({ kept: { "work/auth.json": AUTH }, files: { "/agents/kuro/.cli/files-cli/work/auth.json": JSON.stringify({ tokens: { access: "tok-kuro" } }) } });
+    expect(await uses.of(FILES, "work")).toEqual({ use: USE, at: NOW });
+    expect(asked[0]!.init).toMatchObject({ headers: { authorization: "Bearer tok-account", "Account-Id": "acct_1" } });
+    expect(read).toEqual(["account files-cli/work/auth.json"]);
+  });
+
+  test("an account that keeps none is not known for all its agents, and one agent's own sign-in is still read as that agent's", async () => {
+    const { uses, asked, read } = harness({ files: { "/agents/kuro/.cli/files-cli/work/auth.json": JSON.stringify({ tokens: { access: "tok-kuro" } }) } });
+    expect(await uses.of(FILES, "work")).toBeNull();
+    expect(asked).toEqual([]);
+    expect(await uses.of(FILES, "work", "kuro")).toEqual({ use: USE, at: NOW });
+    expect(asked[0]!.init).toMatchObject({ headers: { authorization: "Bearer tok-kuro" } });
+    expect(read).toEqual(["account files-cli/work/auth.json", "kuro /agents/kuro/.cli/files-cli/work/auth.json"]);
+  });
+});
+
+describe("by words of the CLI's own that print its use", () => {
+  const COMMAND: CliRow = { ...HTTP, id: "words-cli", command: "wcli", sharedLogin: undefined as never, readUse: { kind: "command", args: ["--print", "/usage"], parse: (printed) => (printed === "full" ? USE : null) } };
+
+  test("run with the account's sign-in, once in five minutes; with one agent's own where each signs in by itself; no request of ours to its maker", async () => {
+    const { uses, ran, asked, later } = harness({ printed: { work: "full", kuro: "full" } });
+    expect(await uses.of(COMMAND, "work")).toEqual({ use: USE, at: NOW });
+    expect(await uses.of(COMMAND, "work")).toEqual({ use: USE, at: NOW });
+    expect(await uses.of(COMMAND, "work", "kuro")).toEqual({ use: USE, at: NOW });
+    expect(ran).toEqual(["account work: wcli --print /usage", "kuro work: wcli --print /usage"]);
+    later(USE_FRESH_MS);
+    await uses.of(COMMAND, "work");
+    expect(ran).toHaveLength(3);
+    expect(asked).toEqual([]);
+  });
+
+  test("words that did not end well, or printed what says no use, are not known, and not run again at once", async () => {
+    const { uses, ran } = harness({ printed: { work: undefined, home: "something else" } });
+    expect([await uses.of(COMMAND, "work"), await uses.of(COMMAND, "home"), await uses.of(COMMAND, "work")]).toEqual([null, null, null]);
+    expect(ran).toEqual(["account work: wcli --print /usage", "account home: wcli --print /usage"]);
   });
 });

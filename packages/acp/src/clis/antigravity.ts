@@ -6,7 +6,52 @@
  * it answers on.
  */
 
-import type { CliRow } from "./row.ts";
+import type { CliRow, CliUse, UseLimit } from "./row.ts";
+import { field, numberOf, percent, timeOf } from "./read.ts";
+
+const WINDOWS: Readonly<Record<string, { says: string; minutes: number }>> = { weekly: { says: "weekly", minutes: 10_080 }, "5h": { says: "5-hour", minutes: 300 } };
+
+/**
+ * What `agy --print "/usage" --output-format json` prints (seen on the live box, 1.5.18, on a signed-in account): no
+ * turn and no tokens, and under `command.data.groups` each group of models that share a limit, with its buckets: the
+ * share of the window left from 0 to 1 and when it starts again. A window that has not begun says 1970. A group names
+ * its models in a sentence, by the names its sessions offer them under, not by their ids: read from it where it has
+ * that shape, and where it has not, the limit is the group's by name, which no turn's model is, so nothing is ever
+ * held for a group whose models could not be read.
+ *
+ * Its plan has no credits beyond these limits: at none left a message is refused until the window starts again.
+ */
+function antigravityUse(printed: string, now: number): CliUse | null {
+  let answer: unknown;
+  try {
+    answer = JSON.parse(printed);
+  } catch {
+    return null;
+  }
+  const groups = field(answer, "command", "data", "groups");
+  const limits: UseLimit[] = [];
+  for (const group of Array.isArray(groups) ? groups : []) {
+    const name = field(group, "name");
+    const buckets = field(group, "buckets");
+    if (typeof name !== "string" || name === "" || !Array.isArray(buckets)) continue;
+    const said = /^Models within this group:\s*(.+)$/.exec(String(field(group, "description") ?? "").trim())?.[1];
+    const named = (said ?? "").split(",").map((model) => model.trim()).filter(Boolean);
+    for (const bucket of buckets) {
+      const id = field(bucket, "id");
+      const left = numberOf(field(bucket, "remaining_fraction"));
+      if (typeof id !== "string" || id === "" || left === null) continue;
+      const window = WINDOWS[String(field(bucket, "window"))];
+      const resets = timeOf(field(bucket, "reset_time"));
+      limits.push({
+        id,
+        label: window ? `${name}, ${window.says}` : name,
+        models: named.length > 0 ? named : [name],
+        windows: [{ usedPercent: percent((1 - left) * 100), minutes: window?.minutes ?? null, resetsAt: resets !== null && resets > now ? resets : null }],
+      });
+    }
+  }
+  return limits.length > 0 ? { limits, creditsLeft: false } : null;
+}
 
 export const antigravity: CliRow = {
   id: "antigravity",
@@ -36,4 +81,6 @@ export const antigravity: CliRow = {
   // What its sign-in wrote that is the sign-in (seen on the live box, 1.5.18, with no keyring): the Google token, and
   // which sign-in it is. Beside them it wrote its log, which names the Google account, and its conversations' database.
   signInFiles: [".gemini/antigravity-cli/antigravity-oauth-token", ".gemini/antigravity-cli/cache/acp-auth-state.json"],
+  // Its own usage command, which makes no call to a model: the limits of each group of models, and what is left.
+  readUse: { kind: "command", args: ["--print", "/usage", "--output-format", "json"], parse: antigravityUse },
 };

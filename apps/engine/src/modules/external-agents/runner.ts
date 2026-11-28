@@ -48,6 +48,8 @@ export interface RunnerHost {
   accountUse?(agentId: string): AccountUse | null;
   /** After a turn: what the CLI changed of its account's sign-in (a refreshed token) kept as the account's (`account-sign-in.ts`). */
   keepSignIn?(agentId: string): Promise<void>;
+  /** Whether the agent's account has had its sign-in renewed by another agent's CLI since this one's started. */
+  signInRenewed?(agentId: string): boolean;
   /**
    * The session a conversation kept from before, for a CLI that reopens sessions; and keeping a new one, with the
    * fingerprint of the instructions it opened on (`writeInstruction`) — null where they could not be written.
@@ -163,6 +165,7 @@ export class ExternalTurnRunner {
     const early = row && agent ? this.host.rotation?.early(row, agent, model) : null;
     if (early) tell(early);
     let ask = req;
+    let renewed = false;
     // Each move marks an account, so the moves end by themselves; counted all the same, so nothing can move for ever.
     for (let moves = accountsOf(external ?? { cli: "" }).length; ; moves -= 1) {
       this.worked = false;
@@ -172,6 +175,16 @@ export class ExternalTurnRunner {
         if (row && agent) this.host.rotation?.used(row, agent, this.host.accountUse?.(agent.id) ?? null);
         return moved ? { ...answered, text: `${moved}${answered.text}` } : answered;
       } catch (err) {
+        // Signed out on a sign-in its account has since renewed: another agent's CLI on the account renewed the token
+        // while this one ran on the older, which its maker then refused. Its CLI is started again on the account's
+        // (`connection`), and the message sent again, once: a person was asked to sign in again for it before.
+        if (!renewed && !req.signal?.aborted && row && this.host.signInRenewed?.(this.agent.config.id) && signedOut(row, err instanceof NourideError && err.cause !== undefined ? err.cause : err)) {
+          renewed = true;
+          moves += 1;
+          log.info("an agent's CLI was signed out on a sign-in its account has renewed since: started again on the newer one", { agent_id: this.agent.config.id, cli: row.id });
+          if (this.worked) ask = { ...req, userMessage: { ...req.userMessage, content: GO_ON } };
+          continue;
+        }
         let note: string | null;
         try {
           note = req.signal?.aborted || moves <= 0 ? null : this.movedBy(err, model);
@@ -558,7 +571,9 @@ export class ExternalTurnRunner {
     if (!row) {
       const message = err instanceof Error ? err.message : String(err);
       this.host.setUnavailable(this.agent.config.id, message);
-      return new NourideError("external_agent", message, message);
+      // With what its CLI itself said, where a start failed: whether that was a sign-in refused is read from it, not
+      // from the sentence made of it.
+      return new NourideError("external_agent", message, message, { cause: err instanceof NourideError && err.cause !== undefined ? err.cause : err });
     }
     // Its stderr says "not installed" only of a CLI that never answered: an old "server not found" line in a running
     // CLI's tail turned a later failure into "not installed here" (0.8.1).

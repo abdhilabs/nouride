@@ -238,11 +238,23 @@ describe("the accounts an agent goes on with when its account reaches its limit"
     });
   });
 
-  test("not offered for a CLI that signs in once per agent: it has no other account to start with", async () => {
+  test("not offered for a CLI that tells nothing of a limit: nothing would ever move its agent to the next account", async () => {
     serve("admin", QUIET, SIGNED_IN, { clis: [{ ...SHARED.clis[0], shared: false }] });
     const { host, unmount } = await mount();
     try {
-      expect(card(host)).toBeNull();
+      expect(card(host) === null).toBe(true);
+    } finally {
+      unmount();
+    }
+  });
+
+  test("offered for a CLI whose sign-in is files once it tells a limit: Codex, Antigravity, Cursor CLI and Grok Build, as Claude Code", async () => {
+    // Signed in on the Models page as Claude Code's are, and left on a spent account: the card was drawn for a shared token alone.
+    serve("admin", QUIET, SIGNED_IN, { clis: [{ ...SHARED.clis[0], shared: false, moves: true }] });
+    const { host, unmount } = await mount();
+    try {
+      await eventually(() => card(host) !== null, 2_000, "the card");
+      expect(card(host)!.closest("section")!.querySelector("h2")!.textContent).toBe("When its account reaches its limit");
     } finally {
       unmount();
     }

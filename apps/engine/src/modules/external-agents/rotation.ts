@@ -62,6 +62,18 @@ export const OWN_MODEL = "default";
  */
 export const ACCOUNTS_SPENT = "external_accounts_spent";
 
+/**
+ * Whether a model as an account's maker names it in a limit ("Gemini 4 Hydrogen", "Claude Opus 4.6") is the model a turn
+ * runs on, by the id its CLI takes ("gemini-4-hydrogen", "claude-opus-4-6-thinking"): the same letters and digits, or the
+ * id going on past them. A maker names a model, a turn runs on an id: read as written, a model's own limit that was
+ * read used up never held a turn on it, and the message went to be refused.
+ */
+export function namesModel(named: string, id: string): boolean {
+  const plain = (text: string) => text.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const name = plain(named);
+  return name.length >= 3 && plain(id).startsWith(name);
+}
+
 type Kept = Record<string, LimitMark>;
 export interface LimitsFile {
   load(): Kept;
@@ -129,10 +141,26 @@ export class AccountRotation {
 
   /**
    * The mark on an account for a model, where it still holds: its own, else a window of the account's used up, which
-   * holds for every model. One whose time has come is dropped.
+   * holds for every model, else a model's own window read used up under the name its maker gives the model. One whose
+   * time has come is dropped.
    */
   limited(cli: string, account: string, model: string): LimitMark | null {
-    return this.held(`${cli}|${account}|${model}`) ?? (model === ANY_MODEL ? null : this.held(`${cli}|${account}|${EVERY_MODEL}`));
+    return this.held(`${cli}|${account}|${model}`) ?? (model === ANY_MODEL ? null : (this.held(`${cli}|${account}|${EVERY_MODEL}`) ?? this.named(cli, account, model)));
+  }
+
+  /**
+   * A mark made from a read, kept under a model's name as its maker says it, for a turn on that model's id. A turn on
+   * the CLI's own model (`OWN_MODEL`) is on whichever it picks: no maker's name is that word, so none holds it.
+   */
+  private named(cli: string, account: string, model: string): LimitMark | null {
+    const prefix = `${cli}|${account}|`;
+    for (const key of Object.keys(this.kept)) {
+      const name = key.startsWith(prefix) ? key.slice(prefix.length) : "";
+      if (!name || name === EVERY_MODEL || name === ANY_MODEL || !this.kept[key]?.read || !namesModel(name, model)) continue;
+      const mark = this.held(key);
+      if (mark) return mark;
+    }
+    return null;
   }
 
   private held(key: string): LimitMark | null {
