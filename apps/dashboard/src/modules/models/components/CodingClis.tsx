@@ -175,7 +175,8 @@ function CliRow({ cli, admin, open, linked, onToggle, onChanged, onRecheck }: { 
         <span data-fold-arrow className="grid size-7 shrink-0 place-items-center rounded-full bg-base-content/[0.06] text-base-content/70 transition-colors group-hover:bg-base-content/[0.12]">
           <ChevronDown size={16} aria-hidden="true" className={cn("transition-transform", !open && "-rotate-90")} />
         </span>
-        <span className="text-lg text-base-content [overflow-wrap:anywhere]">{cliLabel(cli)}</span>
+        {/* A heading to whoever moves by headings, as each CLI's card had one: said so, since a button holds no h2. */}
+        <span role="heading" aria-level={2} className="text-lg text-base-content [overflow-wrap:anywhere]">{cliLabel(cli)}</span>
         {cli.experimental ? <ExperimentalBadge /> : null}
         {/* Closed, the row says it at a glance; open, the same is said in full just under it, and twice is noise. */}
         {open ? null : <CliGlance cli={cli} job={job} signing={signing !== null} />}

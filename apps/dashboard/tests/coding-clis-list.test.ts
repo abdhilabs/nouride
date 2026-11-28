@@ -111,6 +111,8 @@ describe("the list, one open at a time", () => {
     expect([CLAUDE, CODEX, GROK].map((cli) => [head(host, cli.id).getAttribute("aria-expanded"), inside(host, cli.id).hasAttribute("hidden")])).toEqual([["false", true], ["false", true], ["false", true]]);
     // Its name, as its maker's: what a person looks for.
     expect([CLAUDE, CODEX, GROK].map((cli) => said(head(host, cli.id).querySelector("span.text-lg")))).toEqual(["Anthropic: Claude Code", "OpenAI: Codex", "xAI: Grok Build"]);
+    // Each a heading still, as each CLI's card had one: found by whoever moves through a page by its headings.
+    expect([...host.querySelectorAll('[data-cli-row] [role="heading"][aria-level="2"]')].map(said)).toEqual(["Anthropic: Claude Code", "OpenAI: Codex", "xAI: Grok Build"]);
     head(host, "claude-code").click();
     await eventually(() => openRows(host).join() === "claude-code", 2_000, "Claude Code open");
     expect([head(host, "claude-code").getAttribute("aria-expanded"), inside(host, "claude-code").hasAttribute("hidden")]).toEqual(["true", false]);

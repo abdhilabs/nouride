@@ -52,8 +52,20 @@ describe("the dashboard in plain words", () => {
 
   test("Details is closed until opened, and its summary reads Details", () => {
     const source = readFileSync(join(DASHBOARD, "commons/components/ui/Details.tsx"), "utf8");
-    expect(source).toMatch(/<details\b(?![^>]*\bopen\b)[^>]*>/);
+    // Never open by itself: the only `open` on the tag is its page's own word, absent unless the page gives it.
+    expect(source).toMatch(/<details\b[^>]*\bopen=\{open \|\| undefined\}[^>]*>/);
+    expect(source).not.toMatch(/<details\b[^>]*\sopen(?!=\{open \|\| undefined\})/);
+    expect(source).toMatch(/\bopen\?: boolean\b/);
     expect(source).toMatch(/<summary\b[^>]*>Details<\/summary>/);
+  });
+
+  test("a page opens a Details only where something failed and its sentence points in there", () => {
+    // What is under Details is for whoever runs the server, one click away. The one case a page opens it: a job that
+    // failed, whose plain sentence says the reason is under Details. Anything else opened would put commands and
+    // paths in front of a person who did not ask for them.
+    const opened = sources().flatMap((path) => [...readFileSync(path, "utf8").matchAll(/<Details\b[^>]*?\sopen(?:=\{([^}]*)\})?(?=[\s>])/g)].map((match) => `${relative(DASHBOARD, path)}: ${match[1] ?? "always"}`));
+    expect(opened.length).toBeGreaterThan(0);
+    expect(opened.filter((use) => !/: \w+\?\.phase === "failed"$/.test(use))).toEqual([]);
   });
 
   test("the admin pages keep their terms, each under one plain line saying what it is for", () => {
