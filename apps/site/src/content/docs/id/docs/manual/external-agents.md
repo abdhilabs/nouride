@@ -164,10 +164,11 @@ urusan admin.
 Semua CLI selain Claude Code menyimpan login-nya dalam file, bukan mencetak token. File itu disimpan di folder milik
 akun, di folder data Nouride yang gak bisa dibaca agent, lalu ditulis ke folder agent waktu CLI-nya dinyalakan. Sebuah
 CLI sesekali memperbarui login-nya; setelah tiap gilirannya, yang diperbarui disalin balik ke akun, jadi agent
-berikutnya yang menyala di akun itu dapat yang terbaru. Dua agent di satu akun yang bekerja di saat yang sama masih bisa
-saling menimpa pembaruannya, dan salah satunya lalu diminta login lagi: satu akun per agent menghindari itu. Agent yang
-dulu login sendiri (`nouride agents login <id>` di terminal masih bisa) tetap memakai login itu sampai akunnya
-di-login-kan di halaman.
+berikutnya yang menyala di akun itu dapat yang terbaru. Dua agent di satu akun yang bekerja di saat yang sama bisa
+saling menimpa pembaruannya. Agent yang tertinggal dengan login lama, lalu ditolak karena dianggap belum login,
+dinyalakan lagi dengan login terbaru milik akun itu dan pesannya dikirim ulang, satu kali (0.8.50); dulu dia diminta
+login lagi. Agent yang dulu login sendiri (`nouride agents login <id>` di terminal masih bisa) tetap memakai login itu
+sampai akunnya di-login-kan di halaman.
 
 CLI yang kamu tambahkan sendiri login pakai kata-kata `login`-nya sendiri. Kalau login lewat browser-nya berakhir di
 halaman di box yang gak bisa dibuka dari mesin kamu, tempel balik alamat halaman itu, dan Nouride membukanya di box.
@@ -180,6 +181,21 @@ akun yang sedang dipakai kena limit pemakaian, Nouride menyalakan CLI-nya di aku
 itu, satu kali. Percakapannya berlanjut: sesi CLI disimpan di folder agent, dan yang berganti cuma login yang dipakai
 saat menyala. Chat-nya mendapat satu baris yang menyebut akun mana yang kena limit, sampai kapan, dan akun mana yang
 dipakai agent selanjutnya.
+
+Agent di semua CLI bawaan sekarang bisa pindah (0.8.50); dulu cuma agent Claude Code. Limit diketahui dengan salah satu
+dari dua cara:
+
+- **Dari pesan yang ditolak.** Claude Code dan Codex menandai pesan yang ditolak karena limit akun sebagai limit.
+- **Dari pemakaian akun, ditanyakan saat itu juga.** Kalau sebuah pesan ditolak dan gak ada yang menandai alasannya,
+  Nouride bertanya sekali ke pembuat akun seberapa banyak akun itu sudah terpakai. Limit yang sudah habis untuk model
+  yang dipakai pesan itu dianggap alasannya, apa pun kata penolakannya. Begini cara Antigravity, Cursor CLI dan Grok
+  Build pindah, dan Codex juga kalau penolakannya gak bilang apa-apa. Kalau pembuatnya bilang gak ada lagi yang
+  tersisa di luar limit itu, akunnya dilewati sampai limit itu mulai lagi; kalau gak bilang, selama satu jam, karena
+  sebuah paket bisa saja lanjut melewati limitnya dengan kredit.
+
+Perpindahan di akun asli yang kena limit sudah pernah dilihat untuk Claude Code. Untuk yang lain, ini dijaga oleh tes
+atas apa yang benar-benar dikatakan tiap CLI; Cursor CLI dan Grok Build masih Experimental dan belum pernah menjawab
+di sebuah akun di sini.
 
 - Limit sering cuma milik satu model, jadi dicatat per akun dan per model: akun yang kena limit untuk satu model masih
   menjawab di model lain.
@@ -213,9 +229,9 @@ ditawarkan kalau CLI-nya menyebut pemakaian akun.
 persentase yang terpakai, sebuah bar, dan kapan limit itu mulai lagi. Nouride menanyakannya ke pembuat akun paling
 sering tiap lima menit, pertanyaan yang sama yang ditanyakan halaman pemakaian CLI-nya, dengan login akun itu sendiri,
 dan di antara pembacaan itu memakai apa yang dikatakan CLI-nya selagi bekerja, kalau dia mengatakannya, dan menyebutnya
-begitu. Kalau gak ada yang mengatakannya, akun itu bertuliskan **How much of its plan is used is not known**. Kalau CLI
-sebuah agent memperbarui login-nya di folder agent itu sendiri (Codex, Cursor CLI, Grok Build, Antigravity, atau Claude
-Code dengan login milik agent sendiri), pemakaian tiap agent ditampilkan di bawah namanya.
+begitu. Kalau gak ada yang mengatakannya, akun itu bertuliskan **How much of its plan is used is not known**. Akun yang
+login di halaman ini dibaca sekali, dengan login-nya sendiri, untuk semua agent di akun itu (0.8.50). Agent yang login
+sendiri, lewat terminal, pemakaiannya ditampilkan di bawah namanya.
 
 | CLI | Yang ditampilkan |
 |---|---|
@@ -223,11 +239,12 @@ Code dengan login milik agent sendiri), pemakaian tiap agent ditampilkan di bawa
 | Codex | Limit pendek dan mingguan, dan apakah masih ada kredit di luar limit itu |
 | Cursor CLI | Pemakaian paket di siklus tagihan ini, dipisah antara Auto dan model bernama kalau Cursor memisahkannya |
 | Grok Build | Kredit paket yang terpakai di periode ini, dibaca dari Grok Build selagi ada agent di akun itu yang berjalan |
-| Antigravity | Belum diketahui: dia belum mengatakan apa pun soal pemakaiannya |
+| Antigravity | Limit tiap kelompok model, mingguan dan lima jam kalau kelompok itu punya, seperti yang dicetak perintah pemakaian Antigravity sendiri; gak ada model yang dipanggil untuk itu (0.8.50) |
 
 Akun yang login sekali untuk agent-agentnya dilewati sampai sebuah limit mulai lagi, sebelum ada pesan yang dikirim ke
 sana lalu ditolak, kalau pembuatnya bilang limit itu sudah habis dan gak ada kredit lagi di luarnya (kredit Codex, extra
-usage Claude). Limit milik sebuah model melewatinya hanya untuk model itu. Kalau pembuatnya bilang masih ada kredit, atau
+usage Claude; paket Antigravity gak punya). Limit milik sebuah model, atau sekelompok model, melewatinya hanya untuk
+model-model itu. Kalau pembuatnya bilang masih ada kredit, atau
 gak bilang apa-apa soal itu, akunnya gak dilewati: dulu dia menjawab, dan sekarang tetap menjawab. Pembacaan berikutnya
 yang menunjukkan ada ruang lagi (kredit dibeli, extra usage dinyalakan, limit yang mulai lagi lebih awal) membuatnya
 langsung bisa menjawab lagi.
@@ -250,8 +267,7 @@ profile = ["work", "second"]
 move_at = 90                        # opsional: pindah begitu 90% dari sebuah limit terpakai
 ```
 
-Untuk CLI yang login-nya berupa file, seperti Codex, Nouride belum bisa tahu kapan sebuah akun kena limit, jadi
-daftarnya gak ditawarkan.
+CLI yang kamu tambahkan sendiri gak bilang apa-apa soal limit, jadi daftarnya gak ditawarkan untuk CLI itu.
 
 Akun mana yang masuk daftar, kamu yang memutuskan. Satu langganan itu milik satu orang, dan ketentuan pembuatnya yang
 mengatur boleh dipakai untuk apa: berpindah-pindah di antara akun beberapa orang untuk melewati limit mereka bisa

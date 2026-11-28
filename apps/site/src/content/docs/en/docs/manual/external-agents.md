@@ -157,10 +157,11 @@ five-hour window included. Signing in, and saving an agent's Brain tab, are an a
 Every CLI but Claude Code keeps its sign-in in files rather than printing a token. Those files are kept in a folder of
 the account's, in Nouride's data folder where no agent reads, and written into an agent's own folder as its CLI
 starts. A CLI renews its sign-in now and then; after each of its turns, what it renewed is copied back to the account,
-so the next agent to start on it takes the newest. Two agents on one account working at the same moment can still
-renew it under each other, and one of them is then asked to sign in again: one account per agent avoids that. An agent
-that signed in by itself before (`nouride agents login <id>` in a terminal still does) keeps that sign-in until its
-account is signed in on the page.
+so the next agent to start on it takes the newest. Two agents on one account working at the same moment can renew it
+under each other. The one left with the older sign-in, refused as signed out, is started again on the account's newer
+one and its message sent again, once (0.8.50); it was asked to sign in again before. An agent that signed in by itself
+before (`nouride agents login <id>` in a terminal still does) keeps that sign-in until its account is signed in on the
+page.
 
 A CLI you add signs in with its own `login` words. If its browser sign-in ends on a page on the box that does not load
 from your machine, paste that page's address back, and Nouride opens it on the box.
@@ -172,6 +173,18 @@ limit** lists the accounts it goes on with, in order, picked from the ones signe
 the account it is on reaches a usage limit, Nouride starts its CLI on the next one and sends the message again, once.
 The conversation goes on: the CLI's session is kept in the agent's folder, and only the sign-in it starts with changes.
 The chat gets one line saying which account reached its limit, until when, and which one the agent goes on with.
+
+Every built-in CLI's agents move (0.8.50); Claude Code's alone did before. A limit is told in one of two ways:
+
+- **By the refused message.** Claude Code and Codex mark a message refused for the account's limit as that.
+- **By the account's use, asked at that moment.** Where a message is refused and nothing marks why, Nouride asks the
+  account's maker once how much of the account is used. A limit used up for the model the message ran on was the
+  reason, whatever the refusal said. This is how Antigravity, Cursor CLI and Grok Build move, and Codex too where its
+  refusal says nothing. Where the maker says nothing is left beyond that limit, the account is passed over until the
+  limit starts again; where it does not say, for an hour, as a plan may go on past its limit on credits.
+
+A move was seen on a real account at its limit for Claude Code. For the others it is held by tests on what each CLI
+really says; Cursor CLI and Grok Build are Experimental and have not answered on an account here yet.
 
 - A limit is often one model's alone, so it is kept per account and model: an account at its limit for one model still
   answers on another.
@@ -203,8 +216,8 @@ sent twice. It is off unless you switch it on, and offered only where the CLI sa
 used, a bar, and when it starts again. Nouride asks the account's maker for it at most every five minutes, the same
 question the CLI's own usage page asks, with the account's own sign-in, and between those reads takes what the CLI says
 while it works, where it says it, and says so. Where nothing says it, the account reads **How much of its plan is used
-is not known**. Where an agent's CLI renews its sign-in in its own folder (Codex, Cursor CLI, Grok Build, Antigravity,
-or Claude Code on an agent's own sign-in), each agent's is shown under its name.
+is not known**. An account signed in on this page is read once, with its own sign-in, for every agent on it
+(0.8.50). An agent that signed in by itself, in a terminal, has its own use shown under its name.
 
 | CLI | What is shown |
 |---|---|
@@ -212,11 +225,12 @@ or Claude Code on an agent's own sign-in), each agent's is shown under its name.
 | Codex | Its short and weekly limits, and whether credits are left beyond them |
 | Cursor CLI | The plan used this billing cycle, split into Auto and named models where Cursor splits it |
 | Grok Build | The plan's credits used this period, read from Grok Build while an agent on the account runs |
-| Antigravity | Not known: it says nothing of its use yet |
+| Antigravity | Each group of models' limits, weekly and five-hour where the group has one, as Antigravity's own usage command prints them; no model is called for it (0.8.50) |
 
 An account signed in once for its agents is passed over until a limit starts again, before a message is sent there to be
 refused, where its maker says that limit is used up and that no credits are left beyond it (Codex's credits, Claude's
-extra usage). A model's own limit passes it over for that model alone. Where the maker says credits are left, or says
+extra usage; an Antigravity plan has none). A model's own limit, or a group of models', passes it over for those
+models alone. Where the maker says credits are left, or says
 nothing of them, the account is not passed over: it answered before, and still does. A later read that shows room again
 (credits bought, extra usage turned on, a limit that started again early) lets it answer at once.
 
@@ -238,8 +252,7 @@ profile = ["work", "second"]
 move_at = 90                        # optional: move on once 90% of a limit is used
 ```
 
-For a CLI whose sign-in is files, as Codex's is, nothing tells Nouride yet that an account is at its limit, so the list
-is not offered.
+A CLI you added yourself says nothing of a limit, so the list is not offered for it.
 
 Which accounts go in a list is yours to decide. A subscription is one person's, and its maker's terms say what it may
 be used for: moving between several people's accounts to get past their limits may break those terms.
