@@ -72,8 +72,9 @@ export function CodingClis({ open: linked, onOpen }: { open?: string | undefined
 
   return (
     <div className="space-y-4">
-      <div className="alert bg-info/10 border border-info/30 text-base-content/80 rounded-xl p-3 text-sm">
-        <Info size={16} className="text-info shrink-0" aria-hidden="true" />
+      {/* The mark beside the first line: centred on the whole box, it floated in the middle once Details was open. */}
+      <div className="alert items-start bg-info/10 border border-info/30 text-base-content/80 rounded-xl p-3 text-sm">
+        <Info size={16} className="text-info mt-0.5 shrink-0" aria-hidden="true" />
         <div className="space-y-2">
           <p>
             Some agents work inside Claude Code or Codex, signed in with your own account. Nouride uses your subscription the
@@ -89,7 +90,7 @@ export function CodingClis({ open: linked, onOpen }: { open?: string | undefined
             </p>
             <p className="flex flex-wrap gap-x-3 gap-y-1">
               {OFFICIAL.map((link) => (
-                <a key={link.href} href={link.href} target="_blank" rel="noreferrer noopener" className="link link-hover inline-flex items-center gap-1 text-xs">
+                <a key={link.href} href={link.href} target="_blank" rel="noreferrer noopener" className="link link-hover inline-flex items-center gap-1 text-xs max-sm:min-h-8">
                   {link.label} <ExternalLink size={11} aria-hidden="true" />
                 </a>
               ))}
