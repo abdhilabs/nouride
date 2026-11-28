@@ -148,7 +148,8 @@ describe("the New Agent form", () => {
       await eventually(() => (host.textContent ?? "").includes("team (signed in)"), 2_000, "the accounts");
       expect(host.textContent).not.toContain("Model Name");
       // Accounts are added on the Models page, not here.
-      expect(host.querySelector('a[href$="/models?tab=clis"]')?.textContent).toBe("Add or sign in an account");
+      // And the link names the CLI picked, so its row is the one open there.
+      expect(host.querySelector('a[href$="/models?tab=clis&cli=claude-code"]')?.textContent).toBe("Add or sign in an account");
       expect(host.querySelector('input[aria-label="The new account\'s name"]')).toBeNull();
       (host.querySelector("select.select-sm") as HTMLSelectElement).value = "team";
       host.querySelector("select.select-sm")!.dispatchEvent(new (dom as unknown as typeof globalThis).Event("change", { bubbles: true }));

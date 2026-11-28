@@ -15,7 +15,7 @@ import { Card, ErrorNote, Field } from "@/commons/components/ui/ui";
 import { Combobox } from "@/commons/components/ui/Combobox";
 import { AskAgentButton } from "@/commons/components/agents/AskAgentButton";
 import { CliStanding, CliVersionNumbers } from "@/commons/components/agents/CliStanding";
-import { CliJob } from "@/commons/components/agents/CliJob";
+import { CliJob, CliJobLog, useCliJob } from "@/commons/components/agents/CliJob";
 import { CliOwnBadge, CliPartsLine } from "@/commons/components/agents/CliParts";
 import { ExperimentalNote } from "@/commons/components/agents/ExperimentalCli";
 import { NextAccounts } from "./components/NextAccounts";
@@ -51,6 +51,8 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
     onSuccess: (answer) => queryClient.setQueryData(["agent-cli-profiles", agentId], answer),
   });
   const row = scan.data?.clis.find((entry) => entry.id === cli.data?.cli);
+  // Its CLI's install or update, for an admin: the lines it printed go in this card's Details.
+  const job = useCliJob(row?.id ?? "", admin && row !== undefined);
 
   // A sign-in that just ended changed what a profile is: asked again, not taken from the last answer.
   const signingIn = cli.data?.login?.running ?? false;
@@ -109,10 +111,12 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
             </div>
           ) : null}
           {row ? (
-            <Details>
+            // The card's one Details: what its installer printed is in it too, and it opens when a job failed.
+            <Details open={job?.phase === "failed"}>
               <p className="font-mono">{row.command}</p>
               {row.installed ? <CliVersionNumbers pkg={row.package} version={row.version} standing={row.standing} parts={row.parts} /> : null}
               {!row.installed ? <p className="break-all font-mono">{row.install}</p> : null}
+              <CliJobLog job={job} />
             </Details>
           ) : null}
           {/* Not signed in is said on the profile it is about, below; anything else here. */}
@@ -139,6 +143,7 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
         agentId={agentId}
         agentName={agentName}
         cliName={cliName}
+        cli={data.cli}
         admin={admin}
         canLogin={row?.login ?? true}
         loginNote={row?.loginNote}

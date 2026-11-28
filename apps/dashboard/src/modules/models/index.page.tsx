@@ -32,13 +32,21 @@ const KINDS = [
   { id: "openai", label: "OpenAI-compatible", baseUrl: "https://api.openai.com/v1" },
 ];
 
-export default function ModelsPage({ tab }: { tab?: "clis" | undefined } = {}) {
+/**
+ * `tab` and `cli`: where the address says the page is, the Coding CLIs and one of them open. `onWhere`: told as the
+ * person moves, so the address follows and a reload comes back to the same tab and the same CLI.
+ */
+export default function ModelsPage({ tab, cli, onWhere }: { tab?: "clis" | undefined; cli?: string | undefined; onWhere?: (where: { tab?: "clis"; cli?: string }) => void } = {}) {
   const queryClient = useQueryClient();
   const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers });
   const status = useQuery({ queryKey: ["status"], queryFn: api.status });
   const setup = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
   const [adding, setAdding] = useState(false);
-  const [source, setSource] = useState<"providers" | "clis">(tab ?? "providers");
+  const [source, setSourceOnly] = useState<"providers" | "clis">(tab ?? "providers");
+  const setSource = (next: "providers" | "clis") => {
+    setSourceOnly(next);
+    onWhere?.(next === "clis" ? { tab: "clis" } : {});
+  };
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["providers"] });
   const list = providers.data?.providers ?? [];
@@ -50,7 +58,8 @@ export default function ModelsPage({ tab }: { tab?: "clis" | undefined } = {}) {
   return (
     <div className="space-y-6 *:animate-fade">
       <PageHeader
-        ask={PAGE_ASKS.models}
+        // The Coding CLIs have their own ask, in their explanation: "to add a model" is the other tab's, and two on a screen say nothing of which asks what.
+        {...(source === "clis" ? {} : { ask: PAGE_ASKS.models })}
         title="Models"
         description="Where your agents' answers come from: the AI providers and their keys, and the coding CLIs some agents work inside (Claude Code, Codex), with their accounts."
         actions={
@@ -100,7 +109,7 @@ export default function ModelsPage({ tab }: { tab?: "clis" | undefined } = {}) {
 
       {source === "clis" ? (
         <div>
-          <CodingClis />
+          <CodingClis open={cli} onOpen={(open) => onWhere?.(open ? { tab: "clis", cli: open } : { tab: "clis" })} />
         </div>
       ) : null}
 

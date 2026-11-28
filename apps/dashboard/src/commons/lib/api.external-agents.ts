@@ -25,6 +25,8 @@ export const externalAgentsApi = {
   /** Admin only: the daemon installs or updates the CLI as a job, and the card reads it until it ends (`external-agents/cli-jobs.ts`). */
   cliJob: (cli: string) => request<{ job: CliJobView | null }>(`${control}/external-clis/${encodeURIComponent(cli)}/job`),
   installCli: (cli: string) => post<{ job: CliJobView }>(`${control}/external-clis/${encodeURIComponent(cli)}/install`, {}),
+  /** The program taken off the server; its accounts and their sign-ins stay. */
+  uninstallCli: (cli: string) => post<{ job: CliJobView }>(`${control}/external-clis/${encodeURIComponent(cli)}/uninstall`, {}),
   /** To `version`, the way back; with none, to what is on offer. */
   updateCli: (cli: string, version?: string) => post<{ job: CliJobView }>(`${control}/external-clis/${encodeURIComponent(cli)}/update`, version ? { version } : {}),
   externalClis: (fresh = false) => request<{ room: CliRoom; clis: ScannedCli[] }>(`${control}/external-clis${fresh ? "?fresh=1" : ""}`),

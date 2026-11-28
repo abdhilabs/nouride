@@ -73,9 +73,20 @@ describe("a coding CLI's update, on Home", () => {
     await renderPage("/", async (host) => {
       await eventually(() => badge(host) !== null, 3_000, "the CLI's update on Home");
       expect(badge(host)!.textContent).toBe("Claude Code update out");
-      expect(badge(host)!.getAttribute("href")).toContain("/models?tab=clis");
+      // To the Coding CLIs, on that CLI's own row: the list is closed until one is opened, and this one is the news.
+      expect(badge(host)!.getAttribute("href")).toEndWith("/models?tab=clis&cli=claude-code");
       // A finger's height on a phone, as Nouride's own badge beside it.
       expect(badge(host)!.className.split(" ")).toContain("max-sm:min-h-8");
+    });
+  });
+
+  test("with updates out for several, it leads to the list, where each row says its own", async () => {
+    const codex = { ...CLIS.clis[0]!, id: "codex", name: "Codex" };
+    answer({ ...HOME([agent("nouva"), NIX, agent("kuro", { external: { cli: "codex", profile: "work" } })]), "/external-clis": ok({ ...CLIS, clis: [...CLIS.clis, codex] }) });
+    await renderPage("/", async (host) => {
+      await eventually(() => badge(host) !== null, 3_000, "the CLIs' updates on Home");
+      expect(badge(host)!.textContent).toBe("2 updates out");
+      expect(badge(host)!.getAttribute("href")).toEndWith("/models?tab=clis");
     });
   });
 

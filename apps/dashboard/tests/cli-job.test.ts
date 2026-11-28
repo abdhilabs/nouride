@@ -97,7 +97,8 @@ describe("which button, for whom", () => {
     const { host } = await mount([CLAUDE, GROK, MINE]);
     await eventually(() => buttons(host).includes("Install") && buttons(host).includes("Update to 2.1.331") && buttons(host).includes("Ask Nouva to set it up"), 3_000, "the buttons");
     expect(buttons(host).filter((words) => words === "Install")).toHaveLength(1);
-    expect(buttons(host).filter((words) => words.startsWith("Ask Nouva"))).toEqual(["Ask Nouva to set it up"]);
+    // The general ask in the explanation is everyone's; asking the orchestrator to set one up is only the person's own CLI's.
+    expect(buttons(host).filter((words) => words.startsWith("Ask Nouva"))).toEqual(["Ask Nouva about coding CLIs", "Ask Nouva to set it up"]);
     // No command named outside Details.
     expect(plain(host)).not.toContain("nouride agents");
   });
@@ -105,7 +106,7 @@ describe("which button, for whom", () => {
   test("an operator reads the standing and presses nothing that installs or updates", async () => {
     const { host } = await mount([CLAUDE, GROK], { role: "operator" });
     await eventually(() => plain(host).includes("Claude Code 2.1.331 is out."), 3_000, "the standing");
-    expect(buttons(host).some((words) => words === "Install" || words.startsWith("Update to") || words.startsWith("Ask Nouva"))).toBe(false);
+    expect(buttons(host).some((words) => words === "Install" || words.startsWith("Update to") || words === "Uninstall" || words === "Ask Nouva to set it up")).toBe(false);
     expect(plain(host)).toContain("An admin of this server can install it here.");
   });
 });
@@ -119,7 +120,9 @@ describe("an install", () => {
     expect(daemon.posted).toEqual(["/api/control/external-clis/grok/install {}"]);
     await eventually(() => plain(host).includes("Installing Grok Build."), 3_000, "the step");
     expect(button(host, "Install")!.disabled).toBe(true);
-    expect(host.querySelector("[data-cli-job] details")?.textContent).toContain("downloading grok");
+    // In the row's one Details, never a second one of the job's own.
+    expect(host.querySelector('[data-cli-row="grok"] details [data-cli-job-log]')?.textContent).toContain("downloading grok");
+    expect(host.querySelectorAll('[data-cli-row="grok"] details')).toHaveLength(1);
     expect(host.querySelector("dialog[open]")).toBeNull();
   });
 
@@ -162,7 +165,11 @@ describe("an update", () => {
     await eventually(() => button(host, "Go back to 0.95.0") !== undefined, 3_000, "the way back");
     expect(plain(host)).toContain("does not work with this Nouride, so its agents cannot answer.");
     expect(plain(host)).not.toContain("steering");
-    expect(host.querySelector("[data-cli-job] details")?.textContent).toContain("it no longer offers steering");
+    // Why, in the check's own words, in the row's one Details, which a failure opens: its sentence points there.
+    const details = [...host.querySelectorAll('[data-cli-row="claude-code"] details')];
+    expect(details).toHaveLength(1);
+    expect(details[0]!.textContent).toContain("it no longer offers steering");
+    expect(details[0]!.hasAttribute("open")).toBe(true);
     button(host, "Go back to 0.95.0")!.click();
     await eventually(() => button(host, "Go back") !== undefined, 3_000, "the question");
     button(host, "Go back")!.click();
@@ -178,7 +185,7 @@ describe("an update", () => {
 });
 
 describe("the Brain tab of an agent on a CLI that is not set up", () => {
-  async function brainTab(role: string): Promise<{ host: HTMLElement; posted: string[] }> {
+  async function brainTab(role: string, now: CliJobView | null = null): Promise<{ host: HTMLElement; posted: string[] }> {
     const posted: string[] = [];
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = new URL(String(input), "http://localhost").pathname;
@@ -188,7 +195,7 @@ describe("the Brain tab of an agent on a CLI that is not set up", () => {
       if (path === "/api/control/agents/coder/cli/profiles") return json({ profiles: [], separate: true, models: [] });
       if (path === "/api/control/status") return json({ orchestrator: "nouva", agents: [{ id: "coder", displayName: "Coder" }, { id: "nouva", displayName: "Nouva" }], gateways: [] });
       if (path === "/api/control/external-clis") return json({ room: { enough: true, bytes: 0, needs: 0 }, clis: [{ id: "grok", name: "Grok Build", command: "grok", installed: false, install: "nouride agents install grok", login: true, installs: true }] });
-      if (path === "/api/control/external-clis/grok/job") return json({ job: null });
+      if (path === "/api/control/external-clis/grok/job") return json({ job: now });
       return json({ error: "not found" }, 404);
     }) as typeof fetch;
     const React = await import("react");
@@ -222,5 +229,17 @@ describe("the Brain tab of an agent on a CLI that is not set up", () => {
     const { host } = await brainTab("operator");
     await eventually(() => plain(host).includes("An admin of this server can install it here."), 3_000, "the words");
     expect(button(host, "Install")).toBeUndefined();
+  });
+
+  test("an install that failed there: why in the tab's one Details, opened, with what the installer printed", async () => {
+    const failed = job({ phase: "failed", plain: "The install did not finish. Nothing was set up for the agents.", problem: "Grok Build's installer did not finish (exit 1)", output: ["curl: (6) could not resolve host"], lines: 1 });
+    const { host } = await brainTab("admin", failed);
+    await eventually(() => plain(host).includes("The install did not finish."), 3_000, "the failure");
+    const folds = [...host.querySelectorAll("details")].filter((one) => one.querySelector("summary")?.textContent === "Details");
+    expect(folds).toHaveLength(1);
+    expect(folds[0]!.hasAttribute("open")).toBe(true);
+    expect([...folds[0]!.querySelectorAll("[data-cli-job-log] > *")].map((line) => line.textContent)).toEqual(["From the install:", "Grok Build's installer did not finish (exit 1)", "curl: (6) could not resolve host"]);
+    // And the install command it had before, in the same one.
+    expect(folds[0]!.textContent).toContain("nouride agents install grok");
   });
 });

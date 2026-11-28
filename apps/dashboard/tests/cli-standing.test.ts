@@ -117,7 +117,7 @@ describe("the Models page", () => {
     const updates = () => [...host.querySelectorAll("button")].filter((button) => button.textContent?.trim().startsWith("Update to"));
     await eventually(() => updates().length > 0, 3_000, "the update's button");
     expect(updates().map((button) => button.textContent?.trim())).toEqual(["Update to 0.100.0"]);
-    expect([...host.querySelectorAll("button")].some((button) => button.textContent?.includes("Ask Nouva"))).toBe(false);
+    expect([...host.querySelectorAll("button")].some((button) => button.textContent?.includes("Ask Nouva to"))).toBe(false);
   });
 
   test("a version past the ones this Nouride was tested with is offered all the same: the button names the CLI's own version", async () => {
@@ -198,7 +198,7 @@ describe("the Brain tab of an agent that works in it", () => {
     const backs = () => [...host.querySelectorAll("button")].filter((button) => button.textContent?.trim() === "Go back to 2.5.0");
     await eventually(() => backs().length > 0, 3_000, "the way back");
     expect(backs()).toHaveLength(1);
-    expect([...host.querySelectorAll("button")].some((button) => button.textContent?.includes("Ask Nouva"))).toBe(false);
+    expect([...host.querySelectorAll("button")].some((button) => button.textContent?.includes("Ask Nouva to"))).toBe(false);
     expect(plainText(host)).toContain("Its coding CLI was updated to a version that does not work with this Nouride.");
   });
 

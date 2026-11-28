@@ -46,5 +46,15 @@ export const SEMANTIC_SEARCH_ASK: PageAsk = {
     "Set up search by meaning for my agents' memory. I'd like the embedding model to run … (on this machine, on another server of mine, or with a cloud service). Tell me what you suggest and what you need from me before you install anything.",
 };
 
+/**
+ * On the Models page's Coding CLIs, in the explanation above the list: a general question, for a person who does not
+ * know what one is or why an agent would work inside one. The header's ask on that page is about adding a model, which
+ * is the other tab's.
+ */
+export const CODING_CLIS_ASK: PageAsk = {
+  task: "about coding CLIs",
+  message: "Tell me about coding CLIs here: what one is, what an agent that works inside one is good for, and what I would need to start using one on this server.",
+};
+
 /** The same on one automation's page: the request names the automation, so the agent knows which one is meant. */
 export const automationAsk = (name: string): PageAsk => ({ task: "to change it", message: `Change my automation "${name}": …` });

@@ -318,7 +318,7 @@ describe("an external agent's Brain tab", () => {
       await eventually(() => posted.length === 1, 2_000, "the profile used");
       expect(posted[0]).toEqual({ path: "/api/control/agents/coder/cli", body: { profile: "home" } });
       // Added and signed in on the Models page, not here.
-      expect(host.querySelector('a[href$="/models?tab=clis"]')?.textContent?.trim()).toBe("Add or sign in an account");
+      expect(host.querySelector('a[href$="/models?tab=clis&cli=codex"]')?.textContent?.trim()).toBe("Add or sign in an account");
     } finally {
       unmount();
     }
@@ -357,7 +357,7 @@ describe("an external agent's Brain tab", () => {
     try {
       expect(host.textContent).toContain("The sign-in for the account work ended without signing in (exit 1).");
       expect([...host.querySelectorAll("details")].find((details) => details.querySelector("summary")?.textContent === "What the sign-in printed")?.hasAttribute("open")).toBe(true);
-      expect(host.querySelector('a[href$="/models?tab=clis"]')?.textContent?.trim()).toBe("Sign it in on the Models page");
+      expect(host.querySelector('a[href$="/models?tab=clis&cli=codex"]')?.textContent?.trim()).toBe("Sign it in on the Models page");
       expect(host.textContent).not.toContain("The account work is signed in.");
     } finally {
       unmount();
