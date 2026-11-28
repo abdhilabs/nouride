@@ -28,7 +28,9 @@ export interface CliRow {
    *
    * `leaves`: what else the maker's installer puts under that HOME, each a path under it, taken off with the CLI by an
    * uninstall: a second name it links the CLI by, the folder its versions are kept in, its own cache. Seen on a real
-   * install of each; without them an uninstall left a link to nothing and the maker's folder behind.
+   * install of each; without them an uninstall left a link to nothing and the maker's folder behind. A folder or a
+   * file named here must be the CLI's alone; a link is taken only once it points at nothing, so a name two makers
+   * both use (`agent`) may be listed.
    */
   script?: { url: string; binary: string; folder?: true; leaves?: readonly string[] };
   /**

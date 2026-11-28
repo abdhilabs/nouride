@@ -2,12 +2,13 @@
  * A coding CLI taken off a server: `nouride agents uninstall <cli>` and the card's Uninstall. What its maker's script
  * installed is removed by Nouride's own steps (`scriptUninstall`): the copy in the install's `opt/<id>`, the link in
  * its `bin`, and what the maker's installer left under HOME. Nothing else under HOME goes with it: not a neighbour in
- * `~/.local/bin`, not a sign-in, and never a file outside HOME.
+ * `~/.local/bin`, not a sign-in, never a file outside HOME, and nothing of another CLI's where two makers link theirs
+ * by one name.
  */
 
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BUILT_IN_CLIS, type CliRow } from "@nouride/acp";
@@ -91,13 +92,52 @@ describe("the uninstall, run for real after a real install", () => {
 
   test("a link in HOME that names a file outside it: the link goes, the file outside is not touched", () => {
     const outside = join(root, "outside-agy");
-    writeFileSync(outside, "#!/bin/sh\necho agy\n");
-    chmodSync(outside, 0o755);
-    mkdirSync(join(home, ".local", "bin"), { recursive: true });
-    symlinkSync(outside, join(home, ".local", "bin", "agy"));
-    expect(run(scriptUninstall({ ...of("antigravity"), script: { url: "", binary: ".local/bin/agy" } })).status).toBe(0);
+    const row = installed({ ...of("antigravity"), script: { url: "", binary: ".local/bin/agy" } }, `mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\\necho agy\\n' > "${outside}"; chmod 755 "${outside}"; ln -sfn "${outside}" "$HOME/.local/bin/agy"`);
+    expect(run(scriptUninstall(row)).status).toBe(0);
     expect(there(join(home, ".local", "bin", "agy"))).toBe(false);
     expect(existsSync(outside)).toBe(true);
+  });
+
+  test("a file under HOME that is not the one Nouride copied is left where it is: only Nouride's own copy goes", () => {
+    const row = installed({ ...of("antigravity"), script: { url: "", binary: ".local/bin/agy" } }, `mkdir -p "$HOME/.local/bin"; printf '#!/bin/sh\\necho agy 1\\n' > "$HOME/.local/bin/agy"; chmod 755 "$HOME/.local/bin/agy"`);
+    // Something else wrote that name since: another program, or a copy whoever runs the server put there.
+    writeFileSync(join(home, ".local", "bin", "agy"), "#!/bin/sh\necho someone else's\n");
+    expect(run(scriptUninstall(row)).status).toBe(0);
+    expect([there(join(root, "bin", "agy")), there(join(root, "opt", "antigravity")), existsSync(join(home, ".local", "bin", "agy"))]).toEqual([false, false, true]);
+  });
+
+  /** Cursor's and Grok's installers as they were seen on a real install: each links its CLI as `agent` in `~/.local/bin`. */
+  const CURSOR = `d="$HOME/.local/share/cursor-agent/versions/2026.11.22"; mkdir -p "$d" "$HOME/.local/bin"; printf '#!/bin/sh\\necho cursor\\n' > "$d/cursor-agent"; chmod 755 "$d/cursor-agent"; ln -sfn "$d/cursor-agent" "$HOME/.local/bin/agent"; ln -sfn "$d/cursor-agent" "$HOME/.local/bin/cursor-agent"`;
+  const GROK = `mkdir -p "$HOME/.grok/bin" "$HOME/.grok/docs" "$HOME/.local/bin" "$HOME/.config/fish/completions"; printf '#!/bin/sh\\necho grok\\n' > "$HOME/.grok/bin/grok-linux-x86_64"; chmod 755 "$HOME/.grok/bin/grok-linux-x86_64"; ln -sfn grok-linux-x86_64 "$HOME/.grok/bin/grok"; ln -sfn grok-linux-x86_64 "$HOME/.grok/bin/agent"; echo guide > "$HOME/.grok/docs/guide.md"; echo x > "$HOME/.grok/config.toml"; echo c > "$HOME/.config/fish/completions/grok.fish"; ln -sfn "$HOME/.grok/bin/grok" "$HOME/.local/bin/grok"; ln -sfn "$HOME/.grok/bin/agent" "$HOME/.local/bin/agent"`;
+  const cursorRow = () => ({ ...of("cursor"), script: { ...of("cursor").script!, url: "" } });
+  const grokRow = () => ({ ...of("grok"), script: { ...of("grok").script!, url: "" } });
+  const says = (path: string) => spawnSync(path, [], { encoding: "utf8" }).stdout.trim();
+
+  test("one name, two makers: Cursor taken off after Grok was installed leaves `agent` Grok's, and nothing of Grok's is touched", () => {
+    const cursor = installed(cursorRow(), CURSOR);
+    installed(grokRow(), GROK);
+    // Grok's installer was the last to link `agent`: Cursor's own name there now leads into Grok's folder.
+    expect(says(join(home, ".local", "bin", "agent"))).toBe("grok");
+    expect(run(scriptUninstall(cursor)).status).toBe(0);
+    expect([join(root, "bin", "cursor-agent"), join(root, "opt", "cursor"), join(home, ".local", "bin", "cursor-agent"), join(home, ".local", "share", "cursor-agent")].filter(there)).toEqual([]);
+    expect([says(join(home, ".local", "bin", "agent")), says(join(home, ".local", "bin", "grok")), says(join(root, "bin", "grok")), existsSync(join(home, ".grok", "docs", "guide.md"))]).toEqual(["grok", "grok", "grok", true]);
+  });
+
+  test("and the other way: Grok taken off after Cursor was installed leaves `agent` Cursor's, and Cursor runs", () => {
+    const grok = installed(grokRow(), GROK);
+    installed(cursorRow(), CURSOR);
+    expect(says(join(home, ".local", "bin", "agent"))).toBe("cursor");
+    expect(run(scriptUninstall(grok)).status).toBe(0);
+    expect([join(root, "bin", "grok"), join(root, "opt", "grok"), join(home, ".grok"), join(home, ".local", "bin", "grok"), join(home, ".config", "fish", "completions", "grok.fish")].filter(there)).toEqual([]);
+    expect([says(join(home, ".local", "bin", "agent")), says(join(home, ".local", "bin", "cursor-agent")), says(join(root, "bin", "cursor-agent"))]).toEqual(["cursor", "cursor", "cursor"]);
+  });
+
+  test("Grok alone: its folder, both its links and its completion go", () => {
+    const kept = bystanders();
+    const grok = installed(grokRow(), GROK);
+    expect(run(scriptUninstall(grok)).status).toBe(0);
+    expect([join(root, "bin", "grok"), join(root, "opt", "grok"), join(home, ".grok"), join(home, ".local", "bin", "grok"), join(home, ".local", "bin", "agent"), join(home, ".config", "fish", "completions", "grok.fish")].filter(there)).toEqual([]);
+    expect(kept.filter(existsSync)).toEqual(kept);
   });
 
   test("what else the maker's installer leaves goes too: a second name it links the CLI by, the folder its versions are kept in (Cursor, as seen on a real install)", () => {
@@ -107,15 +147,6 @@ describe("the uninstall, run for real after a real install", () => {
     expect(run(scriptUninstall(row)).status).toBe(0);
     // The second link pointed at nothing once the version was gone, and the folder of versions stood empty.
     expect([join(home, ".local", "bin", "agent"), join(home, ".local", "bin", "cursor-agent"), join(home, ".local", "share", "cursor-agent"), join(root, "opt", "cursor"), join(root, "bin", "cursor-agent")].filter(there)).toEqual([]);
-    expect(kept.filter(existsSync)).toEqual(kept);
-  });
-
-  test("and the maker's own folder, with the link to it (Grok, as seen on a real install)", () => {
-    const kept = bystanders();
-    const body = `mkdir -p "$HOME/.grok/bin" "$HOME/.grok/docs" "$HOME/.grok/downloads"; printf '#!/bin/sh\\necho grok\\n' > "$HOME/.grok/bin/grok"; chmod 755 "$HOME/.grok/bin/grok"; ln -sfn grok "$HOME/.grok/bin/agent"; echo guide > "$HOME/.grok/docs/guide.md"; echo x > "$HOME/.grok/config.toml"; ln -sfn "$HOME/.grok/bin/grok" "$HOME/.local/bin/grok"`;
-    const row = installed({ ...of("grok"), script: { ...of("grok").script!, url: "" } }, body);
-    expect(run(scriptUninstall(row)).status).toBe(0);
-    expect([join(home, ".grok"), join(home, ".local", "bin", "grok"), join(root, "opt", "grok"), join(root, "bin", "grok")].filter(there)).toEqual([]);
     expect(kept.filter(existsSync)).toEqual(kept);
   });
 
@@ -135,7 +166,7 @@ describe("the uninstall, run for real after a real install", () => {
     expect(scripted.map((row) => [row.id, row.script!.leaves])).toEqual([
       ["antigravity", [".cache/antigravity"]],
       ["cursor", [".local/bin/cursor-agent", ".local/share/cursor-agent"]],
-      ["grok", [".local/bin/grok", ".grok", ".config/fish/completions/grok.fish"]],
+      ["grok", [".local/bin/grok", ".local/bin/agent", ".grok", ".config/fish/completions/grok.fish"]],
     ]);
     for (const row of scripted) for (const path of row.script!.leaves ?? []) expect({ row: row.id, path, ok: path !== "" && !path.startsWith("/") && !path.split("/").includes("..") && !shared.has(path) }).toEqual({ row: row.id, path, ok: true });
   });
