@@ -155,8 +155,9 @@ nouride chat [agent]              # chat interaktif, tanpa bot token
 nouride agents                    # daftar: waiting for you, working, asleep, atau idle
 nouride agents scan               # CLI coding untuk agent eksternal di box ini, dan apa saja yang dipakainya
 nouride agents login <id>         # login CLI agent eksternal: jalan di box, dijawab dari sini
-nouride agents install <cli>      # Antigravity, Cursor atau Grok Build, lewat installer pembuatnya, untuk semua agent
+nouride agents install <cli>      # CLI coding bawaan, lewat npm atau installer pembuatnya, untuk semua agent
 nouride agents update <cli> [<versi>]   # ke versi terbaru yang sudah rilis, atau ke <versi>
+nouride agents uninstall <cli>    # programnya dicopot; akun-akunnya tetap login
 nouride agent sleep <id>          # gak menerima kerjaan sampai wake, restart pun gak membangunkannya (pause juga bisa)
 nouride agent wake  <id>          # (resume juga bisa)
 nouride agent reload <id>
@@ -175,7 +176,10 @@ perintah yang dijalankan Nouride dan, di bawahnya, semua yang dipakainya untuk j
 dibawa adapter itu, dan paket-paket lain milik adapter (0.8.38). Di bawah tiap CLI bawaan dia bilang posisi versinya
 dibanding versi terbaru yang sudah rilis, yang dia tanyakan ke registry npm paling sering sehari sekali, dan dibanding
 versi-versi yang sudah dites dengan Nouride ini; versi baru ditawarkan baik sudah dites maupun belum, dan dia bilang
-yang mana. `nouride doctor` bilang hal yang sama. `agents update` tanpa versi meng-install yang ditawarkan. `agents login`
+yang mana. `nouride doctor` bilang hal yang sama. `agents update` tanpa versi meng-install yang ditawarkan. `agents install`,
+`agents update` dan `agents uninstall` dijalankan oleh server, sama seperti tombol di **Models → Coding CLIs** (0.8.50),
+dan perintahnya mencetak jalannya. `agents uninstall` mencopot CLI yang di-install Nouride, bukan yang ada di server
+lewat cara lain, dan diakhiri dengan menyebut agent yang gak bisa menjawab sampai CLI itu di-install lagi. `agents login`
 menjalankan login CLI di box, di profil milik agent itu sendiri, dan menampilkan di sini apa yang dicetaknya; baris yang
 kamu ketik jadi input berikutnya, dan Ctrl-D menghentikannya. `agent external` dan `agent internal` urusan admin,
 sama seperti login. `acp` dijalankan oleh editor, bukan diketik: dia bicara Agent Client Protocol lewat stdin dan

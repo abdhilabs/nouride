@@ -39,8 +39,10 @@ itu sendiri:
 | Claude Code | `@agentclientprotocol/claude-agent-acp` | `claude-agent-acp` | Node 22 ke atas |
 | Codex | `@agentclientprotocol/codex-acp` | `codex-acp` | npm |
 
-Antigravity, Cursor CLI, dan Grok Build di-install dengan skrip pembuatnya sendiri. **Set it up** di kartunya meminta
-orkestrator, sama seperti dua di atas; kalau manual cukup satu perintah, dijalankan root seperti `nouride tools run`:
+Antigravity, Cursor CLI, dan Grok Build di-install dengan skrip pembuatnya sendiri. Admin bisa meng-install kelimanya
+dari dashboard (0.8.50): **Install** di baris CLI itu di **Models → Coding CLIs**, atau di tab **Brain** agent yang
+bekerja di dalamnya, lalu server yang menjalankannya dan bilang hasilnya. Kalau manual cukup satu perintah, dijalankan
+root seperti `nouride tools run`:
 
 | CLI | Install | Perintah yang dijalankan Nouride |
 |---|---|---|
@@ -69,11 +71,11 @@ registry npm, karena gak ada yang rilis di sana.
   Image sebelum 0.8.46 gak punya Node: di sana, `docker exec nouride nouride pkg install nodejs npm` dulu (tetap ada
   setelah container dibuat ulang).
 
-Atau minta orchestrator lewat chat: dia meng-install salah satunya untuk semua agent, setelah admin bilang ya (sejak
-0.8.9 cuma admin yang menjawabnya, di chat satu-satu juga: install-nya jalan sebagai user daemon). Dashboard bisa
-memintakannya untukmu (0.8.19): kalau sebuah CLI belum ada di box, **Models → Coding CLIs** dan tab **Brain** milik
-agent eksternal punya tombol **Ask Nouva to set it up** (dengan nama orchestrator-mu), yang membuka chat di atas
-halaman itu dengan permintaannya sudah tertulis, untuk kamu baca lalu kirim.
+Atau minta orchestrator lewat chat: dia meng-install yang mana pun untuk semua agent, setelah admin bilang ya (cuma
+admin yang menjawabnya, di chat satu-satu juga: install-nya jalan sebagai user daemon). CLI yang kamu tambahkan sendiri
+gak punya **Install**: kalau dia di-install lewat package manager, barisnya punya tombol **Ask Nouva to set it up**
+(dengan nama orchestrator-mu), yang membuka chat di atas halaman itu dengan permintaannya sudah tertulis, untuk kamu baca
+lalu kirim.
 
 `nouride agents scan` menampilkan CLI yang ada di box, masing-masing dengan perintah yang dijalankan Nouride dan semua
 yang dipakainya untuk jalan (0.8.38): Node, adapter-nya, CLI yang dibawa adapter itu, dan paket-paket lain milik
@@ -92,15 +94,32 @@ badge-nya bertuliskan **newest you can get**, tanpa tombol apa pun. **Home** mem
 sebuah agent punya update. Tiap minggu CI Nouride sendiri meng-install versi terbaru tiap CLI dan mengecek handshake-nya
 tanpa login; versi yang lolos itu dan satu giliran sungguhan disebut sudah dites di rilis berikutnya.
 
-**Update** di sana meminta orchestrator, lewat pesan yang kamu kirim, menjalankan `nouride agents update <cli>`. Dia
-menunggu sampai gak ada giliran yang jalan di CLI itu, dan gak memulai yang baru selama menunggu; meng-install versi
-yang ditawarkan, yaitu yang terbaru, seperti `nouride tools run` meng-install; lalu menyalakan CLI-nya lagi dan
-mengecek handshake-nya untuk hal yang dipakai Nouride: steering, dan mode yang dipasang preset-nya. Pengecekannya gak
-mengirim prompt. Versi yang gak lolos cuma menghentikan agent-agent CLI itu, dengan alasannya, dan versi sebelumnya
-ditawarkan kembali: **Ask … to put it back** di tab Brain agent-nya, atau `nouride agents update <cli> <versi>`.
-Setelah update, daftar model tiap agent dibaca ulang dari versi baru, di sesi berikutnya. Updater bawaan CLI-nya tetap
-mati, dan agent yang dijawab CLI gak bisa menjalankan update itu sendiri, karena update menghentikan CLI-nya sendiri:
-dia minta ke orchestrator, atau menyuruh kamu.
+**Update to** versinya, di dua tempat yang sama, membuat server meng-update-nya untuk admin (0.8.50), setelah satu
+pertanyaan: agent-agent CLI itu berhenti satu dua menit. Dari terminal perintahnya `nouride agents update <cli>`. Dia
+menunggu sampai gak ada giliran yang jalan di CLI itu, paling lama sepuluh menit, dan gak memulai yang baru selama
+menunggu; meng-install versi yang ditawarkan, yaitu yang terbaru, seperti `nouride tools run` meng-install; lalu
+menyalakan CLI-nya lagi dan mengecek handshake-nya untuk hal yang dipakai Nouride: steering, dan mode yang dipasang
+preset-nya. Pengecekannya gak mengirim prompt. Versi yang gak lolos cuma menghentikan agent-agent CLI itu, dengan
+alasannya, dan versi sebelumnya ditawarkan kembali: **Go back to** versi itu, di tempat Update tadi, atau
+`nouride agents update <cli> <versi>`. Setelah update, daftar model tiap agent dibaca ulang dari versi baru, di sesi
+berikutnya. Updater bawaan CLI-nya tetap mati, dan agent yang dijawab CLI gak bisa menjalankan update itu sendiri,
+karena update menghentikan CLI-nya sendiri: dia minta ke orchestrator, atau menyuruh kamu.
+
+Apa yang dicetak installer ada di bawah **Details** baris itu, bersama nomor versinya, selama dia jalan dan sepuluh
+menit sesudahnya. Details itu terbuka sendiri kalau install atau update-nya gak selesai.
+
+### Mencopot CLI
+
+**Uninstall** di baris sebuah CLI di **Models → Coding CLIs** mencopot programnya dari server, untuk admin (0.8.50);
+dari terminal, `nouride agents uninstall <cli>`. **Akun-akunnya tetap login.** Login disimpan Nouride terpisah dari
+programnya (token di secret store, atau folder milik akun itu sendiri), jadi kalau CLI-nya di-install lagi, setiap akun
+ada seperti semula. Pembuat CLI bisa mengakhiri login yang lama gak dipakai; kalau begitu tinggal **Sign in again**.
+Untuk menghapus sebuah login, hapus akunnya lewat tombol tempat sampahnya, setelah gak ada agent yang memakainya.
+
+Agent-agent yang bekerja di CLI itu gak bisa menjawab sampai dia di-install lagi, dan pertanyaan sebelum uninstall
+menyebut nama mereka. Yang sedang mengerjakan sesuatu diselesaikan dulu, seperti sebelum update. CLI yang ada di server
+lewat cara lain (di-install oleh yang menjalankan server, atau bawaan image-nya) gak punya **Uninstall**: Nouride cuma
+mencopot yang dia pasang sendiri.
 
 ## Membuat agent eksternal
 
@@ -120,8 +139,12 @@ sekitar 330 MB dan Codex sekitar 190 MB, dan saat kerja lebih dari itu. Kalau pe
 
 ## Login
 
-Satu akun adalah satu login ke sebuah CLI. **Models → Coding CLIs** menampilkan akun tiap CLI, agent di tiap akun, dan
-apakah mereka bisa menjawab. Setiap akun di-login-kan di situ, sekali: **Add an account**, atau **Sign in** di akun yang
+Satu akun adalah satu login ke sebuah CLI. **Models → Coding CLIs** menampilkan daftar CLI, masing-masing satu baris
+yang bisa dibuka, satu per satu (0.8.50): saat tertutup, baris itu bilang versi CLI-nya atau bahwa dia belum dipasang,
+apakah akun-akunnya sudah login, dan update yang sudah rilis; saat terbuka, isinya akun CLI itu, agent di tiap akun, dan
+apakah mereka bisa menjawab. Link dari tab Brain sebuah agent atau dari Home langsung membuka CLI yang dimaksud.
+**Ask Nouva about coding CLIs**, di atas daftar, menuliskan pertanyaan umum ke orchestrator-mu untuk kamu kirim: apa itu
+coding CLI, dan untuk apa agent bekerja di dalamnya. Setiap akun di-login-kan di situ, sekali: **Add an account**, atau **Sign in** di akun yang
 sudah ada, menjalankan login milik CLI itu sendiri di box, dan halamannya menampilkan apa yang dicetak. Setelah itu
 agent tinggal dipasang ke akun itu, di tab **Brain**-nya atau waktu dibuat, dan menjawab pakai login tersebut. Agent di
 akun yang sama berbagi limit akun itu, termasuk jendela lima jam-nya. Login dan menyimpan tab Brain sebuah agent itu

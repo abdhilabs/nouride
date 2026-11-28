@@ -94,7 +94,10 @@ Admin-only pages are **absent** from the menu and from Settings for anyone who c
 and refusing.
 
 At the foot of the sidebar, **Your box** says whether the box is running well and which version it runs, with a note
-when a newer version is out. The whole card opens the Update page, a newer version out or not.
+when a newer version is out. The whole card opens the Update page, a newer version out or not. Under it, beside your
+name: the day or night look, **Reload** (0.8.50), and Sign out. Reload loads the dashboard again, as a browser's reload
+does, for where there is none: Nouride Home's window, a dashboard installed on a phone. It comes back to the page you
+were on.
 
 The browser tab's title counts everything waiting for you, `(2) Nouride`, so a tab left in the background still tells
 you.

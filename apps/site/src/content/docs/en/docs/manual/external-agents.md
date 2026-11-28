@@ -37,8 +37,10 @@ Nouride ships no CLI. Each installs with npm, as its adapter, which carries the 
 | Claude Code | `@agentclientprotocol/claude-agent-acp` | `claude-agent-acp` | Node 22 or later |
 | Codex | `@agentclientprotocol/codex-acp` | `codex-acp` | npm |
 
-Antigravity, Cursor CLI and Grok Build install with their makers' own scripts. **Set it up** on their cards asks the
-orchestrator, as it does for the two above; by hand it is one command, run as root runs `nouride tools run`:
+Antigravity, Cursor CLI and Grok Build install with their makers' own scripts. An admin installs any of the five from
+the dashboard (0.8.50): **Install** on the CLI's row of **Models → Coding CLIs**, or on the **Brain** tab of an agent
+that works in it, and the server runs it and says how it went. By hand it is one command, run as root runs
+`nouride tools run`:
 
 | CLI | Install | The command Nouride starts |
 |---|---|---|
@@ -66,11 +68,10 @@ not seen yet). Nouride does not check their versions against the npm registry, s
   An image from before 0.8.46 has no Node: there, `docker exec nouride nouride pkg install nodejs npm` first (kept
   across a recreate).
 
-Or ask the orchestrator in chat: it installs either for every agent, on an admin's yes (from 0.8.9, only an admin
-answers it, in a one-to-one chat too: the install runs as the daemon's user). The dashboard asks for you (0.8.19):
-where a CLI is not on the box, **Models → Coding CLIs** and an external agent's **Brain** tab have a button,
-**Ask Nouva to set it up** (your orchestrator's name), which opens the chat over the page with the request written
-out, for you to read and send.
+Or ask the orchestrator in chat: it installs any of them for every agent, on an admin's yes (only an admin answers it,
+in a one-to-one chat too: the install runs as the daemon's user). A CLI you added yourself has no **Install**: where a
+package manager installs it, its row has **Ask Nouva to set it up** (your orchestrator's name), which opens the chat
+over the page with the request written out, for you to read and send.
 
 `nouride agents scan` lists the CLIs the box has, each with the command Nouride starts and everything it runs on
 (0.8.38): Node, the adapter, the CLI the adapter carries, and the adapter's other packages, each with its version. The
@@ -88,14 +89,31 @@ tells an admin when a CLI an agent works in has an update out. Each week Nouride
 version and checks its handshake with no sign-in; a version that passes that and a real turn is named tested in the next
 release.
 
-**Update** there asks the orchestrator, in a message you send, to run `nouride agents update <cli>`. It waits until no
-turn runs in that CLI, and starts none in it meanwhile; installs the version on offer, the newest out, as
-`nouride tools run` installs; then starts the CLI again and checks its handshake for what Nouride uses: steering, and the
-modes its presets set. No prompt is sent for the check. A version that fails it stops only that CLI's agents, saying
-why, and the version before is offered back: **Ask … to put it back** on the agent's Brain tab, or
+**Update to** the version, in the same two places, has the server update it for an admin (0.8.50), after one question:
+that CLI's agents stop for a minute or two. From a terminal it is `nouride agents update <cli>`. It waits until no turn
+runs in that CLI, ten minutes at most, and starts none in it meanwhile; installs the version on offer, the newest out,
+as `nouride tools run` installs; then starts the CLI again and checks its handshake for what Nouride uses: steering, and
+the modes its presets set. No prompt is sent for the check. A version that fails it stops only that CLI's agents, saying
+why, and the version before is offered back: **Go back to** that version, where Update was, or
 `nouride agents update <cli> <version>`. After an update the models each agent offers are read again from the new
 version, at its next session. The CLIs' own updaters stay off, and an agent a CLI answers cannot run the update itself,
 since the update stops its own CLI: it asks the orchestrator, or tells you to.
+
+What the installer printed is under the row's **Details**, with the version numbers, while it runs and for ten minutes
+after. It opens by itself when an install or an update did not finish.
+
+### Taking one off
+
+**Uninstall** on a CLI's row of **Models → Coding CLIs** takes the program off the server, for an admin (0.8.50); from a
+terminal, `nouride agents uninstall <cli>`. **Its accounts stay signed in.** A sign-in is kept by Nouride apart from the
+program (a token in its secret store, or the account's own folder), so installing the CLI again finds every account as
+it was. A maker may end a sign-in that goes unused for long; then it is **Sign in again**. To take a sign-in away,
+remove the account with its own bin, once no agent uses it.
+
+The agents that work in that CLI cannot answer until it is installed again, and the question before the uninstall
+names them. One in the middle of something finishes first, as before an update. A CLI that is on the server some other
+way (installed by whoever runs the server, or built into its image) has no **Uninstall**: Nouride removes only what it
+put there.
 
 ## Making one
 
@@ -114,8 +132,12 @@ so and offers none; `nouride agents scan` says the same.
 
 ## Signing in
 
-An account is one sign-in of a CLI. **Models → Coding CLIs** lists each CLI's accounts, the agents on each, and
-whether they can answer. Every account is signed in there, once: **Add an account**, or **Sign in** on one already
+An account is one sign-in of a CLI. **Models → Coding CLIs** lists the CLIs, each a row that opens, one at a time
+(0.8.50): closed, a row says the CLI's version or that it is not set up, whether its accounts are signed in, and an
+update that is out; open, it has the CLI's accounts, the agents on each, and whether they can answer. A link from an
+agent's Brain tab or from Home opens the CLI it is about. **Ask Nouva about coding CLIs**, above the list, writes a
+general question to your orchestrator for you to send: what one is, and what an agent in one is for. Every account is
+signed in there, once: **Add an account**, or **Sign in** on one already
 there, runs the CLI's own sign-in on the box, and the page shows what it prints. An agent is then put on the account,
 on its **Brain** tab or when you make it, and answers with that sign-in. Agents on one account share its limits, a
 five-hour window included. Signing in, and saving an agent's Brain tab, are an admin's to do.

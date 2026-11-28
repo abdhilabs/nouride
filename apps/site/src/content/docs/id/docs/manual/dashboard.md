@@ -96,7 +96,10 @@ Halaman khusus admin **gak muncul** di menu maupun di Settings bagi yang gak bol
 menolak.
 
 Di bagian bawah sidebar, **Your box** menunjukkan apakah box-nya jalan dengan baik dan versi berapa yang jalan, plus
-keterangan kalau ada versi yang lebih baru. Seluruh kartunya membuka halaman Update, ada versi baru atau tidak.
+keterangan kalau ada versi yang lebih baru. Seluruh kartunya membuka halaman Update, ada versi baru atau tidak. Di
+bawahnya, di samping namamu: tampilan siang atau malam, **Reload** (0.8.50), dan Sign out. Reload memuat ulang
+dashboard, seperti reload di browser, untuk tempat yang gak punya tombol itu: jendela Nouride Home, dashboard yang
+dipasang di HP. Kamu kembali ke halaman yang tadi kamu buka.
 
 Judul tab browser menghitung semua yang menunggu kamu, `(2) Nouride`, jadi tab yang ditinggal di belakang tetap
 memberi tahu.
