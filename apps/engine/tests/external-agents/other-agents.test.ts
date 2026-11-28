@@ -14,7 +14,7 @@ import type { CliRow } from "@nouride/acp";
 import type { LoadedAgent, ToolDefinition } from "@nouride/shared";
 import { privateWorkspace } from "@nouride/persona";
 import { ExternalAgents } from "@/modules/external-agents/index.ts";
-import { situationOf, untold } from "@/modules/external-agents/situation.ts";
+import { FRONT_DESK_ON_CLI, situationOf, untold } from "@/modules/external-agents/situation.ts";
 import type { ExecutorDeps, TurnRequest } from "@/modules/llm/executor/types.ts";
 import { clockDeps } from "./fixtures/clock.ts";
 
@@ -42,14 +42,14 @@ const ROW: CliRow = {
 const tool = (name: string): ToolDefinition => ({ name, description: name, parameters: { type: "object" } });
 const toolset = (...names: string[]) => ({ definitions: names.map(tool), get: () => undefined });
 
-/** A Discord room with Nox and Nouva, each tagged by its own bot's id; the orchestrator's front desk set, as config can. */
-const ROOM = (names = ["nox", "nouva"]) => ({
+/** A Discord room with Nox and Nouva, each tagged by its own bot's id; `frontDesk`: this agent is the orchestrator. */
+const ROOM = (names = ["nox", "nouva"], frontDesk = false) => ({
   names,
   mentions: { nox: "<@1100>", nouva: "<@2200>", nexa: "<@3300>" },
   about: { nox: "the infra agent", nouva: "the writer", nexa: "the analyst" },
   maxHops: 4,
   channel: "mention" as const,
-  frontDesk: true,
+  ...(frontDesk ? { frontDesk: true } : {}),
 });
 
 function setup() {
@@ -79,15 +79,34 @@ function setup() {
 }
 
 describe("in a room", () => {
-  test("the first prompt has each agent's own tag, what it is for and the hop limit — and no front desk", async () => {
+  test("the first prompt has each agent's own tag, what it is for and the hop limit — and no front desk, for an agent that is not the orchestrator", async () => {
     const { runner, req } = setup();
     const said = (await runner.run(req("ask the infra agent to check the disk"))).text;
     expect(said).toContain("OTHER AGENTS\n- You share this chat with: nox (write <@1100>), nouva (write <@2200>).");
     expect(said).toContain("- nox: the infra agent");
     expect(said).toContain("- After 4 exchanges between agents the mentions stop being delivered");
     expect(said).toContain("- A mention hands the work over: they will see the message and act on it.");
-    // Set for the orchestrator in config; a CLI is never one, so it is never the room's front desk.
     expect(said).not.toContain("You are the orchestrator");
+    expect(said).not.toContain("As the front desk");
+  });
+
+  test("the orchestrator is told the room's untagged message is its, in a model orchestrator's words, and that the front desk routes more than it works", async () => {
+    // A CLI was never the orchestrator, and was never told this: the turn carried it and it was left out.
+    const { runner, req } = setup();
+    const said = (await runner.run(req("the disk is full again", { otherAgents: ROOM(undefined, true) } as Partial<TurnRequest>))).text;
+    expect(said).toContain(
+      "- You are the orchestrator: where this room does not require a mention, a message that tags, names or\n  replies to nobody comes to you alone. Answer it yourself, or hand it to the agent whose line above\n  fits (with its token), and say you did.",
+    );
+    // The words that carry the rule: which requests are its own, one agent, one line saying who, and the turn ends.
+    expect(FRONT_DESK_ON_CLI.join("\n")).toBe(
+      "- As the front desk you route more than you work: a short request you answer yourself. Work that is another\n  agent's goes to that one agent, with one line here saying who has it, and your turn ends there. Their answer\n  comes from them, in this chat.",
+    );
+    expect(said).toContain(FRONT_DESK_ON_CLI.join("\n"));
+    // After the lines that name the agents and how to reach them, which it reads first.
+    expect(said.indexOf("As the front desk")).toBeGreaterThan(said.indexOf("After 4 exchanges between agents"));
+    // In a one-to-one chat nobody else is there to hand to in the open: neither is said, as to a model orchestrator.
+    const dm = situationOf(req("hello", { chatType: "dm", otherAgents: { ...ROOM(undefined, true), channel: "bus" } } as Partial<TurnRequest>)).agents;
+    expect([dm.includes("You are the orchestrator"), dm.includes("As the front desk"), dm.includes("call `ask_agent`")]).toEqual([false, false, true]);
   });
 
   test("said once a session — and again when the room's agents change", async () => {
