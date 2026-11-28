@@ -229,8 +229,9 @@ is not known**. An account signed in on this page is read once, with its own sig
 
 An account signed in once for its agents is passed over until a limit starts again, before a message is sent there to be
 refused, where its maker says that limit is used up and that no credits are left beyond it (Codex's credits, Claude's
-extra usage; an Antigravity plan has none). A model's own limit, or a group of models', passes it over for those
-models alone. Where the maker says credits are left, or says
+extra usage). A model's own limit passes it over for that model alone. Antigravity does not say whether Google's AI
+credits are left beyond a limit, so its account is passed over only once a message was refused there, an hour at a
+time. Where the maker says credits are left, or says
 nothing of them, the account is not passed over: it answered before, and still does. A later read that shows room again
 (credits bought, extra usage turned on, a limit that started again early) lets it answer at once.
 

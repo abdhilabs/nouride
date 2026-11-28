@@ -105,7 +105,8 @@ describe("the built-in coding CLIs", () => {
       ] } },
     });
     const use = antigravityUse(printed, now)!;
-    expect(use.creditsLeft).toBe(false);
+    // Nothing is said of credits: a Google plan may go on past a limit on AI credits, and its usage words do not say.
+    expect("creditsLeft" in use).toBe(false);
     expect(use.limits.map((limit) => [limit.id, limit.label, limit.models, limit.windows[0]!.minutes, Math.round(limit.windows[0]!.usedPercent * 10) / 10, limit.windows[0]!.resetsAt])).toEqual([
       ["gemini-weekly", "Gemini Models, weekly", ["Gemini 4 Hydrogen", "Gemini 3.8 Flash"], 10_080, 10.8, Date.parse("2026-12-03T10:07:26Z")],
       // A window that has not begun says 1970: no end is known, and none is made up.

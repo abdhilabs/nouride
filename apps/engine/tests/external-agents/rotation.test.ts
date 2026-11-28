@@ -400,30 +400,6 @@ describe("a window of the account's used up, read before a message is refused", 
     ]).toEqual([false, false, false, false, false, false]);
   });
 
-  test("a group of models read used up holds a turn on one of them and moves its agent on; a turn on another group's model stays, and so does the CLI's own", () => {
-    const AGY = { id: "antigravity", name: "Antigravity" } as CliRow;
-    const JORDHY = { id: "jordhy", name: "Jordhy", external: { cli: "antigravity", profile: "one", accounts: ["one", "two"] } };
-    const { turn, said, later } = rotation();
-    turn.started("jordhy", "one");
-    const gemini = (usedPercent: number) => ({ id: "gemini-weekly", label: "Gemini Models, weekly", models: ["Gemini 4 Hydrogen", "Gemini 3.8 Flash"], windows: [window(usedPercent, 100)] });
-    const others = { id: "3p-weekly", label: "Claude and GPT models, weekly", models: ["Claude Sonnet 4.6", "Claude Opus 4.6", "GPT-OSS 120B"], windows: [{ usedPercent: 0, minutes: 10_080, resetsAt: null }] };
-    turn.seen(AGY, "one", { limits: [gemini(100), others], creditsLeft: false });
-    expect(turn.limited("antigravity", "one", "gemini-4-hydrogen")).toEqual({ until: NOW + 100 * HOUR, known: true, read: true });
-    expect(turn.limited("antigravity", "one", "gemini-3.8-flash")).toEqual({ until: NOW + 100 * HOUR, known: true, read: true });
-    expect([turn.limited("antigravity", "one", "claude-sonnet-4-6"), turn.limited("antigravity", "one", "claude-opus-4-6-thinking"), turn.limited("antigravity", "one", OWN_MODEL)]).toEqual([null, null, null]);
-    expect([turn.accountFor(AGY, JORDHY, "gemini-4-hydrogen"), turn.accountFor(AGY, JORDHY, "claude-sonnet-4-6")]).toEqual(["two", "one"]);
-    expect(said.map(([action, details]) => [action, details.model])).toEqual([["cli_account_limited", "Gemini 4 Hydrogen"], ["cli_account_limited", "Gemini 3.8 Flash"]]);
-    // Both accounts' Gemini used up: said as every account spent for that model, with when the first starts again.
-    turn.seen(AGY, "two", { limits: [gemini(100)], creditsLeft: false });
-    expect(() => turn.accountFor(AGY, JORDHY, "gemini-4-hydrogen")).toThrow("Every account of Jordhy is at its limit for `gemini-4-hydrogen`");
-    expect(turn.freeAt("antigravity", ["one", "two"], "gemini-4-hydrogen")).toBe(NOW + 100 * HOUR);
-    // The maker says it has room again: lifted, as any mark made from a read.
-    turn.seen(AGY, "one", { limits: [gemini(12), others], creditsLeft: false });
-    expect(turn.limited("antigravity", "one", "gemini-4-hydrogen")).toBeNull();
-    later(101 * HOUR);
-    expect(turn.limited("antigravity", "two", "gemini-3.8-flash")).toBeNull();
-  });
-
   test("with credits left, or none said, nothing is marked: an account that answered before this still does, whatever its CLI says", () => {
     const { turn, kept } = rotation();
     turn.started("nix", "rina");

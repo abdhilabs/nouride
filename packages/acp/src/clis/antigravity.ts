@@ -19,7 +19,9 @@ const WINDOWS: Readonly<Record<string, { says: string; minutes: number }>> = { w
  * that shape, and where it has not, the limit is the group's by name, which no turn's model is, so nothing is ever
  * held for a group whose models could not be read.
  *
- * Its plan has no credits beyond these limits: at none left a message is refused until the window starts again.
+ * It does not say whether anything is left beyond a limit: a Google plan goes on past one on AI credits where its
+ * person turned them on. So nothing is said of credits here, and a group read used up passes its account over only
+ * once a message was refused there (`rotation.refusedAt` in the engine).
  */
 function antigravityUse(printed: string, now: number): CliUse | null {
   let answer: unknown;
@@ -50,7 +52,7 @@ function antigravityUse(printed: string, now: number): CliUse | null {
       });
     }
   }
-  return limits.length > 0 ? { limits, creditsLeft: false } : null;
+  return limits.length > 0 ? { limits } : null;
 }
 
 export const antigravity: CliRow = {

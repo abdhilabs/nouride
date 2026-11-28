@@ -243,8 +243,9 @@ sendiri, lewat terminal, pemakaiannya ditampilkan di bawah namanya.
 
 Akun yang login sekali untuk agent-agentnya dilewati sampai sebuah limit mulai lagi, sebelum ada pesan yang dikirim ke
 sana lalu ditolak, kalau pembuatnya bilang limit itu sudah habis dan gak ada kredit lagi di luarnya (kredit Codex, extra
-usage Claude; paket Antigravity gak punya). Limit milik sebuah model, atau sekelompok model, melewatinya hanya untuk
-model-model itu. Kalau pembuatnya bilang masih ada kredit, atau
+usage Claude). Limit milik sebuah model melewatinya hanya untuk model itu. Antigravity gak bilang apakah masih ada AI
+credits Google di luar sebuah limit, jadi akunnya baru dilewati setelah ada pesan yang ditolak di sana, satu jam setiap
+kalinya. Kalau pembuatnya bilang masih ada kredit, atau
 gak bilang apa-apa soal itu, akunnya gak dilewati: dulu dia menjawab, dan sekarang tetap menjawab. Pembacaan berikutnya
 yang menunjukkan ada ruang lagi (kredit dibeli, extra usage dinyalakan, limit yang mulai lagi lebih awal) membuatnya
 langsung bisa menjawab lagi.
