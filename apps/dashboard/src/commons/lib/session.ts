@@ -12,7 +12,9 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { api } from "./api";
+import { forgetLastSession, keepLastSession, lastSession } from "./last-session";
 import type { Principal, SetupState } from "@nouride/wire";
 import { ApiError } from "./api.client";
 
@@ -71,6 +73,15 @@ function unreachable(error: unknown): boolean {
   return status === 0 || (status >= 502 && status <= 504) || (status >= 520 && status <= 527);
 }
 
+/**
+ * The pages drawn without the layout: the sign-in, the setup, the welcome and an MCP server's login coming back. They
+ * are never drawn from the last session, which would send a sign-in page on to the dashboard before `/auth/me` said
+ * whether the session still holds.
+ */
+export function chromelessPath(pathname: string): boolean {
+  return ["/login", "/setup", "/welcome", MCP_LOGIN_CALLBACK].some((start) => pathname.startsWith(start));
+}
+
 export function useGate(pathname: string, search = ""): Gate {
   const setup = useQuery({
     queryKey: ["setup"],
@@ -80,12 +91,25 @@ export function useGate(pathname: string, search = ""): Gate {
     refetchInterval: (query) => (unreachable(query.state.error) ? RECONNECT_MS : false),
   });
   const me = useMe();
+  // Read once, as the page opens: what draws the layout until the daemon answers (`last-session.ts`).
+  const [kept] = useState(() => (chromelessPath(pathname) ? null : lastSession()));
+  const answered = !setup.isPending && !me.isPending;
+  const { principal, offline } = answered ? sessionFrom(me.data, me.error) : { principal: null, offline: false };
 
-  if (setup.isPending || me.isPending) {
+  useEffect(() => {
+    // Not answering says nothing about the session: what is kept stays.
+    if (!answered || offline) return;
+    if (!principal) forgetLastSession();
+    else if (setup.data) keepLastSession(principal, setup.data);
+  }, [answered, offline, principal, setup.data]);
+
+  if (!answered) {
+    if (kept && !chromelessPath(pathname)) {
+      return { loading: false, principal: kept.principal, setup: kept.setup, redirectTo: redirectFor(kept.principal, kept.setup, pathname, search), offline: false };
+    }
     return { loading: true, principal: null, setup: null, redirectTo: null, offline: false };
   }
 
-  const { principal, offline } = sessionFrom(me.data, me.error);
   const state = setup.data ?? null;
   // Not answering and nobody known yet — a first load during a boot: nowhere to send them, the login form least.
   const redirectTo = offline && !principal ? null : redirectFor(principal, state, pathname, search);

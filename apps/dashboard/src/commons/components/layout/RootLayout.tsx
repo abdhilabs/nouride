@@ -13,7 +13,7 @@ import { ReconnectingBanner, ReconnectingScreen, RestartedToast, RestartPendingB
 import { NewBuildBar, UpdatedBanner, useNewBuildWaiting } from "./UpdatedBanner";
 import { ImageMovedBanner } from "./ImageMovedBanner";
 import { bundleVersion, staleBundle } from "@/commons/lib/bundle";
-import { isAdmin, MCP_LOGIN_CALLBACK, offersSignOut, useGate } from "@/commons/lib/session";
+import { chromelessPath, isAdmin, offersSignOut, useGate } from "@/commons/lib/session";
 import { useTheme } from "@/commons/lib/theme";
 import { useSignOut } from "@/commons/components/layout/sign-out";
 import { isPairedBox } from "@/commons/lib/api.appliance";
@@ -167,11 +167,7 @@ export function RootLayout() {
   // Nobody known yet and the daemon not answering — a first load during a boot. Not the login form: nobody signed out.
   if (gate.offline && !gate.principal) return <ReconnectingScreen />;
 
-  const chromeless =
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/setup") ||
-    pathname.startsWith("/welcome") ||
-    pathname.startsWith(MCP_LOGIN_CALLBACK);
+  const chromeless = chromelessPath(pathname);
 
   if (chromeless) {
     return (
