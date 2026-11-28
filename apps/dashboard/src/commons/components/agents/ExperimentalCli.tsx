@@ -13,8 +13,8 @@ export function ExperimentalBadge() {
 }
 
 /**
- * The same, said in a line where there is room: what it means for the person choosing it. `badge` false where the label
- * already stands beside the CLI's name just above, as on its row of the Models page: twice read as two things.
+ * The same, said in a line where there is room: what it means for the person choosing it. Without its label where
+ * that already stands beside the CLI's name just above, as on its row of the Models page: twice read as two things.
  */
 export function ExperimentalNote({ name, badge = true }: { name: string; badge?: boolean }) {
   return (
