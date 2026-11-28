@@ -103,7 +103,8 @@ preset-nya. Pengecekannya gak mengirim prompt. Versi yang gak lolos cuma menghen
 alasannya, dan versi sebelumnya ditawarkan kembali: **Go back to** versi itu, di tempat Update tadi, atau
 `nouride agents update <cli> <versi>`. Setelah update, daftar model tiap agent dibaca ulang dari versi baru, di sesi
 berikutnya. Updater bawaan CLI-nya tetap mati, dan agent yang dijawab CLI gak bisa menjalankan update itu sendiri,
-karena update menghentikan CLI-nya sendiri: dia minta ke orchestrator, atau menyuruh kamu.
+karena update menghentikan CLI-nya sendiri: dia minta ke orchestrator, atau menyuruh kamu. Orchestrator yang dijawab
+coding CLI memulainya sendiri (0.8.51): update-nya menunggu giliran dia selesai, lalu dia diberi tahu hasilnya.
 
 Apa yang dicetak installer ada di bawah **Details** baris itu, bersama nomor versinya, selama dia jalan dan sepuluh
 menit sesudahnya. Details itu terbuka sendiri kalau install atau update-nya gak selesai.
@@ -386,8 +387,12 @@ Yang bisa dilakukan CLI lewat tool itu, yang tidak bisa ia lakukan sendiri:
   Di DM ia diberi tahu bahwa `ask_agent` menjangkau mereka dan tag tidak. Disampaikan sekali per percakapan, dan lagi
   kalau agent di ruang itu berubah.
 
-`nouride`, `update`, dan `session_status` tetap milik agent Nouride: dua yang pertama me-restart daemon, dan CLI ikut
-mati di tengah giliran; yang ketiga melaporkan sesi model Nouride, yang bukan milik CLI.
+`update` dan `session_status` tetap milik agent Nouride: yang pertama me-restart daemon, dan CLI ikut mati di
+tengah giliran; yang kedua melaporkan sesi model Nouride, yang bukan milik CLI. `nouride`, command line milik Nouride
+sendiri, dipinjamkan ke satu agent CLI saja: orchestrator (0.8.51), jadi apa pun yang kamu minta orchestrator lakukan
+pada install ini tetap bisa dia lakukan, siapa pun yang menjawab sebagai dia. Restart atau update Nouride yang dia minta
+menunggu gilirannya selesai, seperti agent lain; kalau diminta langsung saat itu juga, ditolak, karena itu akan
+mematikan CLI-nya sendiri di tengah giliran.
 
 ## Yang diputuskan Nouride, dan yang diputuskan CLI
 

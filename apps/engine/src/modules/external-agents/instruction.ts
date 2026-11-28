@@ -29,14 +29,32 @@ const CLI_MEMORY =
  * one read the version of another copy of the CLI on its PATH, named that, and proposed the CLI's own updater, which
  * changes nothing an agent runs on. It cannot run the update itself (the update stops its own CLI), so it is told who
  * can. Whether a newer one is out is not said here: that changes daily, and this file is read when a session opens.
+ *
+ * `mine`: the agent is the orchestrator and holds the `nouride` tool, so the update is its own to start. It waits for
+ * the turn that asked to end, which is said, or the agent goes on working for the ten minutes the wait is given.
  */
-export function whatRuns(named: string, cliId: string): string {
+export function whatRuns(named: string, cliId: string, mine = false): string {
+  const how = mine
+    ? "which is yours to start on a person's word, with the `nouride` tool: it stops this CLI too, so it waits for your turn to end, and you are told how it went."
+    : "which the orchestrator runs on a person's word: ask it with `ask_agent`, or tell the person to.";
+  const newer = mine ? "`nouride agents scan`'s" : "the orchestrator's `nouride agents scan`";
   return (
     `What runs you: ${named}, read from the files installed. It is updated for every agent on it at once with \`nouride agents update ${cliId}\`, ` +
-    "which the orchestrator runs on a person's word: ask it with `ask_agent`, or tell the person to. Its own updater, and any other copy of it " +
-    "on your PATH, change nothing that runs you. Whether a newer version is out is the orchestrator's `nouride agents scan` to say."
+    `${how} Its own updater, and any other copy of it on your PATH, change nothing that runs you. Whether a newer version is out is ${newer} to say.`
   );
 }
+
+/**
+ * What the orchestrator on a coding CLI is told of the tool only it is lent: a model orchestrator reads the same in
+ * the tool's own description and its prompt's lines on programs every agent runs, and a CLI reads an MCP tool's
+ * description only once it looks the tool up. Asked to add a connection or to update a CLI, one that did not know it
+ * held the tool said it could not.
+ */
+export const ORCHESTRATORS_TOOL =
+  "You are the orchestrator, and hold the `nouride` tool: Nouride's own command line, for what a person asks you to do to this install " +
+  "(its agents, connections, people, access, skills, secrets, the coding CLIs every agent runs: `agents install|update <cli>`). `help` lists every command. " +
+  "The other agents come to you for a program they all run: `tools run -- <the install command>`. What changes the install asks an admin first. " +
+  "A restart or an update of Nouride waits for your turn to end: say with `--then` what to check when it is back.";
 
 /** Found by its start alone, so a block whose first line a person reworded is still the one replaced. */
 const OPENS = "<!-- nouride:begin";
@@ -52,7 +70,7 @@ const END = "<!-- nouride:end -->";
  * `memory`: which memory counts (0.8.10) — a CLI may keep one of its own, and Claude Code's own prompt tells it to write
  * there; Nix kept five notes in its profile folder for four days that no other agent, nor Nouride, ever read.
  */
-function instructionBlock(input: { name: string; cli: string; persona: PersonaFiles; missions: boolean; work: boolean; memory: boolean; links: boolean; runs?: string }): string {
+function instructionBlock(input: { name: string; cli: string; persona: PersonaFiles; missions: boolean; work: boolean; memory: boolean; links: boolean; admin: boolean; runs?: string }): string {
   const lines = [
     BEGIN,
     // No version here: the one a CLI's ACP side reports is its adapter's (claude-agent-acp 0.95.0), which the agent took
@@ -63,6 +81,7 @@ function instructionBlock(input: { name: string; cli: string; persona: PersonaFi
     // The harness's rule, word for word: a CLI's own prompt sets no working language, and the persona pack is the person's.
     WORKING_LANGUAGE,
     ...(input.runs ? [input.runs] : []),
+    ...(input.admin ? [ORCHESTRATORS_TOOL] : []),
     ...(input.work ? ["The `work` tool shows your own missions, background jobs and approvals."] : []),
     ...(input.memory ? [CLI_MEMORY] : []),
     ...(input.links ? [DASHBOARD_LINKS] : []),
@@ -121,14 +140,14 @@ async function rewrite(agent: LoadedAgent, path: string, change: (current: strin
  * job's or an `ask_agent` turn in the same chat: compared, a daily job dropped that chat's session twice a day (Nox's
  * review). What runs the agent is left out too: compared, an update of the CLI would cost every conversation its session.
  */
-export async function writeInstruction(agent: LoadedAgent, connection: CliConnection, own: string, can: { missions?: boolean; work?: boolean; memory?: boolean; links?: boolean } = {}): Promise<string> {
-  const input = { name: agent.config.displayName, cli: connection.row.name, persona: agent.persona, missions: can.missions === true, work: can.work === true, memory: can.memory === true, links: can.links === true };
+export async function writeInstruction(agent: LoadedAgent, connection: CliConnection, own: string, can: { missions?: boolean; work?: boolean; memory?: boolean; links?: boolean; admin?: boolean } = {}): Promise<string> {
+  const input = { name: agent.config.displayName, cli: connection.row.name, persona: agent.persona, missions: can.missions === true, work: can.work === true, memory: can.memory === true, links: can.links === true, admin: can.admin === true };
   const named = partsNamed(await connection.parts);
-  const block = instructionBlock({ ...input, ...(named ? { runs: whatRuns(named, connection.row.id) } : {}) });
+  const block = instructionBlock({ ...input, ...(named ? { runs: whatRuns(named, connection.row.id, input.admin) } : {}) });
   const { row, launch } = connection;
   const profile = row.profileInstructionFile && launch.profileDir ? join(launch.profileDir, row.profileInstructionFile) : null;
   await rewrite(agent, profile ?? join(own, row.instructionFile), (current) => withBlock(current, block));
   if (profile) await rewrite(agent, join(own, row.instructionFile), withoutBlock);
   const { identity, soul, agents } = agent.persona;
-  return sha256Text(instructionBlock({ ...input, missions: false, work: false, memory: false, links: false, persona: { identity, ...(soul ? { soul } : {}), ...(agents ? { agents } : {}) } }));
+  return sha256Text(instructionBlock({ ...input, missions: false, work: false, memory: false, links: false, admin: false, persona: { identity, ...(soul ? { soul } : {}), ...(agents ? { agents } : {}) } }));
 }

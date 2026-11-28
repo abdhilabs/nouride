@@ -97,7 +97,8 @@ the modes its presets set. No prompt is sent for the check. A version that fails
 why, and the version before is offered back: **Go back to** that version, where Update was, or
 `nouride agents update <cli> <version>`. After an update the models each agent offers are read again from the new
 version, at its next session. The CLIs' own updaters stay off, and an agent a CLI answers cannot run the update itself,
-since the update stops its own CLI: it asks the orchestrator, or tells you to.
+since the update stops its own CLI: it asks the orchestrator, or tells you to. An orchestrator on a coding CLI starts
+it itself (0.8.51): the update waits for its turn to end, and it is told how it went.
 
 What the installer printed is under the row's **Details**, with the version numbers, while it runs and for ten minutes
 after. It opens by itself when an install or an update did not finish.
@@ -367,8 +368,11 @@ What each of those does for a CLI that it could not do itself:
   for, and how many hand-offs a chain may run: a tag hands the work over where everyone sees it. In a DM it is told that
   `ask_agent` reaches them and a tag does not. Said once a conversation, and again when the room's agents change.
 
-`nouride`, `update` and `session_status` stay a Nouride agent's: the first two restart the daemon, and the CLI with it,
-mid-turn; the third reports the Nouride model's session, none of which is the CLI's.
+`update` and `session_status` stay a Nouride agent's: the first restarts the daemon, and the CLI with it, mid-turn; the
+second reports the Nouride model's session, none of which is the CLI's. `nouride`, Nouride's own command line, is lent
+to one CLI agent alone: the orchestrator (0.8.51), so what you ask your orchestrator to do to the install it can do
+whatever answers as it. A restart or an update of Nouride it asks for waits for its turn to end, as for any agent;
+asked to do either at once it is refused, since that would stop its own CLI in the middle of the turn.
 
 ## What Nouride decides, and what the CLI decides
 

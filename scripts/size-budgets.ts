@@ -123,8 +123,8 @@ export const BUDGET: Record<string, Budget> = {
 /** Test files over `MAX_TEST_CODE_LINES`; new cases go in a file of their own. */
 export const TEST_BUDGET: Record<string, Budget> = {
   "apps/engine/tests/external-agents/runner.test.ts": {
-    lines: 1_111,
-    why: "a CLI's turns against the fake CLI, every case on the one `setup` that starts it: its accounts, their limits by a refusal or by use read then, its sign-in kept, its preset (the orchestrator's too)",
+    lines: 1_137,
+    why: "a CLI's turns against the fake CLI, every case on the one `setup` that starts it: accounts, limits by refusal or use read then, sign-in kept, preset, the orchestrator's asks, tool line and skills",
   },
   "apps/engine/tests/pipeline/pipeline.test.ts": {
     lines: 3_849,

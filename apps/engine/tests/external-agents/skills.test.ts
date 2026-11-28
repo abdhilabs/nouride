@@ -13,7 +13,7 @@ import type { LoadedAgent } from "@nouride/shared";
 import { runCommand } from "@nouride/runtime";
 import { privateWorkspace } from "@nouride/persona";
 import { ExternalAgents } from "@/modules/external-agents/index.ts";
-import { syncSkills } from "@/modules/external-agents/skills.ts";
+import { neverForCli, syncSkills, toolsOfCli } from "@/modules/external-agents/skills.ts";
 import { eventually } from "../wait.ts";
 
 const dirs: string[] = [];
@@ -80,6 +80,16 @@ describe("an external agent's skills in its CLI", () => {
     await syncSkills(agent([cli, deploy]), ROW, folder, run);
     expect(existsSync(join(folder, ".claude/skills/nouride"))).toBe(false);
     expect(existsSync(join(folder, ".claude/skills/deploy/SKILL.md"))).toBe(true);
+  });
+
+  test("the orchestrator, which is lent `nouride`, is given the skill that needs it; a tool nobody on a CLI is lent still leaves a skill out", async () => {
+    const { folder, skill, run, agent } = setup();
+    const cli = { ...skill("nouride"), needsTools: ["exec", "nouride"] };
+    const updater = { ...skill("updater"), needsTools: ["update"] };
+    await syncSkills(agent([cli, updater]), ROW, folder, run, [], true);
+    expect([existsSync(join(folder, ".claude/skills/nouride/SKILL.md")), existsSync(join(folder, ".claude/skills/updater"))]).toEqual([true, false]);
+    expect([neverForCli("nouride"), neverForCli("nouride", true), neverForCli("update", true), neverForCli("exec")]).toEqual([true, false, true, false]);
+    expect([toolsOfCli(["nouride", "send_file"]).includes("nouride"), toolsOfCli(["nouride", "send_file"], true).includes("nouride"), toolsOfCli(["send_file"], true).includes("nouride")]).toEqual([false, true, false]);
   });
 
   test("a link in a skill is copied as a link, not read as a file — and the skill not left out (0.8.1, the live box)", async () => {

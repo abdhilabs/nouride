@@ -192,7 +192,7 @@ export class ExternalAgents implements RunnerHost {
   /** The efforts each agent's CLI offered for the model its last session was on, the one it is set to marked. */
   readonly efforts: OfferedModels;
   /** Nouride's tools as the CLIs reach them, for `/mcp/agent`. */
-  readonly lent = new LentTools();
+  readonly lent = new LentTools(() => this.deps.orchestrator?.());
   /** What each CLI session was last told of who is here (`situation.ts`). */
   readonly told = new Map<string, Situation>();
   /** What the CLIs say between turns, by themselves, and the chat each wakes for it. */
@@ -401,7 +401,10 @@ export class ExternalAgents implements RunnerHost {
     return chosen ?? "folder";
   }
 
-  /** Whether what an agent's CLI asks is an admin's alone to answer: the orchestrator's (`permission.ts`). */
+  /**
+   * Whether an agent is the orchestrator: what its CLI asks is then an admin's alone to answer (`permission.ts`), and
+   * it is lent Nouride's own command line and the skills that need it (`lent-tools.ts`, `skills.ts`).
+   */
   asksAdmin(agentId: string | undefined): boolean {
     return agentId !== undefined && this.deps.orchestrator?.() === agentId;
   }
@@ -500,7 +503,7 @@ export class ExternalAgents implements RunnerHost {
     return this.skillCopies.run(agent.config.id, async () => {
       // Read at each copy, as the prompt reads them at each turn: a SKILL.md added to the repository reaches the next one.
       const project = await (this.deps.projectSkills?.(agent) ?? Promise.resolve([])).catch(() => [] as Skill[]);
-      return syncSkills(agent, row, this.skillsHome(agent, row), undefined, project);
+      return syncSkills(agent, row, this.skillsHome(agent, row), undefined, project, this.asksAdmin(agent.config.id));
     });
   }
 

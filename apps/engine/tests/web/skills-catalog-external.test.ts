@@ -22,23 +22,36 @@ test("an external agent's skill needing the shell or a file tool is not missing 
     mkdirSync(join(agentsDir, "skills", name), { recursive: true });
     writeFileSync(join(agentsDir, "skills", name, "SKILL.md"), `---\nname: ${name}\ndescription: ${name}.\nneeds_tools: ${needs}\n---\nDo it.\n`);
   }
-  const agent = (id: string, external: boolean) => ({ config: { id, displayName: id, skills: {}, tools: { enabled: ["read", "nouride"] }, ...(external ? { external: { cli: "codex" } } : {}) } });
+  const agent = (id: string, external: boolean, enabled = ["read", "nouride"]) => ({ config: { id, displayName: id, skills: {}, tools: { enabled }, ...(external ? { external: { cli: "codex" } } : {}) } });
   const app = new Hono<{ Variables: { principal: unknown } }>();
   app.use("*", async (c, next) => {
     c.set("principal", { kind: "user", actor: "gading", role: "operator" });
     await next();
   });
+  // Nexa is the orchestrator, on a coding CLI: lent `nouride`, as no other CLI agent is.
   registerSkillRoutes(app as never, {
-    ctx: { config: { daemon: { agentsDir }, skills: { off: [] } } },
-    registry: { all: () => [agent("nouva", false), agent("kuro", true)] },
+    ctx: { config: { daemon: { agentsDir, orchestrator: "nexa" }, skills: { off: [] } } },
+    registry: { all: () => [agent("nouva", false), agent("kuro", true), agent("nexa", true)] },
     audit: { skillReads: () => new Map() },
   } as never);
-  const { skills } = (await (await app.request("/skills/catalog")).json()) as { skills: { name: string; agents: { id: string; missingTools: string[]; notForCli?: string[] }[] }[] };
+  const { skills } = (await (await app.request("/skills/catalog")).json()) as { skills: { name: string; agents: { id: string; offered?: boolean; missingTools: string[]; notForCli?: string[] }[] }[] };
   const row = (skill: string, id: string) => skills.find((entry) => entry.name === skill)!.agents.find((entry) => entry.id === id)!;
   expect(row("deployment", "nouva").missingTools).toEqual(["exec"]);
   expect(row("deployment", "kuro").missingTools).toEqual([]);
   // `nouride` is not a CLI's own, nor lent: not a gap a pack edit fills for Kuro, but a skill that is not its.
   expect(row("self-update", "kuro")).toMatchObject({ missingTools: [], notForCli: ["nouride"] });
+  // The orchestrator on a CLI is lent it: the skill is its, with nothing said apart.
+  expect({ missingTools: row("self-update", "nexa").missingTools, notForCli: row("self-update", "nexa").notForCli }).toEqual({ missingTools: [], notForCli: undefined });
+  // One whose pack leaves the tool out lacks it, as an agent Nouride runs would: a gap a pack edit fills, not one nothing will.
+  const without = new Hono<{ Variables: { principal: unknown } }>();
+  without.use("*", async (c, next) => {
+    c.set("principal", { kind: "user", actor: "gading", role: "operator" });
+    await next();
+  });
+  registerSkillRoutes(without as never, { ctx: { config: { daemon: { agentsDir, orchestrator: "nexa" }, skills: { off: [] } } }, registry: { all: () => [agent("nexa", true, ["read"])] }, audit: { skillReads: () => new Map() } } as never);
+  const listed = (await (await without.request("/skills/catalog")).json()) as { skills: { name: string; agents: { id: string; missingTools: string[]; notForCli?: string[] }[] }[] };
+  const own = listed.skills.find((entry) => entry.name === "self-update")!.agents[0]!;
+  expect({ missingTools: own.missingTools, notForCli: own.notForCli }).toEqual({ missingTools: ["nouride"], notForCli: undefined });
   // For an agent Nouride runs itself, a tool it holds is just held — and one it lacks, missing as before.
   expect(row("self-update", "nouva")).toEqual(expect.objectContaining({ missingTools: ["exec"] }));
   expect(row("self-update", "nouva").notForCli).toBeUndefined();

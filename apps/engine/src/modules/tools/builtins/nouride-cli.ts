@@ -64,6 +64,11 @@ export interface NourideCliOptions {
    * unless its pack says `[security] shared_tools = false` (`toolchain/shared-tools.ts`). Absent: nobody.
    */
   changesSharedTools?: (agentId: string) => boolean;
+  /**
+   * The coding CLI an agent answers through, where it does: an orchestrator on one is lent this tool, and what would
+   * stop that CLI under the turn that asked is held to the turn's end. Absent: no agent is on one.
+   */
+  ownCli?: (agentId: string) => string | undefined;
 }
 
 /** Why `nouride tools` is not this agent's — said before anything is asked, so nobody approves a call that is refused. Its last sentence takes the gate's full stop. */
@@ -79,6 +84,18 @@ const NOT_THE_ORCHESTRATOR =
 const PROPOSE_INSTEAD =
   "An agent does not make, change or turn on scheduled jobs and webhooks directly: propose one with `schedule`, and a " +
   "person turns it on from its card. To change a job, propose it again with `replaces` set to its id";
+
+/**
+ * Why an agent on a coding CLI does not restart the daemon at once: its CLI is one of the daemon's processes, and
+ * ends with it, in the middle of the turn that asked. Without the flag the restart waits for that turn to end, and the
+ * follow-up it scheduled starts the CLI again.
+ */
+const NOT_UNDER_YOUR_TURN =
+  "`--now` would stop your own coding CLI in the middle of this turn. Without it the daemon restarts once this turn has ended: " +
+  "say with `--then` what to check when it is back, tell the person, and end the turn";
+
+/** Said with the job a CLI's agent started on the CLI it answers through: nothing happens while its turn goes on. */
+const OWN_CLI_WAITS = "This is the coding CLI you answer through, so it waits for this turn to end: tell the person and end the turn now. You are told how it went.";
 
 /** `exec`'s longest foreground command (`timeout_ms` above): what an install is given when it does not say. */
 const INSTALL_TIMEOUT_MS = 240_000;
@@ -125,6 +142,7 @@ export function createNourideCliTool(options: NourideCliOptions): Tool {
     const argv = cliArgv(args);
     if (!argv) return null;
     if (schedulesDirectly(argv)) return PROPOSE_INSTEAD;
+    if (options.ownCli?.(ctx.agentId) !== undefined && (argv[0] === "restart" || argv[0] === "update") && argv.includes("--now")) return NOT_UNDER_YOUR_TURN;
     if (installsCli(argv)) return options.changesSharedTools?.(ctx.agentId) === true ? null : NOT_THE_ORCHESTRATOR;
     if (argv[0] !== "tools") return null;
     if (options.changesSharedTools?.(ctx.agentId) !== true) return NOT_THE_ORCHESTRATOR;
@@ -179,6 +197,16 @@ export function createNourideCliTool(options: NourideCliOptions): Tool {
     NOURIDE_CHAT_ID: ctx.chatId,
   });
 
+  /**
+   * `agents update|install|uninstall` of the CLI the caller answers through. Its job waits until no turn runs in that
+   * CLI, and the turn that asked is one: in the foreground it waited on itself for ten minutes and then failed.
+   */
+  const onOwnCli = (args: Record<string, unknown>, ctx: ToolContext): boolean => {
+    const argv = cliArgv(args) ?? [];
+    const own = options.ownCli?.(ctx.agentId);
+    return own !== undefined && updatesCli(argv) && argv[2] === own;
+  };
+
   /** One place that turns this tool's arguments into `exec`'s, used by both gate and execute. */
   const asExecArgs = (args: Record<string, unknown>, ctx: ToolContext): Record<string, unknown> => ({
     caller_env: callerEnv(ctx),
@@ -187,7 +215,7 @@ export function createNourideCliTool(options: NourideCliOptions): Tool {
     // An install takes longer than a command's 30 seconds: `npm i -g` of a coding CLI was cut off at them on the live
     // box, reported as failed, and finished all the same (0.8.1). The longest a foreground command may have, unless asked.
     ...(typeof args.timeout_ms === "number" ? { timeout_ms: args.timeout_ms } : installs(cliArgv(args) ?? []) ? { timeout_ms: INSTALL_TIMEOUT_MS } : {}),
-    ...(typeof args.background === "boolean" ? { background: args.background } : updatesCli(cliArgv(args) ?? []) ? { background: true } : {}),
+    ...(onOwnCli(args, ctx) ? { background: true } : typeof args.background === "boolean" ? { background: args.background } : updatesCli(cliArgv(args) ?? []) ? { background: true } : {}),
     ...(typeof args.on_complete === "string" ? { on_complete: args.on_complete } : {}),
     /**
      * The one field that is not written down anywhere.
@@ -282,7 +310,8 @@ export function createNourideCliTool(options: NourideCliOptions): Tool {
       const reason = refused(args, ctx);
       if (reason) return { content: `${reason}.`, isError: true };
       const result = await options.exec.execute(asExecArgs(args, ctx), withInstallRoot(ctx));
-      return { ...result, content: withoutColour(result.content) };
+      const said = withoutColour(result.content);
+      return { ...result, content: !result.isError && onOwnCli(args, ctx) ? `${said}\n\n${OWN_CLI_WAITS}` : said };
     },
   };
 }

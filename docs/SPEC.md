@@ -256,8 +256,10 @@ model = "sonnet"           # as the CLI names it; absent: the CLI's default
   `send_message`, `send_file`, `agent_configure`, `persona`, `skill_root`, `agent_create`, the skill tools, `mcp_search`,
   `secret_save`, `attachment_read` and the agent's own MCP servers — each call run through the executor's own path,
   gated and audited, and marked lent (`ToolContext.lent`): `attachment_read` answers it with a path in the agent's own
-  folder, since the reply carries text alone. Its files, shell and web are the CLI's; `nouride`, `update` and
-  `session_status` stay a Nouride agent's (0.8.11). Its shell keeps the environment its process started with: a
+  folder, since the reply carries text alone. Its files, shell and web are the CLI's; `update` and `session_status`
+  stay a Nouride agent's (0.8.11), and `nouride` is lent to the orchestrator alone (0.8.51): its `restart --now` and
+  `update --now` are refused there, as they would stop its own CLI under the turn that asked, and an update, install or
+  uninstall of the CLI it answers through runs in the background and waits for that turn to end. Its shell keeps the environment its process started with: a
   credential's handle is not in it, and the CLI is started again at a turn where the secrets it starts with changed
   and nothing else of the agent is at work.
 - **What it reads about itself:** a block between Nouride's markers in the CLI's instruction file — in its profile where

@@ -31,7 +31,7 @@ function builtin(name: string, ran: string[]): Tool {
   } as unknown as Tool;
 }
 
-function lentFor(enabled: readonly string[]) {
+function lentFor(enabled: readonly string[], orchestrator?: string) {
   const ran: string[] = [];
   const asked: string[] = [];
   const registry = new Map(BUILTIN_TOOLS.map((name) => [name, builtin(name, ran)] as const));
@@ -44,7 +44,7 @@ function lentFor(enabled: readonly string[]) {
     approvalLevel: () => "balanced",
     onActivity: () => {},
   } as unknown as ExecutorDeps;
-  const lent = new LentTools();
+  const lent = new LentTools(() => orchestrator);
   const session = { agentId: "coder", key: "telegram:coder|555" };
   lent.begin(session.agentId, session.key, req, deps);
   return { lent, session, ran, asked };
@@ -83,6 +83,26 @@ describe("what a CLI is lent since 0.8.11", () => {
       expect((await lent.call(session, name, {})).content).toBe(`${name} is not one of the tools Nouride lends. Use your own`);
     }
     expect(ran).toEqual([]);
+  });
+
+  test("the orchestrator on a CLI is lent `nouride` too, where its own toolset holds it, and nothing else of those; another agent beside it is not", async () => {
+    // A person asks the orchestrator to add a connection or update a CLI, whatever answers as it.
+    const orchestrator = lentFor(BUILTIN_TOOLS, "coder");
+    const names = orchestrator.lent.definitions(orchestrator.session).map((definition) => definition.name);
+    expect(names).toContain("nouride");
+    for (const name of ["update", "session_status", "exec"]) expect(names).not.toContain(name);
+    expect(await orchestrator.lent.call(orchestrator.session, "nouride", { args: ["agents"] })).toMatchObject({ content: "nouride ran", isError: false });
+    expect(orchestrator.ran).toEqual(["nouride:coder:lent"]);
+    expect((await orchestrator.lent.call(orchestrator.session, "update", {})).content).toBe("update is not one of the tools Nouride lends. Use your own");
+    expect([lends("nouride", true), lends("update", true), lends("session_status", true), lends("ask_agent", true)]).toEqual([true, false, false, true]);
+    // Its pack leaves the tool out: not lent, as any tool its toolset does not hold.
+    const without = lentFor(BUILTIN_TOOLS.filter((name) => name !== "nouride"), "coder");
+    expect(without.lent.definitions(without.session).map((definition) => definition.name)).not.toContain("nouride");
+    // Someone else is the orchestrator: this agent is as every CLI agent was.
+    const other = lentFor(BUILTIN_TOOLS, "nouva");
+    expect(other.lent.definitions(other.session).map((definition) => definition.name)).not.toContain("nouride");
+    expect((await other.lent.call(other.session, "nouride", { args: ["agents"] })).content).toBe("nouride is not one of the tools Nouride lends. Use your own");
+    expect(other.ran).toEqual([]);
   });
 });
 

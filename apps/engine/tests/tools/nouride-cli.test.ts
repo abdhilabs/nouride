@@ -294,6 +294,50 @@ describe("what the model reads", () => {
   });
 });
 
+describe("called by an agent a coding CLI answers as: the orchestrator on one", () => {
+  // Nouva answers through Claude Code; Nox through a model.
+  const ownCli = (agentId: string) => (agentId === "nouva" ? "claude-code" : undefined);
+  const spied = () => {
+    const seen: Record<string, unknown>[] = [];
+    const spy = { requiresApproval: false, definition: { name: "exec", description: "", parameters: { type: "object" } }, execute: async (args: Record<string, unknown>) => (seen.push(args), { content: "started job_7", isError: false }) };
+    return { seen, tool: createNourideCliTool({ exec: spy as never, installDir: install, command: binary, changesSharedTools: () => true, ownCli }) };
+  };
+  const real = () => createNourideCliTool({ exec: createExecTool({ timeoutMs: 15_000, maxOutputBytes: 200_000, blocked: [], policy: { mode: "full", ask: "off", askFallback: "deny", allowlist: [], blocked: [] } as never }), installDir: install, command: binary, changesSharedTools: () => true, ownCli });
+
+  test("a restart or an update of Nouride at once is refused before anyone is asked: it would stop its own CLI under the turn that asked; without the flag it runs", async () => {
+    const tool = real();
+    for (const args of [["restart", "--now", "--then", "say it is back"], ["update", "--start", "--now"], ["--json", "restart", "--now"]]) {
+      expect(tool.gate!({ args }, ctx)).toMatchObject({ action: "refuse", reason: expect.stringContaining("`--now` would stop your own coding CLI in the middle of this turn") });
+      const refused = await tool.execute({ args }, ctx);
+      expect([refused.isError, refused.content.includes("Without it the daemon restarts once this turn has ended"), refused.content.includes("argv:")]).toEqual([true, true, false]);
+    }
+    expect((await tool.execute({ args: ["restart", "--then", "say it is back"] }, ctx)).content).toContain("argv: restart --then say it is back");
+    // An agent a model answers as is not on a CLI: its own `--now` is as it was.
+    expect((await tool.execute({ args: ["restart", "--now", "--then", "x"] }, { ...ctx, agentId: "nox" })).content).toContain("argv: restart --now --then x");
+    // A word after the flag's verb that only looks like it is not the flag: `agents` is not `restart`.
+    expect((await tool.execute({ args: ["logs", "--now"] }, ctx)).content).toContain("argv: logs --now");
+  });
+
+  test("an update, install or uninstall of the CLI it answers through is never in the foreground, where it waited on its own turn, and says the turn must end", async () => {
+    const { seen, tool } = spied();
+    const own = await tool.execute({ args: ["agents", "update", "claude-code"], background: false }, ctx);
+    expect(own.content).toBe("started job_7\n\nThis is the coding CLI you answer through, so it waits for this turn to end: tell the person and end the turn now. You are told how it went.");
+    await tool.execute({ args: ["agents", "uninstall", "claude-code"], background: false }, ctx);
+    // Another CLI's is as it was: in the foreground where asked, and nothing said of a turn.
+    const other = await tool.execute({ args: ["agents", "update", "codex"], background: false }, ctx);
+    expect(other.content).toBe("started job_7");
+    // Called by an agent on a model: the same CLI is not its own.
+    expect((await tool.execute({ args: ["agents", "update", "claude-code"], background: false }, { ...ctx, agentId: "nox" })).content).toBe("started job_7");
+    expect(seen.map((args) => args.background)).toEqual([true, true, false, false]);
+  });
+
+  test("a failure is said as it was, with nothing of a turn to end", async () => {
+    const failing = { requiresApproval: false, definition: { name: "exec", description: "", parameters: { type: "object" } }, execute: async () => ({ content: "refused: codex is not installed", isError: true }) };
+    const tool = createNourideCliTool({ exec: failing as never, installDir: install, command: binary, changesSharedTools: () => true, ownCli });
+    expect(await tool.execute({ args: ["agents", "update", "claude-code"] }, ctx)).toEqual({ content: "refused: codex is not installed", isError: true });
+  });
+});
+
 describe("the programs every agent runs (0.8.0)", () => {
   const tool = (orchestrator: string | null) => {
     const exec = createExecTool({

@@ -553,6 +553,21 @@ describe("a turn of an external agent", () => {
     expect(readFileSync(join(folder, "AGENTS.md"), "utf8")).toContain("The `work` tool shows your own missions, background jobs and approvals.");
   });
 
+  test("the orchestrator's instructions say it holds the `nouride` tool, where the turn holds it; no other agent's do", async () => {
+    // A CLI reads an MCP tool's description only once it looks the tool up: asked to add a connection, one that did
+    // not know it held the tool said it could not.
+    const admin = { definitions: [{ name: "nouride", description: "", parameters: {} }], get: () => undefined };
+    const told = (folder: string) => readFileSync(join(folder, "AGENTS.md"), "utf8").includes("You are the orchestrator, and hold the `nouride` tool");
+    const orchestrator = setup({ orchestrator: "coder" });
+    await orchestrator.runner.run(orchestrator.req("one"));
+    expect(told(orchestrator.folder)).toBe(false);
+    await orchestrator.runner.run(orchestrator.req("two", { toolset: admin } as unknown as Partial<TurnRequest>));
+    expect(told(orchestrator.folder)).toBe(true);
+    const other = setup({ orchestrator: "someone-else" });
+    await other.runner.run(other.req("one", { toolset: admin } as unknown as Partial<TurnRequest>));
+    expect(told(other.folder)).toBe(false);
+  });
+
   test("a preset or model changed between turns reaches the session already open (0.8.1)", async () => {
     // Set only when a session opened: a chat moved off "Free in its folder" kept running unasked.
     runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
@@ -604,6 +619,22 @@ describe("a turn of an external agent", () => {
     // The agent's own again once the chat chooses none.
     expect((await runner.run(req("three"))).answeredBy).toBe("Fake CLI · big");
     expect((usages as { model: string }[]).map((usage) => usage.model)).toEqual(["big", "small", "big"]);
+  });
+
+  test("the orchestrator's CLI is given the skill that needs `nouride`, which it is lent; another agent's CLI is not", async () => {
+    const copied = async (orchestrator: string) => {
+      const { service, folder } = setup({ orchestrator, row: { skillsDir: ".fake/skills" } });
+      const pool = join(folder, "..", "pool", "nouride");
+      mkdirSync(pool, { recursive: true });
+      writeFileSync(join(pool, "SKILL.md"), "---\nname: nouride\n---\nUse the nouride tool.\n");
+      const skilled = { config: { id: "coder", external: { cli: "fake" }, tools: { enabled: ["nouride"] } }, skills: [{ name: "nouride", description: "x", path: join(pool, "SKILL.md"), needsTools: ["nouride"] }] } as unknown as LoadedAgent;
+      // The CLI's profile folder, which its first start makes.
+      const profile = join(folder, ".cli", "fake", "default");
+      mkdirSync(profile, { recursive: true });
+      expect(await service.syncSkills(skilled, service.row("fake")!)).toEqual([]);
+      return existsSync(join(profile, ".fake", "skills", "nouride", "SKILL.md"));
+    };
+    expect([await copied("coder"), await copied("someone-else")]).toEqual([true, false]);
   });
 
   test("the idle sweep leaves a CLI whose turn is still opening its session (0.8.1)", async () => {
