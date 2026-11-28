@@ -9,13 +9,14 @@
 
 import { useSyncExternalStore } from "react";
 import { RotateCw } from "lucide-react";
+import { reloadPage } from "@/commons/lib/reload";
 import { newBuildWaiting, onNewBuildWaiting } from "@/commons/lib/shell-worker";
 
 const STRIP = "alert alert-info bg-info/10 text-info border-0 border-b border-info/20 rounded-none px-4 py-2 text-xs flex flex-wrap items-center gap-2 shrink-0";
 
 function ReloadButton() {
   return (
-    <button type="button" className="btn btn-info btn-xs gap-1" onClick={() => window.location.reload()}>
+    <button type="button" className="btn btn-info btn-xs gap-1" onClick={reloadPage}>
       <RotateCw size={12} aria-hidden="true" /> Reload
     </button>
   );

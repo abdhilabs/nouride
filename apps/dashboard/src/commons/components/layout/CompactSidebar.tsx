@@ -6,10 +6,11 @@
  */
 
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, LogOut, Moon, PanelLeftOpen, Sun } from "lucide-react";
+import { ChevronLeft, LogOut, Moon, PanelLeftOpen, RotateCw, Sun } from "lucide-react";
 import { Mascot } from "@/commons/components/brand/Mascot";
 import { SidebarNav } from "@/commons/components/layout/nav";
 import { HOME_APP_BACK, inHomeApp } from "@/commons/lib/home-app";
+import { reloadPage } from "@/commons/lib/reload";
 import type { Theme } from "@/commons/lib/theme";
 
 /** The folded menu's buttons, the same tile as its links. */
@@ -22,6 +23,7 @@ export function CompactSidebar({
   theme,
   toggleTheme,
   signOut,
+  reload = reloadPage,
 }: {
   pathname: string;
   where: { admin: boolean; onBox: boolean };
@@ -30,6 +32,8 @@ export function CompactSidebar({
   toggleTheme: () => void;
   /** Absent in a device's session, as in the whole menu (`Sidebar`). */
   signOut?: (() => void) | undefined;
+  /** The dashboard loaded again, as in the whole menu. */
+  reload?: () => void;
 }) {
   return (
     <div className="flex h-full w-[5.5rem] flex-col items-center">
@@ -45,6 +49,10 @@ export function CompactSidebar({
         <button type="button" className={TILE} onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to the day look" : "Switch to the night look"}>
           {theme === "dark" ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
           <span aria-hidden="true">{theme === "dark" ? "Day" : "Night"}</span>
+        </button>
+        <button type="button" className={TILE} onClick={reload} aria-label="Reload the dashboard" data-reload>
+          <RotateCw size={18} aria-hidden="true" />
+          <span aria-hidden="true">Reload</span>
         </button>
         {signOut ? (
           <button type="button" className={TILE} onClick={signOut} aria-label="Sign out">
