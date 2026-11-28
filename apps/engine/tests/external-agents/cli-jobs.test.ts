@@ -1,8 +1,9 @@
 /**
- * A coding CLI installed or updated by the daemon, as a job: what the card's Install and
- * Update buttons start and `nouride agents install|update` follow. An update waits until no turn runs in the CLI, installs
- * through the shared tools folder, then checks; an install runs the package or the maker's script, then scans. One job
- * per CLI, its start and end audited with who asked, admin only, and the daemon's proxy settings reach the installer.
+ * A coding CLI installed, updated or uninstalled by the daemon, as a job: what the card's Install, Update and Uninstall
+ * buttons start and `nouride agents install|update|uninstall` follow. An update waits until no turn runs in the CLI,
+ * installs through the shared tools folder, then checks; an install runs the package or the maker's script, then scans;
+ * an uninstall waits as an update does, takes the program off, then scans. One job per CLI, its start and end audited
+ * with who asked, admin only, and the daemon's proxy settings reach the installer.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
@@ -16,7 +17,7 @@ import { openDatabase, type SqliteDb } from "@nouride/runtime";
 import { CliJobs, type CliJobsHost, type InstallShared, type JobClock } from "@/modules/external-agents/cli-jobs.ts";
 import type { ScannedCli } from "@/modules/external-agents/scan.ts";
 import type { UpdateChecked } from "@/modules/external-agents/cli-update.ts";
-import { scriptInstall } from "@/modules/external-agents/script-install.ts";
+import { scriptInstall, scriptUninstall } from "@/modules/external-agents/script-install.ts";
 import { runShared } from "@/modules/toolchain/run-shared.ts";
 import { migrate } from "@/db/index.ts";
 import { AuditLog } from "@/commons/audit.store.ts";
@@ -43,6 +44,8 @@ interface Box {
   busy: number[];
   scans: ScannedCli[][];
   checked: UpdateChecked;
+  /** What the host was told of a CLI being there: `<cli> there` or `<cli> gone`. */
+  told: string[];
 }
 
 function box(first: ScannedCli[] = [CLAUDE_SCAN]): Box {
@@ -53,6 +56,7 @@ function box(first: ScannedCli[] = [CLAUDE_SCAN]): Box {
     exits: [],
     busy: [],
     scans: [first],
+    told: [],
     checked: { cli: "claude-code", passed: true, version: "0.100.0", before: "0.95.0" },
     clock: { now: () => now, pause: async (ms) => void (b.order.push(`wait ${ms}`), (now += ms)) },
     host: undefined as unknown as CliJobsHost,
@@ -69,11 +73,12 @@ function box(first: ScannedCli[] = [CLAUDE_SCAN]): Box {
     // The first scan is the one before; every later one, the next in line, else the last.
     scan: async () => (b.order.push("scan"), b.scans.length > 1 ? b.scans.shift()! : b.scans[0]!),
     updates: {
-      hold: async (cli) => (b.order.push(`hold ${cli}`), b.busy.shift() ?? 0),
+      hold: async (cli, removing) => (b.order.push(removing ? `hold ${cli} to remove` : `hold ${cli}`), b.busy.shift() ?? 0),
       release: (cli) => void b.order.push(`release ${cli}`),
       check: async (cli, agents) => (b.order.push(`check ${cli} ${agents.map((one) => one.config.id).join(",")}`), b.checked),
     },
     install,
+    there: (cli, there) => void b.told.push(`${cli} ${there ? "there" : "gone"}`),
     audit: { record: (entry) => void b.audited.push(entry as Box["audited"][number]) },
   };
   return b;
@@ -226,6 +231,7 @@ describe("an install, as a job", () => {
     expect(b.order).toEqual(["scan", `install ${scriptInstall({ ...of("antigravity"), script: of("antigravity").script! }).join(" ")}`, "scan"]);
     expect(job).toMatchObject({ phase: "done", version: "1.5.18" });
     expect(b.audited.map((entry) => [entry.action, entry.actor, entry.details?.stage])).toEqual([["cli_installed", "admin:mira", "started"], ["cli_installed", "admin:mira", "done"]]);
+    expect(b.told).toEqual(["antigravity there"]);
   });
 
   test("an npm one by its package, the newest out", async () => {
@@ -246,6 +252,7 @@ describe("an install, as a job", () => {
     await jobs.install("antigravity", "admin:mira");
     const job = await ended(jobs, "antigravity");
     expect(job.problem).toContain("`agy` does not run where the agents run it");
+    expect(b.told).toEqual([]);
     expect(b.audited.filter((entry) => entry.details?.stage === "failed")).toHaveLength(2);
   });
 
@@ -257,6 +264,86 @@ describe("an install, as a job", () => {
     expect(await jobs.install("vim", "admin:mira")).toMatchObject({ status: 404 });
     expect(b.order.some((step) => step.startsWith("install"))).toBe(false);
     expect(b.audited).toEqual([]);
+  });
+});
+
+describe("an uninstall, as a job", () => {
+  const AGY: ScannedCli = { id: "antigravity", name: "Antigravity", command: "agy", install: "", login: true, installed: true, version: "1.5.18", installs: true, uninstalls: true };
+  const OURS: ScannedCli[] = [AGY, { ...CLAUDE_SCAN, installs: true, uninstalls: true }];
+  const gone = (id: string): ScannedCli[] => OURS.map((cli) => (cli.id === id ? { id: cli.id, name: cli.name, command: cli.command, install: "", login: true, installed: false, installs: true } : cli));
+  const steps = (b: Box) => b.audited.map((entry) => [entry.action, entry.actor, entry.details?.stage]);
+
+  test("waits while a turn runs, held as an uninstall, takes the package off, then scans: in that order, and audited as cli_uninstalled", async () => {
+    const b = box(OURS);
+    b.busy = [1, 0];
+    b.scans.push(gone("claude-code"));
+    const jobs = new CliJobs(b.host, b.clock);
+    expect(await jobs.uninstall("claude-code", "admin:mira")).toMatchObject({ action: "uninstall", phase: "waiting", changed: true, from: "0.95.0" });
+    expect(await ended(jobs, "claude-code")).toMatchObject({ phase: "done" });
+    expect(b.order).toEqual(["scan", "hold claude-code to remove", "wait 2000", "hold claude-code to remove", `install npm uninstall -g ${PKG}`, "release claude-code", "scan"]);
+    expect(steps(b)).toEqual([["cli_uninstalled", "admin:mira", "started"], ["cli_uninstalled", "admin:mira", "done"]]);
+    // Its agents are told now, not each at its own next message.
+    expect(b.told).toEqual(["claude-code gone"]);
+  });
+
+  test("one its maker's script installed is taken off by the script's own steps, never by npm", async () => {
+    const b = box(OURS);
+    b.scans.push(gone("antigravity"));
+    const jobs = new CliJobs(b.host, b.clock);
+    await jobs.uninstall("antigravity", "admin:mira");
+    expect(await ended(jobs, "antigravity")).toMatchObject({ phase: "done" });
+    expect(b.order).toContain(`install ${scriptUninstall({ ...of("antigravity"), script: of("antigravity").script! }).join(" ")}`);
+    expect(b.order.some((step) => step.includes("npm"))).toBe(false);
+  });
+
+  test("a turn that kept running for ten minutes: nothing is removed, and the hold is let go", async () => {
+    const b = box(OURS);
+    b.busy = Array.from({ length: 400 }, () => 1);
+    const jobs = new CliJobs(b.host, b.clock);
+    await jobs.uninstall("claude-code", "admin:mira");
+    const job = await ended(jobs, "claude-code");
+    expect(job).toMatchObject({ phase: "failed", plain: "An agent on Claude Code kept working for ten minutes, so nothing was removed. Try again when it is done." });
+    expect(b.order.some((step) => step.startsWith("install"))).toBe(false);
+    expect(b.order.at(-1)).toBe("release claude-code");
+  });
+
+  test("a remover that failed, or a copy still found after it, fails and says which; the hold is let go both times", async () => {
+    const b = box(OURS);
+    b.exits = [1];
+    const jobs = new CliJobs(b.host, b.clock);
+    await jobs.uninstall("claude-code", "admin:mira");
+    expect(await ended(jobs, "claude-code")).toMatchObject({ phase: "failed", problem: "removing Claude Code did not finish (exit 1)" });
+    // Removed, and still found: the scan after it is the one before, a copy Nouride did not put there.
+    await jobs.uninstall("claude-code", "admin:mira");
+    const job = await ended(jobs, "claude-code");
+    expect(job.plain).toBe("Nouride removed its own copy of Claude Code, but this server has another one, so it is still set up. Whoever runs this server can remove that one.");
+    expect(job.problem).toContain("`claude-agent-acp` still runs after the uninstall");
+    // Still set up: no agent is told it is gone.
+    expect(b.told).toEqual([]);
+    expect(b.order.filter((step) => step === "release claude-code")).toHaveLength(2);
+    expect(steps(b).filter((step) => step[2] === "failed")).toHaveLength(2);
+  });
+
+  test("not there, not Nouride's to remove, or not known: refused before anything is held, run or audited", async () => {
+    const b = box([{ ...CLAUDE_SCAN, installed: false }, { ...AGY, uninstalls: undefined } as unknown as ScannedCli]);
+    const jobs = new CliJobs(b.host, b.clock);
+    expect(await jobs.uninstall("claude-code", "admin:mira")).toMatchObject({ status: 400, why: "not-there" });
+    expect(await jobs.uninstall("antigravity", "admin:mira")).toMatchObject({ status: 400, why: "not-ours" });
+    expect(await jobs.uninstall("vim", "admin:mira")).toMatchObject({ status: 404, why: "unknown" });
+    expect(b.order.filter((step) => step !== "scan")).toEqual([]);
+    expect(b.audited).toEqual([]);
+  });
+
+  test("pressed again while it runs, the press gets the same job back", async () => {
+    const b = box(OURS);
+    b.busy = [1, 1, 0];
+    b.scans.push(gone("claude-code"));
+    const jobs = new CliJobs(b.host, b.clock);
+    const first = await jobs.uninstall("claude-code", "admin:mira");
+    const second = await jobs.uninstall("claude-code", "admin:other");
+    expect(second).toMatchObject({ action: "uninstall", startedAt: (first as { startedAt: number }).startedAt });
+    await ended(jobs, "claude-code");
+    expect(b.order.filter((step) => step.startsWith("install"))).toHaveLength(1);
   });
 });
 
@@ -348,6 +435,7 @@ describe("the job's routes", () => {
     const cookie = (login.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
     expect((await call("POST", "/external-clis/claude-code/update", {}, cookie)).status).toBe(403);
     expect((await call("POST", "/external-clis/claude-code/install", {}, cookie)).status).toBe(403);
+    expect((await call("POST", "/external-clis/claude-code/uninstall", {}, cookie)).status).toBe(403);
     expect((await call("GET", "/external-clis/claude-code/job", undefined, cookie)).status).toBe(403);
     expect((await call("POST", "/external-clis/claude-code/update", { version: 1 })).status).toBe(400);
     expect(b.order).toEqual([]);
@@ -357,5 +445,26 @@ describe("the job's routes", () => {
     const answer = await call("POST", "/external-clis/vim/install", {});
     expect(answer.status).toBe(404);
     expect(await answer.json()).toMatchObject({ plain: "Nouride does not know that coding CLI. Reload the page." });
+  });
+
+  test("an admin's uninstall of a CLI that is not Nouride's to remove is refused, in a person's words", async () => {
+    // The routes' scan has Claude Code installed, and not by Nouride: no `uninstalls` on it.
+    const answer = await call("POST", "/external-clis/claude-code/uninstall", {});
+    expect(answer.status).toBe(400);
+    expect(await answer.json()).toMatchObject({ plain: "Nouride did not install Claude Code here, so it does not remove it. Whoever runs this server needs to do it." });
+    expect(b.order.filter((step) => step !== "scan")).toEqual([]);
+  });
+
+  test("an admin's uninstall of one Nouride installed starts the job, read to its end and audited with who", async () => {
+    b.scans = [[{ ...CLAUDE_SCAN, installs: true, uninstalls: true }], [{ ...CLAUDE_SCAN, installed: false }]];
+    const started = (await (await call("POST", "/external-clis/claude-code/uninstall", {})).json()) as { job: { action: string; phase: string } };
+    expect(started.job).toMatchObject({ action: "uninstall", phase: "waiting" });
+    const read = async () => ((await (await call("GET", "/external-clis/claude-code/job")).json()) as { job: { phase: string } | null }).job;
+    let job = await read();
+    for (let tries = 0; job?.phase !== "done" && tries < 50; tries += 1) job = await read();
+    expect(job?.phase).toBe("done");
+    audit.flush();
+    const rows = db.prepare("SELECT actor, details FROM audit_log WHERE action = 'cli_uninstalled' ORDER BY rowid").all() as { actor: string; details: string }[];
+    expect(rows.map((row) => [row.actor, JSON.parse(row.details).stage])).toEqual([["cli", "started"], ["cli", "done"]]);
   });
 });

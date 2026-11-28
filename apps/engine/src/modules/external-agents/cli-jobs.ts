@@ -1,16 +1,18 @@
 /**
- * A coding CLI installed or updated by the daemon, as a job: what the Install and Update buttons on its card
- * start, and what `nouride agents install` and `agents update` ask for and follow. One implementation of the steps, so
- * the command and the page cannot drift apart.
+ * A coding CLI installed, updated or uninstalled by the daemon, as a job: what the Install, Update and Uninstall buttons
+ * on its card start, and what `nouride agents install`, `agents update` and `agents uninstall` ask for and follow. One
+ * implementation of the steps, so the command and the page cannot drift apart.
  *
  * An update: held until no turn runs in the CLI (ten minutes at most; still running then, nothing is installed),
  * installed through the shared tools folder as `nouride tools run` installs, then checked (`cli-update.ts`): the CLI
  * started again for its first agent and its new version's handshake read. An install: the package, or its maker's own
- * script (`script-install.ts`), then a scan to see it runs where the agents run it.
+ * script (`script-install.ts`), then a scan to see it runs where the agents run it. An uninstall: held as an update is,
+ * then the program taken off the install's own folders, and a scan to see it is gone. The program only: an account's
+ * sign-in is Nouride's, kept apart from it, and is there for the next install.
  *
  * One job per CLI: pressed again while one runs, the press gets that job back. A job is kept in memory for ten minutes
  * after it ends, so a page opened again says how it went; a restart forgets it, and a hold with it (`HOLD_LIMIT_MS`).
- * Its start and its end are audited with who asked (`cli_installed`, `cli_updated`).
+ * Its start and its end are audited with who asked (`cli_installed`, `cli_updated`, `cli_uninstalled`).
  */
 
 import type { CliRow } from "@nouride/acp";
@@ -18,7 +20,7 @@ import type { CliJobView } from "@nouride/wire";
 import type { ScannedCli } from "./scan.ts";
 import { NourideError, createLogger, type LoadedAgent } from "@nouride/shared";
 import type { CliUpdates } from "./cli-update.ts";
-import { scriptInstall } from "./script-install.ts";
+import { scriptInstall, scriptUninstall } from "./script-install.ts";
 
 const log = createLogger("external-agents");
 
@@ -40,6 +42,11 @@ export interface CliJobsHost {
   scan(fresh: boolean): Promise<ScannedCli[]>;
   updates: Pick<CliUpdates, "hold" | "release" | "check">;
   install?: InstallShared;
+  /**
+   * The CLI was taken off (`false`) or put there (`true`): its agents' standing is said at once, where each would
+   * otherwise learn it at its own next message and the page went on showing what was true before.
+   */
+  there?(cliId: string, there: boolean): void;
   audit?: { record(entry: { action: string; actor: string; details?: Record<string, unknown> }): void };
 }
 
@@ -53,7 +60,7 @@ const REAL_CLOCK: JobClock = { now: Date.now, pause: (ms) => new Promise((resolv
 /** Why a job did not start: `why` for the route to say in a person's words, `error` in the command line's. */
 export interface JobRefused {
   error: string;
-  why: "unknown" | "other-way" | "not-installed" | "nothing-newer" | "not-a-version";
+  why: "unknown" | "other-way" | "not-installed" | "nothing-newer" | "not-a-version" | "not-there" | "not-ours";
   name: string;
   status: 400 | 404;
 }
@@ -63,7 +70,7 @@ class Job {
   private partial = "";
 
   constructor(cli: string, action: CliJobView["action"], startedAt: number, extra: Pick<CliJobView, "to" | "from">) {
-    this.view = { cli, action, phase: action === "update" ? "waiting" : "installing", changed: true, output: [], lines: 0, startedAt, ...extra };
+    this.view = { cli, action, phase: action === "install" ? "installing" : "waiting", changed: true, output: [], lines: 0, startedAt, ...extra };
   }
 
   get running(): boolean {
@@ -139,6 +146,22 @@ export class CliJobs {
     return this.begin(cliId, "update", actor, extra, null, (job) => this.runUpdate(job, cli, pkg, to, actor, agents));
   }
 
+  /**
+   * The CLI taken off this server, where Nouride installed it: the program, never an account or its sign-in. Its agents
+   * cannot answer until it is installed again, which whoever asks is told before (the card's confirmation, the command's
+   * words); nothing is refused for them, since each agent's settings stay as they are and Install puts it back.
+   */
+  async uninstall(cliId: string, actor: string): Promise<CliJobView | JobRefused> {
+    const running = this.running(cliId);
+    if (running) return running;
+    const row = this.host.row(cliId);
+    if (!row) return { error: `no coding CLI "${cliId}" here`, why: "unknown", name: cliId, status: 404 };
+    const cli = (await this.host.scan(true)).find((one) => one.id === cliId);
+    if (!cli?.installed) return { error: `${row.name} is not installed here`, why: "not-there", name: row.name, status: 400 };
+    if (!cli.uninstalls) return { error: `${row.name} was not installed by Nouride (\`${row.command}\` is not in the install's own bin), so Nouride does not remove it`, why: "not-ours", name: row.name, status: 400 };
+    return this.begin(cliId, "uninstall", actor, cli.version ? { from: cli.version } : {}, null, (job) => this.runUninstall(job, row, actor));
+  }
+
   private running(cliId: string): CliJobView | null {
     const job = this.jobs.get(cliId);
     return job?.running ? this.view(cliId) : null;
@@ -159,8 +182,8 @@ export class CliJobs {
     }
     this.host.audit?.record({ action: auditOf(action), actor, details: { cli: cliId, stage: "started", ...extra } });
     void run(job).catch((err: unknown) => {
-      if (action === "update") this.host.updates.release(cliId);
-      this.fail(job, actor, { plain: `Something went wrong while ${action === "update" ? "updating" : "installing"}. Whoever runs this server can see why under Details.`, problem: err instanceof Error ? err.message : String(err) });
+      if (action !== "install") this.host.updates.release(cliId);
+      this.fail(job, actor, { plain: `Something went wrong while ${DOING[action]}. Whoever runs this server can see why under Details.`, problem: err instanceof Error ? err.message : String(err) });
     });
     return this.view(cliId)!;
   }
@@ -206,8 +229,34 @@ export class CliJobs {
     if (!ran.shared.ok) return this.fail(job, actor, { plain: `${row.name} is installed, but not every agent can use it yet. Whoever runs this server can see why under Details.`, problem: `${row.name} is installed, but not every agent can run it yet: ${ran.shared.problem}` });
     job.view.phase = "checking";
     const after = (await this.host.scan(true)).find((cli) => cli.id === row.id);
+    if (after?.installed) this.host.there?.(row.id, true);
     if (!after?.installed) return this.fail(job, actor, { plain: `The install finished, but ${row.name} does not start where the agents run it. Whoever runs this server can see why under Details.`, problem: `${row.name}'s installer finished, but \`${row.command}\` does not run where the agents run it` });
     this.finish(job, actor, after.version);
+  }
+
+  private async runUninstall(job: Job, row: CliRow, actor: string): Promise<void> {
+    const { updates } = this.host;
+    const deadline = this.clock.now() + WAIT_MS;
+    while ((await updates.hold(row.id, true)) > 0) {
+      if (this.clock.now() >= deadline) {
+        updates.release(row.id);
+        return this.fail(job, actor, { plain: `An agent on ${row.name} kept working for ten minutes, so nothing was removed. Try again when it is done.`, problem: `a turn kept running in ${row.name} for ten minutes` });
+      }
+      await this.clock.pause(POLL_MS);
+    }
+    job.view.phase = "removing";
+    const command = row.script ? scriptUninstall({ ...row, script: row.script }) : ["npm", "uninstall", "-g", row.package!];
+    const ran = await this.installer()(command, (text) => job.write(text));
+    job.flush();
+    // Let go whatever came of it: what is left answers as a CLI that is there or one that is not, never as one held.
+    updates.release(row.id);
+    if (ran.exitCode !== 0) return this.fail(job, actor, { plain: `${row.name} could not be removed. Whoever runs this server can see why under Details.`, problem: `removing ${row.name} did not finish (exit ${ran.exitCode ?? "killed"})` });
+    job.view.phase = "checking";
+    const after = (await this.host.scan(true)).find((cli) => cli.id === row.id);
+    // Still found: a second copy further down the agents' PATH, which Nouride did not put there and does not touch.
+    if (after?.installed) return this.fail(job, actor, { plain: `Nouride removed its own copy of ${row.name}, but this server has another one, so it is still set up. Whoever runs this server can remove that one.`, problem: `\`${row.command}\` still runs after the uninstall: another copy is on the agents' PATH, outside the install's own folders` });
+    this.host.there?.(row.id, false);
+    this.finish(job, actor, undefined);
   }
 
   private installer(): InstallShared {
@@ -233,4 +282,6 @@ export class CliJobs {
   }
 }
 
-const auditOf = (action: CliJobView["action"]): string => (action === "install" ? "cli_installed" : "cli_updated");
+const AUDITED: Record<CliJobView["action"], string> = { install: "cli_installed", update: "cli_updated", uninstall: "cli_uninstalled" };
+const auditOf = (action: CliJobView["action"]): string => AUDITED[action];
+const DOING: Record<CliJobView["action"], string> = { install: "installing", update: "updating", uninstall: "uninstalling" };

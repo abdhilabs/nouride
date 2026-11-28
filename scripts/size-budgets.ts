@@ -35,7 +35,7 @@ export const BUDGET: Record<string, Budget> = {
     why: "the dashboard chat's routes together: upload, send with its page and a first message's model and effort, live, transcripts, files, delete, each answer held to the wire's type and to whose it is",
   },
   "apps/engine/src/modules/external-agents/index.ts": {
-    lines: 656,
+    lines: 657,
     why: "the service the agents' CLIs run under: connections, sessions, sign-ins (an account's, of token or files), models, lent tools, parts, versions, installs, a turn's account, use per sign-in, leftovers",
   },
   "apps/engine/src/modules/external-agents/runner.ts": {

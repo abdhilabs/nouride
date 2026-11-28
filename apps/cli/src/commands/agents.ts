@@ -6,17 +6,19 @@ import { saidSaved } from "../saved.ts";
 import { answeredBy } from "./agent-cli.ts";
 import { updateCli } from "./agents-update.ts";
 import { installCli } from "./agents-install.ts";
+import { uninstallCli } from "./agents-uninstall.ts";
 import { skillRootCommand } from "./agent-skill-root.ts";
 import { deleteAgent } from "./agent-delete.ts";
 
-/** `nouride agents [scan|login <id>|install <cli>|update <cli>]`: the list, the coding CLIs this box has, a sign-in, an install, an update. */
+/** `nouride agents [scan|login <id>|install <cli>|update <cli>|uninstall <cli>]`: the list, the coding CLIs this box has, a sign-in, an install, an update, an uninstall. */
 export async function agentsCommand(client: Client, args: string[]): Promise<void> {
   const [action, id] = args;
   if (!action) return agents(client);
-  knownAction("agents", action, ["scan", "login", "install", "update"]);
+  knownAction("agents", action, ["scan", "login", "install", "update", "uninstall"]);
   if (action === "scan") return scanClis(client);
-  // The daemon installs and updates, as from the card (`external-agents/cli-jobs.ts`); the command follows it.
+  // The daemon installs, updates and uninstalls, as from the card (`external-agents/cli-jobs.ts`); the command follows it.
   if (action === "install") return installCli(client, args.slice(1));
+  if (action === "uninstall") return uninstallCli(client, args.slice(1));
   if (action === "update") return updateCli(client, args.slice(1));
   if (!id) usageError("Which agent?", "Usage: nouride agents login <id>");
   return loginCli(client, id);

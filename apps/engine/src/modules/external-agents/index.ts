@@ -271,11 +271,12 @@ export class ExternalAgents implements RunnerHost {
       },
       connection: (agent) => this.connection(agent),
       setUnavailable: (agentId, reason) => this.setUnavailable(agentId, reason),
+      unavailable: (agentId) => this.unavailable(agentId),
       forgetScan: () => void ((this.scanned = null), this.parts.clear()),
       newVersion: (cliId, agentId, opened) => renewLists(this, agentId, opened, deps.agentsOn?.(cliId) ?? []),
       ...(deps.versions ? { versions: deps.versions } : {}),
     });
-    this.jobs = new CliJobs({ row: (id) => this.row(id), scan: (fresh) => this.scan(fresh), updates: this.updates, ...(deps.installShared ? { install: deps.installShared } : {}), ...(deps.audit ? { audit: deps.audit } : {}) });
+    this.jobs = new CliJobs({ row: (id) => this.row(id), scan: (fresh) => this.scan(fresh), updates: this.updates, there: (cliId, there) => this.updates.there(this.row(cliId), there, deps.agentsOn?.(cliId) ?? []), ...(deps.installShared ? { install: deps.installShared } : {}), ...(deps.audit ? { audit: deps.audit } : {}) });
   }
 
   /** Every CLI this install knows, built-in first. */

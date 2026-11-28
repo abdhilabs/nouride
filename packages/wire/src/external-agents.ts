@@ -43,6 +43,8 @@ export interface ScannedCli {
   parts?: CliPart[];
   /** Nouride installs it itself, from its card: a package, or its maker's script. Absent: some other way. */
   installs?: true;
+  /** Installed, and by Nouride, in the install's own folders: what its card's Uninstall takes off. Absent: not Nouride's to remove. */
+  uninstalls?: true;
 }
 
 /** Where a coding CLI's version stands (`cliStanding` in `@nouride/acp`). */
@@ -161,26 +163,29 @@ export interface CliAccountsView {
   accounts: CliAccountView[];
   /** Nouride installs it itself (`ScannedCli.installs`). */
   installs?: true;
+  /** Nouride installed the one that is there, and takes it off (`ScannedCli.uninstalls`). */
+  uninstalls?: true;
   /** Its version failed its check and this one passed before it: offered back. */
   wayBack?: string;
 }
 
-/** Where a coding CLI's install or update stands. */
-export type CliJobPhase = "waiting" | "installing" | "checking" | "done" | "failed";
+/** Where a coding CLI's install, update or uninstall stands. */
+export type CliJobPhase = "waiting" | "installing" | "removing" | "checking" | "done" | "failed";
 
 /**
- * A coding CLI installed or updated by the daemon, as its card and `nouride agents install|update` read it
- * (`external-agents/cli-jobs.ts`). Kept for a while after it ends, so a page opened again says how it went.
+ * A coding CLI installed, updated or uninstalled by the daemon, as its card and `nouride agents
+ * install|update|uninstall` read it (`external-agents/cli-jobs.ts`). Kept for a while after it ends, so a page opened
+ * again says how it went.
  */
 export interface CliJobView {
   cli: string;
-  action: "install" | "update";
+  action: "install" | "update" | "uninstall";
   phase: CliJobPhase;
   /** The version it installs, where one is named. */
   to?: string;
   /** The version there before, where there was one. */
   from?: string;
-  /** False where there was nothing to do: installed already, or at that version already. */
+  /** False where there was nothing to do: installed already, at that version already, or not there to take off. */
   changed: boolean;
   /** The installer's last lines, and how many it printed in all: a reader prints only those it has not seen. */
   output: string[];

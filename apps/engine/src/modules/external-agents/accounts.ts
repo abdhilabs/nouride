@@ -53,6 +53,8 @@ export interface CliAccountsView {
   accounts: CliAccountView[];
   /** Nouride installs it itself, from its card: a package, or its maker's script. */
   installs?: true;
+  /** Nouride installed the one that is there, and its card takes it off (`ScannedCli.uninstalls`). */
+  uninstalls?: true;
   /** Its version failed its check and this one passed before it: offered back. */
   wayBack?: string;
 }
@@ -163,6 +165,7 @@ export class CliAccounts {
         ...(row.loginNote ? { loginNote: row.loginNote } : {}),
         accounts,
         ...(scan?.installs ? { installs: true as const } : {}),
+        ...(scan?.uninstalls ? { uninstalls: true as const } : {}),
       });
     }
     return views;

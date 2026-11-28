@@ -44,6 +44,9 @@ describe("the CLI's own verbs, run by an agent", () => {
     expect(classifyHardline(["nouride", "tools", "run", "--", "npm", "i", "-g", "x"])?.class).toBe("shared-tools");
     // A coding CLI updated (0.8.24) installs for every agent on it the same way; the way back too.
     for (const args of [["agents", "update", "claude-code"], ["agents", "update", "codex", "2.3.0"]]) expect({ args, cls: classifyHardline(["nouride", ...args])?.class }).toEqual({ args, cls: "shared-tools" });
+    // Installed by its own row, or taken off: asked the same, with `--json` before the verb too.
+    for (const args of [["agents", "install", "grok"], ["agents", "uninstall", "codex"], ["--json", "agents", "uninstall", "codex"]]) expect({ args, cls: classifyHardline(["nouride", ...args])?.class }).toEqual({ args, cls: "shared-tools" });
+    expect(classifyHardline(["nouride", "agents", "uninstall", "codex"])?.reason).toContain("every agent on it stops answering");
     expect(gated(["agents", "scan"])).toBe(false);
     for (const args of [["agent", "external", "nix", "claude-code"], ["agent", "internal", "nix"]]) expect(classifyHardline(["nouride", ...args])?.class).toBe("config");
   });

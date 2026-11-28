@@ -100,15 +100,16 @@ function installs(argv: readonly string[]): boolean {
  * `agents update <cli>`: up to ten minutes' wait for a turn, then an install, far past a foreground command's 30 seconds.
  * Cut off between its hold and its check, it left the CLI's agents held until a restart (the live box, 2026-11-08), so
  * it runs in the background unless the agent says otherwise, and the agent is told when it ends. `agents install <cli>`
- * the same: its maker's installer downloads the CLI, Cursor's some hundred megabytes.
+ * the same: its maker's installer downloads the CLI, Cursor's some hundred megabytes. And `agents uninstall <cli>`, which
+ * waits for a turn as an update does.
  */
 function updatesCli(argv: readonly string[]): boolean {
-  return argv[0] === "agents" && (argv[1] === "update" || argv[1] === "install");
+  return argv[0] === "agents" && (argv[1] === "update" || argv[1] === "install" || argv[1] === "uninstall");
 }
 
-/** `agents install <cli>`: a program installed for every agent, as `tools run` installs one. */
+/** `agents install <cli>`: a program installed for every agent, as `tools run` installs one. `agents uninstall <cli>` takes one off them all. */
 function installsCli(argv: readonly string[]): boolean {
-  return argv[0] === "agents" && argv[1] === "install";
+  return argv[0] === "agents" && (argv[1] === "install" || argv[1] === "uninstall");
 }
 
 /** `cron add|update|enable` and `webhook add|rotate` — what would make or widen scheduled work without a card. */

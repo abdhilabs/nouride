@@ -25,3 +25,30 @@ export function scriptInstall(row: CliRow & { script: NonNullable<CliRow["script
   const { url, binary, folder } = row.script;
   return ["bash", "-c", SCRIPT_INSTALL, "install", url, binary, row.id, folder ? "folder" : "file", row.command];
 }
+
+/**
+ * The uninstall of the same: what the install put in the install's own folders (its `opt/<id>` and the link in its
+ * `bin`), and what the maker's installer left under HOME, where the agents' PATH also finds it. Under HOME only, and
+ * a folder only where the CLI's file was a link into one of its own: a file standing in `~/.local/bin` itself never
+ * takes that folder with it. Both are told by real paths on both sides: `readlink -f` gives one, and a HOME reached
+ * through a link (`/var` on macOS, `/home` on some Linux) compared as written matched nothing, or, worse, made a file's
+ * own folder look like another. The sign-ins are not here: an account's is Nouride's, in the account's own folder.
+ */
+const SCRIPT_UNINSTALL = `set -eu
+left="$HOME/$1"
+home=$(cd "$HOME" && pwd -P)
+stood=$(cd "$(dirname "$left")" 2>/dev/null && pwd -P || true)
+real=$(readlink -f "$left" 2>/dev/null || true)
+rm -f "$NOURIDE_BIN/$4"
+rm -rf "$(cd "$NOURIDE_BIN/.." && pwd)/opt/$2"
+case "$real" in
+  "$home"/*)
+    if [ "$3" = folder ] && [ -n "$stood" ] && [ "$(dirname "$real")" != "$stood" ]; then rm -rf "$(dirname "$real")"; else rm -f "$real"; fi ;;
+esac
+rm -f "$left"`;
+
+/** The command that takes a script-installed CLI off, run as its install was. */
+export function scriptUninstall(row: CliRow & { script: NonNullable<CliRow["script"]> }): string[] {
+  const { binary, folder } = row.script;
+  return ["bash", "-c", SCRIPT_UNINSTALL, "uninstall", binary, row.id, folder ? "folder" : "file", row.command];
+}

@@ -147,6 +147,8 @@ ${BOLD}Talking to a running daemon${RESET}
                                    the daemon for every agent, as the Models page's Install does
   nouride agents update <cli> [<version>]   A coding CLI to the newest version out, tested here or not, or to
                                    <version>; run by the daemon as the Models page's Update, then checked
+  nouride agents uninstall <cli>   A coding CLI Nouride installed, taken off this server: the program only, its
+                                   accounts stay signed in; its agents cannot answer until it is installed again
   nouride acp [--agent <id>]       An agent in Zed or another ACP editor: the editor runs this, on this machine
   nouride agent <sleep|wake|reload> <id>    asleep, it takes no work until wake, a restart included
   nouride agent <enable|disable> <id>       written to config.toml, so it survives one

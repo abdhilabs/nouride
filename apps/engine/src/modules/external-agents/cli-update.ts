@@ -11,7 +11,7 @@
 
 import { handshakeProblem, type CliRow, type NewSessionResult } from "@nouride/acp";
 import { createLogger, type LoadedAgent } from "@nouride/shared";
-import { signedOut, type CliConnection } from "./connection.ts";
+import { notInstalled, signedOut, type CliConnection } from "./connection.ts";
 
 const log = createLogger("external-agents");
 
@@ -27,6 +27,8 @@ export interface UpdateHost {
   stopAgent(agentId: string): Promise<void>;
   connection(agent: LoadedAgent): Promise<CliConnection>;
   setUnavailable(agentId: string, reason: string | null): void;
+  /** Why an agent cannot answer now, as last said; null where it can. */
+  unavailable?(agentId: string): string | null;
   /** Drop the scan kept for a minute: after an update it says the version before (seen on the e2e VM's Models page). */
   forgetScan(): void;
   /**
@@ -56,8 +58,8 @@ export interface UpdateChecked {
 const HOLD_LIMIT_MS = 30 * 60_000;
 
 export class CliUpdates {
-  /** The CLIs held for an update, with when the hold was first taken. */
-  private readonly holding = new Map<string, number>();
+  /** The CLIs held for an update or an uninstall, with when the hold was first taken and which of the two it is for. */
+  private readonly holding = new Map<string, { since: number; removing: boolean }>();
   /** The CLIs whose version failed its check, with the version before it, by CLI id: the way back the Brain tab offers. */
   private readonly failing = new Map<string, { version: string; before?: string }>();
 
@@ -106,20 +108,25 @@ export class CliUpdates {
 
   /** Why a turn in this CLI cannot start now — it is being updated — or null. */
   heldFor(row: CliRow): string | null {
-    const since = this.holding.get(row.id);
-    if (since === undefined) return null;
-    if (this.now() - since > HOLD_LIMIT_MS) {
+    const held = this.holding.get(row.id);
+    if (held === undefined) return null;
+    if (this.now() - held.since > HOLD_LIMIT_MS) {
       this.holding.delete(row.id);
       log.warn("a coding CLI's update hold expired, its command never came back: its agents answer again", { cli: row.id });
       return null;
     }
+    // An uninstall's agents do not answer again once it is done: saying so would send a person to wait for nothing.
+    if (held.removing) return `${row.name} is being uninstalled from this server: its agents cannot answer until it is installed again`;
     return `${row.name} is being updated: its agents answer again once that is done, in a minute or two`;
   }
 
-  /** Held: no new turn starts in it. How many of its CLIs still work; at none, they are stopped for the install. */
-  async hold(cliId: string): Promise<number> {
+  /**
+   * Held: no new turn starts in it. How many of its CLIs still work; at none, they are stopped for the install.
+   * `removing`: held for an uninstall, which a turn refused meanwhile is told (`heldFor`).
+   */
+  async hold(cliId: string, removing = false): Promise<number> {
     // The first hold's time: the command asks again every two seconds while a turn runs.
-    if (!this.holding.has(cliId)) this.holding.set(cliId, this.now());
+    if (!this.holding.has(cliId)) this.holding.set(cliId, { since: this.now(), removing });
     const mine = this.host.runningEntries().filter(([, connection]) => connection.row.id === cliId);
     const busy = mine.filter(([, connection]) => this.host.occupied(connection)).length;
     if (busy === 0) for (const [agentId] of mine) await this.host.stopAgent(agentId);
@@ -128,6 +135,21 @@ export class CliUpdates {
 
   release(cliId: string): void {
     this.holding.delete(cliId);
+  }
+
+  /**
+   * A CLI taken off this server, or put back: each agent on it says so now. Taken off, it cannot answer and its page
+   * names the reason, in the words a failed start would have used; put back, that one reason goes and any other it had
+   * (not signed in) stays. Before, each agent learned it at its own next message, and after an install its page went
+   * on saying the CLI was missing.
+   */
+  there(row: CliRow | undefined, there: boolean, agents: readonly string[]): void {
+    if (!row) return;
+    const missing = notInstalled(row);
+    for (const agentId of agents) {
+      if (!there) this.host.setUnavailable(agentId, missing);
+      else if (this.host.unavailable?.(agentId) === missing) this.host.setUnavailable(agentId, null);
+    }
   }
 
   /**

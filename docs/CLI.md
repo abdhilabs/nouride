@@ -514,7 +514,7 @@ as `config.toml.bak.1`, the agent reloaded, the change in the audit log. `add` p
 relative path is read against where the command runs. Admin only; the agent's Skills tab does the same, and an agent
 asks for one itself with its `skill_root` tool, which an admin answers in the chat at every approval level.
 
-### `nouride agents scan` · `nouride agents login <id>` · `nouride agents install <cli>` · `nouride agents update <cli>`
+### `nouride agents scan` · `nouride agents login <id>` · `nouride agents install <cli>` · `nouride agents update <cli>` · `nouride agents uninstall <cli>`
 
 ```bash
 nouride agents scan                # the coding CLIs this box has for external agents, and what each runs on — looked at now
@@ -522,6 +522,7 @@ nouride agents login coder         # sign coder's CLI in, on its own profile
 nouride agents install antigravity  # a CLI its maker installs with its own script, for every agent (0.8.49)
 nouride agents update claude-code  # to the newest version out, checked before its agents work
 nouride agents update claude-code 0.95.0   # the way back, after a version failed its check
+nouride agents uninstall grok      # the program taken off; its accounts stay signed in (0.8.50)
 ```
 
 `scan` runs each CLI's version command — the five built in (Claude Code, Codex, Antigravity, and Cursor CLI and Grok Build, marked Experimental), and every `[[external_clis]]` row
@@ -531,10 +532,13 @@ it ("Claude Code 2.1.323, in claude-agent-acp 0.107.0"), then Node against what 
 it is under that, and the adapter's other packages. The adapter's version alone said nothing of which models the CLI
 has. On a box whose agents' commands have less than 512 MiB it says so in one line and lists none.
 
-`install` (0.8.49) is for the three CLIs whose makers install them with a script of their own (Antigravity, Cursor,
-Grok Build): it runs that installer as `tools run` runs one, copies the CLI into `.nouride/opt/<cli>` and links it into
+`install` installs a built-in CLI for every agent. Claude Code and Codex by their package, as `nouride tools run -- npm
+i -g` does (0.8.50). The three whose makers install them with a script of their own (0.8.49: Antigravity, Cursor, Grok
+Build) by that installer, run as `tools run` runs one, the CLI then copied into `.nouride/opt/<cli>` and linked into
 `.nouride/bin`, where every agent's user runs it. An installed one is left as it is. Through the `nouride` tool only
-the orchestrator runs it, as only it runs `tools run`; Set it up on the CLI's card asks it to.
+the orchestrator runs it, as only it runs `tools run`, and it is asked as `tools run` is (`shared-tools`, at every
+level, 0.8.50). The daemon runs the install (0.8.50, `external-agents/cli-jobs.ts`): the command starts it and prints how
+it goes, and **Install** on the CLI's row of **Models → Coding CLIs** starts the same, for an admin.
 
 For each built-in CLI that is installed, a second line says where its version stands (0.8.24): against the lowest and
 highest versions of its package this Nouride was tested with, and the newest the npm registry has published, read at
@@ -559,7 +563,19 @@ Nouride uses — steering, the modes its presets set; no prompt is sent. Passed,
 agents are unavailable, saying so, and the version before (the last that passed) is named to go back to. With no
 version it installs the one on offer: the newest out, or the newest this Nouride was tested with where what is out
 could not be read. The models each agent offers are read again from the new version. Through the `nouride` tool it is asked as `tools run` is
-(`shared-tools`, at every level); the dashboard's **Update** asks the orchestrator to run it.
+(`shared-tools`, at every level). The daemon runs it (0.8.50): the command starts the job and prints how it goes, and the
+dashboard's **Update to** and **Go back to** start the same, for an admin, after one question.
+
+`uninstall` (0.8.50) takes a built-in CLI off the server, where Nouride installed it: its command is in the install's
+own `bin`. In order: the CLI is held as for an update, until no turn runs in it (ten minutes, then nothing is removed,
+exit 1); its package is removed by npm, or, for one its maker's script installed, its copy in `.nouride/opt`, its link in
+`.nouride/bin` and what the maker's installer left under the shared HOME; then a scan checks it is gone. **The program
+only:** an account and its sign-in are Nouride's, kept apart (a token in the secret store, or the account's folder), and
+an install later finds them. Its agents say at once that it is not installed, and the command ends by naming them. A CLI
+that is there some other way is refused (exit 1), and one still found after the removal fails saying so: a second copy
+further down the agents' `PATH`, which Nouride does not touch. Through the `nouride` tool it is the orchestrator's, asked
+as `tools run` is. Audited as `cli_uninstalled`, with who asked; an install and an update as `cli_installed` and
+`cli_updated`.
 
 ### `nouride acp [--agent <id>]`
 

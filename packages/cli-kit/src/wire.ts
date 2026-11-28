@@ -4,6 +4,7 @@ import type {
   CatalogDraft,
   AgentDeleted,
   AgentDeletion,
+  CliAccountsView,
   CliJobView,
   CliLoginView,
   CliRoom,
@@ -482,9 +483,14 @@ export interface ExternalClisResponse {
   clis: ScannedCli[];
 }
 
-/** `POST /external-clis/:cli/install|update` and `GET /external-clis/:cli/job`: a coding CLI's install or update. */
+/** `POST /external-clis/:cli/install|update|uninstall` and `GET /external-clis/:cli/job`: a coding CLI's install, update or uninstall. */
 export interface CliJobResponse {
   job: CliJobView | null;
+}
+
+/** `GET /cli-accounts`: each coding CLI with its accounts, and the agents on each. */
+export interface CliAccountsResponse {
+  clis: CliAccountsView[];
 }
 
 /** `POST /agents/:id/cli/login`, and `…/answer` — the sign-in as the terminal shows it. */

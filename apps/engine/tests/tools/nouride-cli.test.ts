@@ -178,7 +178,9 @@ describe("it covers what exec covers", () => {
     await tool.execute({ args: ["agents", "scan"] }, ctx);
     // An install by its maker's script downloads the CLI: Cursor's is some hundred megabytes.
     await tool.execute({ args: ["agents", "install", "cursor"] }, ctx);
-    expect(seen.map((args) => args.background)).toEqual([true, true, false, undefined, true]);
+    // An uninstall waits for a turn as an update does.
+    await tool.execute({ args: ["agents", "uninstall", "cursor"] }, ctx);
+    expect(seen.map((args) => args.background)).toEqual([true, true, false, undefined, true, true]);
   });
 
   test("it tells `exec` the call is the tool, on the context and not in the arguments", async () => {
@@ -346,6 +348,10 @@ describe("the programs every agent runs (0.8.0)", () => {
     expect(tool("nox").gate!({ args: ["--json", "agents", "install", "grok"] }, ctx)).toMatchObject({ action: "refuse" });
     expect(tool("nouva").gate!(install, ctx)).not.toMatchObject({ action: "refuse" });
     expect((await tool("nouva").execute({ ...install, background: false }, ctx)).content).toContain("argv: agents install antigravity");
+    // Taking one off is the orchestrator's too, and a person's to answer whatever its level.
+    expect(tool("nox").gate!({ args: ["agents", "uninstall", "codex"] }, ctx)).toMatchObject({ action: "refuse", reason: expect.stringContaining("Only the orchestrator installs") });
+    expect(tool("nouva").gate!({ args: ["agents", "uninstall", "codex"] }, ctx)).toMatchObject({ action: "ask", hardlineClass: "shared-tools" });
+    expect(tool("nouva").gate!(install, ctx)).toMatchObject({ action: "ask", hardlineClass: "shared-tools" });
     // The rest of `agents` stays everyone's.
     expect(tool("nox").gate!({ args: ["agents", "scan"] }, ctx)).not.toMatchObject({ action: "refuse" });
   });

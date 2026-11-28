@@ -1,0 +1,187 @@
+/**
+ * A coding CLI taken off a server: `nouride agents uninstall <cli>` and the card's Uninstall. What its maker's script
+ * installed is removed by Nouride's own steps (`scriptUninstall`): the copy in the install's `opt/<id>`, the link in
+ * its `bin`, and what the maker's installer left under HOME. Nothing else under HOME goes with it: not a neighbour in
+ * `~/.local/bin`, not a sign-in, and never a file outside HOME.
+ */
+
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { BUILT_IN_CLIS, type CliRow } from "@nouride/acp";
+import type { Client } from "@nouride/cli-kit";
+import type { CliJobView } from "@nouride/wire";
+import { uninstallCli } from "../../../cli/src/commands/agents-uninstall.ts";
+import { scriptInstall, scriptUninstall } from "@/modules/external-agents/script-install.ts";
+import { plain } from "../cli-harness.ts";
+
+const of = (id: string) => BUILT_IN_CLIS.find((row) => row.id === id)!;
+type Scripted = CliRow & { script: NonNullable<CliRow["script"]> };
+
+describe("the uninstall, run for real after a real install", () => {
+  let root: string;
+  let home: string;
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), "nr-cli-uninstall-"));
+    home = join(root, "home");
+    mkdirSync(home);
+    mkdirSync(join(root, "bin"));
+  });
+  afterEach(() => rmSync(root, { recursive: true, force: true }));
+
+  const run = (words: string[]) => {
+    const [program, ...args] = words;
+    const ran = spawnSync(program!, args, { env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: home, NOURIDE_BIN: join(root, "bin") }, encoding: "utf8" });
+    return { status: ran.status, stderr: ran.stderr };
+  };
+  /** A maker's installer, served from a file: what it writes into HOME is the shell in `body`. */
+  function installed(row: Scripted, body: string): Scripted {
+    const path = join(root, "install.sh");
+    writeFileSync(path, `set -e\n${body}\n`);
+    const withUrl = { ...row, script: { ...row.script, url: `file://${path}` } };
+    expect(run(scriptInstall(withUrl)).status).toBe(0);
+    return withUrl;
+  }
+  /** There at all, a dangling link included. */
+  const there = (path: string) => {
+    try {
+      lstatSync(path);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  /** What an uninstall must leave alone: a neighbour in the same folder, and a sign-in. */
+  function bystanders() {
+    mkdirSync(join(home, ".local", "bin"), { recursive: true });
+    mkdirSync(join(home, ".gemini", "antigravity-cli"), { recursive: true });
+    writeFileSync(join(home, ".local", "bin", "neighbour"), "another program");
+    writeFileSync(join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token"), "a sign-in");
+    return [join(home, ".local", "bin", "neighbour"), join(home, ".gemini", "antigravity-cli", "antigravity-oauth-token")];
+  }
+
+  test("one file: the copy in opt, the link in bin and the maker's file in HOME go; its neighbour and a sign-in stay", () => {
+    const kept = bystanders();
+    const row = installed({ ...of("antigravity"), script: { url: "", binary: ".local/bin/agy" } }, `printf '#!/bin/sh\\necho agy 1.5.18\\n' > "$HOME/.local/bin/agy"; chmod 755 "$HOME/.local/bin/agy"`);
+    expect(existsSync(join(root, "bin", "agy"))).toBe(true);
+    expect(run(scriptUninstall(row)).status).toBe(0);
+    expect([join(root, "bin", "agy"), join(root, "opt", "antigravity"), join(home, ".local", "bin", "agy")].filter(there)).toEqual([]);
+    expect(kept.filter(existsSync)).toEqual(kept);
+  });
+
+  test("a folder: the version's own folder goes with the link that named it, and the folder the link stood in stays", () => {
+    const kept = bystanders();
+    const body = `d="$HOME/.local/share/cursor-agent/versions/2026.11.30"; mkdir -p "$d"; echo lib > "$d/lib.txt"; printf '#!/bin/sh\\necho cursor\\n' > "$d/cursor-agent"; chmod 755 "$d/cursor-agent"; ln -sfn "$d/cursor-agent" "$HOME/.local/bin/agent"`;
+    const row = installed({ ...of("cursor"), script: { url: "", binary: ".local/bin/agent", folder: true } }, body);
+    expect(existsSync(join(root, "opt", "cursor", "lib.txt"))).toBe(true);
+    expect(run(scriptUninstall(row)).status).toBe(0);
+    expect([join(root, "bin", "cursor-agent"), join(root, "opt", "cursor"), join(home, ".local", "bin", "agent"), join(home, ".local", "share", "cursor-agent", "versions", "2026.11.30")].filter(there)).toEqual([]);
+    expect(kept.filter(existsSync)).toEqual(kept);
+  });
+
+  test("a folder kind whose file stands in ~/.local/bin itself: the file goes, never that folder", () => {
+    const kept = bystanders();
+    const row = installed({ ...of("cursor"), script: { url: "", binary: ".local/bin/agent", folder: true } }, `printf '#!/bin/sh\\necho cursor\\n' > "$HOME/.local/bin/agent"; chmod 755 "$HOME/.local/bin/agent"`);
+    expect(run(scriptUninstall(row)).status).toBe(0);
+    expect(there(join(home, ".local", "bin", "agent"))).toBe(false);
+    expect(kept.filter(existsSync)).toEqual(kept);
+  });
+
+  test("a link in HOME that names a file outside it: the link goes, the file outside is not touched", () => {
+    const outside = join(root, "outside-agy");
+    writeFileSync(outside, "#!/bin/sh\necho agy\n");
+    chmodSync(outside, 0o755);
+    mkdirSync(join(home, ".local", "bin"), { recursive: true });
+    symlinkSync(outside, join(home, ".local", "bin", "agy"));
+    expect(run(scriptUninstall({ ...of("antigravity"), script: { url: "", binary: ".local/bin/agy" } })).status).toBe(0);
+    expect(there(join(home, ".local", "bin", "agy"))).toBe(false);
+    expect(existsSync(outside)).toBe(true);
+  });
+
+  test("nothing there to take off: it ends well, having removed nothing", () => {
+    const kept = bystanders();
+    expect(run(scriptUninstall({ ...of("grok"), script: { url: "", binary: ".grok/bin/grok" } })).status).toBe(0);
+    expect(kept.filter(existsSync)).toEqual(kept);
+  });
+
+  test("the row's words reach the script as arguments, never as its text, and a shell reads it", () => {
+    const words = scriptUninstall({ ...of("antigravity"), script: { url: "https://x/$(id)", binary: ".local/bin/$(id)" } });
+    expect(words.slice(0, 2)).toEqual(["bash", "-c"]);
+    expect(words[2]).not.toContain("$(id)");
+    expect(words.slice(3)).toEqual(["uninstall", ".local/bin/$(id)", "antigravity", "file", "agy"]);
+    const path = join(root, "check.sh");
+    writeFileSync(path, words[2]!);
+    expect(spawnSync("bash", ["-n", path]).status).toBe(0);
+  });
+});
+
+describe("`nouride agents uninstall`, following the daemon's job", () => {
+  let lines: string[] = [];
+  let spies: ReturnType<typeof spyOn>[] = [];
+  class Exit extends Error {
+    constructor(readonly code: number) {
+      super(`exit ${code}`);
+    }
+  }
+  beforeEach(() => {
+    lines = [];
+    spies = [
+      spyOn(console, "log").mockImplementation((line?: unknown) => void lines.push(plain(String(line ?? "")))),
+      spyOn(console, "error").mockImplementation((line?: unknown) => void lines.push(plain(String(line ?? "")))),
+      spyOn(process, "exit").mockImplementation(((code: number) => {
+        throw new Exit(code);
+      }) as never),
+    ];
+  });
+  afterEach(() => {
+    for (const spy of spies) spy.mockRestore();
+  });
+
+  const job = (over: Partial<CliJobView>): CliJobView => ({ cli: "codex", action: "uninstall", phase: "waiting", changed: true, output: [], lines: 0, startedAt: 0, ...over });
+
+  function daemon(reads: CliJobView[], agents: string[] = ["Kuro", "Nox"]) {
+    const posted: string[] = [];
+    const account = (name: string, on: string[]) => ({ name, signedIn: true, agents: on.map((agent) => ({ id: agent.toLowerCase(), name: agent, signedIn: true })) });
+    const client = {
+      get: async (path: string) =>
+        path.endsWith("/job")
+          ? { job: reads.shift() ?? null }
+          : path === "/cli-accounts"
+            ? { clis: [{ id: "codex", name: "Codex", installed: true, install: "", shared: false, canLogin: true, accounts: [account("team", agents.slice(0, 1)), account("own", agents.slice(1))] }] }
+            : { room: { enough: true, bytes: 0, needs: 0 }, clis: [{ id: "codex", name: "Codex", command: "codex-acp", install: "", login: true, installed: true }] },
+      post: async (path: string) => (posted.push(path), { job: reads.shift() ?? null }),
+    } as unknown as Client;
+    return { client, posted };
+  }
+  const pause = async () => {};
+
+  test("asks the daemon to take it off, prints how it goes, says the accounts are kept and names the agents that cannot answer", async () => {
+    const { client, posted } = daemon([job({}), job({ phase: "removing", output: ["removed 12 packages"], lines: 1 }), job({ phase: "checking", output: ["removed 12 packages"], lines: 1 }), job({ phase: "done", output: ["removed 12 packages"], lines: 1 })]);
+    await uninstallCli(client, ["codex"], pause);
+    expect(posted).toEqual(["/external-clis/codex/uninstall"]);
+    expect(lines).toEqual([
+      "waiting until no turn runs in Codex; no new one starts in it meanwhile",
+      "removing Codex from this server",
+      "removed 12 packages",
+      "checking that Codex is gone",
+      "✓ Codex is uninstalled. Its accounts are kept, signed in as they were, for when it is installed again.",
+      "Kuro, Nox cannot answer until then: nouride agents install codex",
+    ]);
+  });
+
+  test("with no agent on it, no agent is named", async () => {
+    const { client } = daemon([job({ phase: "done" })], []);
+    await uninstallCli(client, ["codex"], pause);
+    expect(lines).toEqual(["✓ Codex is uninstalled. Its accounts are kept, signed in as they were, for when it is installed again."]);
+  });
+
+  test("a failed uninstall exits 1 with the daemon's reason; a CLI it does not know is a usage error, and nothing is asked", async () => {
+    const { client, posted } = daemon([job({ phase: "failed", problem: "removing Codex did not finish (exit 1)" })]);
+    await expect(uninstallCli(client, ["codex"], pause)).rejects.toThrow("exit 1");
+    expect(lines.join("\n")).toContain("removing Codex did not finish (exit 1)");
+    await expect(uninstallCli(client, ["vim"], pause)).rejects.toThrow("exit 2");
+    expect(posted).toEqual(["/external-clis/codex/uninstall"]);
+  });
+});

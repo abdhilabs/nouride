@@ -5,7 +5,7 @@
  */
 
 import { cliPart, cliStanding, type CliPart, type CliRow, type CliVersionView } from "@nouride/acp";
-import { runCommand } from "@nouride/runtime";
+import { fileExistsSync, join, runCommand } from "@nouride/runtime";
 import { buildEnv } from "@/modules/tools/builtins/exec.ts";
 import type { NewestVersions } from "./newest.ts";
 import { readParts } from "./parts.ts";
@@ -38,6 +38,8 @@ export interface ScannedCli {
   parts?: CliPart[];
   /** Nouride installs it itself, from its card: a package, or its maker's script. Absent: some other way. */
   installs?: true;
+  /** Installed, and in the install's own bin, where Nouride's install puts it: what Uninstall takes off (`cli-jobs.ts`). */
+  uninstalls?: true;
 }
 
 /**
@@ -83,7 +85,10 @@ export async function scanCli(row: CliRow, run: typeof runCommand = runCommand, 
     if (out.exitCode === 127 || out.exitCode === 126 || MISSING.test(out.stderr) && out.exitCode !== 0) return { ...base, installed: false };
     const version = `${out.stdout}\n${out.stderr}`.match(VERSION)?.[0];
     const parts = await readParts(row, env, run);
-    return { ...base, installed: true, ...(version ? { version } : {}), ...(parts.length > 0 ? { parts } : {}) };
+    // Nouride's own install leaves the command in the install's bin (`toolchainEnv`, `script-install.ts`). One found
+    // only further down the PATH is whoever runs the server's, and its card offers no Uninstall for it.
+    const ours = base.installs && env.NOURIDE_BIN ? fileExistsSync(join(env.NOURIDE_BIN, row.command)) : false;
+    return { ...base, installed: true, ...(version ? { version } : {}), ...(parts.length > 0 ? { parts } : {}), ...(ours ? { uninstalls: true as const } : {}) };
   } catch (err) {
     if (MISSING.test(String(err))) return { ...base, installed: false };
     throw err;

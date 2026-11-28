@@ -91,6 +91,16 @@ describe("the update, held, installed, checked", () => {
     expect(updates.heldFor(CLAUDE)).toBeNull();
   });
 
+  test("held for an uninstall, a turn refused meanwhile is not told its agents answer again", async () => {
+    const box = host([["nix", running("claude-code")]], async () => running("claude-code"));
+    const updates = new CliUpdates(box.h);
+    expect(await updates.hold("claude-code", true)).toBe(0);
+    expect(updates.heldFor(CLAUDE)).toBe("Claude Code is being uninstalled from this server: its agents cannot answer until it is installed again");
+    expect(box.stopped).toEqual(["nix"]);
+    updates.release("claude-code");
+    expect(updates.heldFor(CLAUDE)).toBeNull();
+  });
+
   test("a hold whose command never came back expires: its agents answer again, and a live one does not (live box, 2026-11-08)", async () => {
     let now = 0;
     const box = host([], async () => running("claude-code"));
