@@ -101,6 +101,11 @@ export interface AgentCli {
   /** Its CLI says how much of an account's limits is used as it works, so moving on early can be set for it. */
   saysUse?: boolean;
   permissions: CliPreset;
+  /**
+   * It is the orchestrator: its CLI asks before a command whatever is chosen, never free in its folder, and an admin
+   * answers what it asks. `permissions` is then what it runs in.
+   */
+  asksAdmin?: true;
   model: string | null;
   /** The models its CLI offered when its last session opened, suggested in the model field; none before its first. */
   models: { value: string; name?: string }[];

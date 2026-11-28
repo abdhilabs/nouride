@@ -47,6 +47,12 @@ export async function askPermission(input: {
   waiting: (approvalId: string, tool: string) => void | Promise<void>;
   /** The agent is on Free in its folder, as its own user: what the CLI asks is allowed once, nobody asked. */
   free?: boolean;
+  /**
+   * The agent is the orchestrator, which anyone in a room reaches: what its CLI asks is an admin's alone to answer, in
+   * a one-to-one chat too, and put in front of each admin (`approval-prompts.ts`). Nouride writes no always for it
+   * either way; the CLI's own always stays the CLI's to offer.
+   */
+  admin?: boolean;
   /** A mission's turn: its own folder, where a delete is allowed without a person (`inside-delete.ts`). */
   deleteScope?: DeleteScope;
   /** Told of a delete allowed that way — what ran without a person is said where the turn's steps are. */
@@ -82,6 +88,7 @@ export async function askPermission(input: {
     grantable: offersAlways,
     // A CLI's question is its preset's to ask: no approval level answers it for the person.
     autoCoverable: false,
+    ...(input.admin ? { hardlineClass: "orchestrator-cli" as const } : {}),
     reason: reasonFor(input.cliName, title, params),
     ...(asked.signal ? { signal: asked.signal } : {}),
     ...(asked.waitMs !== undefined ? { waitMs: asked.waitMs } : {}),

@@ -495,9 +495,9 @@ nouride agent internal coder                            # its model answers it a
 
 Whether a coding CLI answers an agent that exists (0.8.1): `external` writes `[external] cli` (and `profile`) into
 its pack's `config.toml`, `internal` takes the block out. Its persona files, memory and notes stay. A CLI that is not
-installed on this machine is refused, with the command that installs it — `nouride agents scan` lists them — and so
-is the orchestrator, which stays a Nouride agent. After `external` the agent answers nothing until its CLI is signed
-in. Admin only; through the `nouride` tool it is a `config.toml` changed (`config`, `SPEC.md` §17.4).
+installed on this machine is refused, with the command that installs it — `nouride agents scan` lists them. The
+orchestrator may be put on one too (0.8.51), on a CLI Nouride can set to ask before a command; on any other it is
+refused. After `external` the agent answers nothing until its CLI is signed in. Admin only; through the `nouride` tool it is a `config.toml` changed (`config`, `SPEC.md` §17.4).
 
 ### `nouride agent skill-root add|rm <id> <path>`
 

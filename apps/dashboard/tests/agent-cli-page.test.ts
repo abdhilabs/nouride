@@ -408,6 +408,26 @@ describe("an external agent's Brain tab", () => {
     }
   });
 
+  test("the orchestrator's says it always asks and that an admin answers, and Free in its folder cannot be picked; any other agent's says nothing", async () => {
+    const presets = (host: HTMLElement) => [...host.querySelectorAll<HTMLInputElement>('input[name="preset"]')].map((input) => [input.parentElement?.querySelector("span")?.textContent, input.checked, input.disabled]);
+    serve("admin", { ...CLI, permissions: "risky", asksAdmin: true });
+    const orchestrator = await mount();
+    try {
+      expect(presets(orchestrator.host)).toEqual([["Free in its folder", false, true], ["Ask when risky", true, false], ["Ask for everything", false, false]]);
+      expect(orchestrator.host.querySelector("[data-asks-admin]")?.textContent?.trim()).toBe("This agent is the orchestrator, the one anyone in a room reaches. So it always asks before a risky action, and only an admin can answer.");
+    } finally {
+      orchestrator.unmount();
+    }
+    serve("admin", { ...CLI, permissions: "folder" });
+    const other = await mount();
+    try {
+      expect(presets(other.host)).toEqual([["Free in its folder", true, false], ["Ask when risky", false, false], ["Ask for everything", false, false]]);
+      expect(other.host.querySelector("[data-asks-admin]")).toBeNull();
+    } finally {
+      other.unmount();
+    }
+  });
+
   test("the model field suggests what the CLI offers, by its words where it gives them, and has no instruction or profile field", async () => {
     serve("admin");
     const { host, unmount } = await mount();

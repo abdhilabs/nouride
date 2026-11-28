@@ -208,14 +208,23 @@ function Settings({ agentId, data, cliName, models, admin, onSaved }: { agentId:
         <Effort data={data} cliName={cliName} value={effort} onChange={setEffort} disabled={!admin} />
         <Field label="What it may do without asking" hint={`Each is ${cliName}'s own mode. What it asks comes to you as an approval, in chat or here.`}>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-            {PRESETS.map((preset) => (
-              <label key={preset.id} className={`rounded-xl border p-3 cursor-pointer transition-colors ${permissions === preset.id ? "border-primary bg-primary/5" : "border-base-content/10"}`}>
-                <input type="radio" className="radio radio-sm radio-primary mr-2" name="preset" checked={permissions === preset.id} onChange={() => setPermissions(preset.id)} disabled={!admin} />
-                <span className="text-sm font-semibold">{preset.label}</span>
-                <p className="text-base-content/65 mt-1 text-xs">{preset.summary}</p>
-              </label>
-            ))}
+            {PRESETS.map((preset) => {
+              // The orchestrator never works without asking: anyone in a room reaches it.
+              const never = data.asksAdmin === true && preset.id === "folder";
+              return (
+                <label key={preset.id} className={`rounded-xl border p-3 transition-colors ${never ? "" : "cursor-pointer"} ${permissions === preset.id ? "border-primary bg-primary/5" : "border-base-content/10"}`}>
+                  <input type="radio" className="radio radio-sm radio-primary mr-2" name="preset" checked={permissions === preset.id} onChange={() => setPermissions(preset.id)} disabled={!admin || never} />
+                  <span className="text-sm font-semibold">{preset.label}</span>
+                  <p className="text-base-content/65 mt-1 text-xs">{preset.summary}</p>
+                </label>
+              );
+            })}
           </div>
+          {data.asksAdmin ? (
+            <p className="text-base-content/75 mt-2 text-xs" data-asks-admin>
+              This agent is the orchestrator, the one anyone in a room reaches. So it always asks before a risky action, and only an admin can answer.
+            </p>
+          ) : null}
         </Field>
         <div className="flex items-center gap-3">
           <button type="submit" className="btn btn-primary btn-sm active:scale-95" disabled={!admin || save.isPending}>Save</button>

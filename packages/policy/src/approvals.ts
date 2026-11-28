@@ -75,7 +75,7 @@ export function resolveApprovalLevel(input: {
 }
 
 /** Asked at every level, `trusted` too. */
-const NEVER_SKIPPED: ReadonlySet<HardlineClass | undefined> = new Set<HardlineClass>(["unwatched", "shared-tools", "persona", "people"]);
+const NEVER_SKIPPED: ReadonlySet<HardlineClass | undefined> = new Set<HardlineClass>(["unwatched", "shared-tools", "persona", "people", "orchestrator-cli"]);
 
 /**
  * Whether a call the gate wants to ask about may run anyway.
@@ -91,6 +91,7 @@ export function skipsApproval(level: ApprovalLevel, hardlineClass: HardlineClass
   // A program every agent runs, installed as the daemon's user (0.8.1): asked under `trusted` too, for the same reason.
   // An agent's own persona (0.8.8): it holds the rules that ask, and a level is not the owner reading the change.
   // Who People says a person is (0.8.9): an admin is a person there, and a chat id linked to one answers as an admin.
+  // What the orchestrator's coding CLI asks: its CLI's mode asks it, and no level of Nouride's answers for an admin.
   if (NEVER_SKIPPED.has(hardlineClass)) return false;
   if (level === "trusted") return true;
   if (level === "balanced") return autoApprovable(hardlineClass);

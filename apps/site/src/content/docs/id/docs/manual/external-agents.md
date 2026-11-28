@@ -429,11 +429,15 @@ install-nya, Nouride mengecek handshake-nya (steering, mode preset-nya; sejak 0.
 yang memakai satu prompt). Versi yang gak lolos menghentikan agent-nya, dengan pesan bahwa versi itu gak lolos pengecekan
 Nouride dan versi mana untuk kembali, sampai kamu kembali atau update Nouride. Agent lain tetap jalan.
 
-Agent eksternal gak pernah jadi orchestrator: level approval, fixed list, dan saklar tool Nouride gak menjangkau perintah
-CLI-nya sendiri, padahal orchestrator adalah agent yang dijangkau siapa pun di room. Simpanan yang bakal menjadikannya
-orchestrator dikembalikan, dan start yang menemukannya di `[daemon] orchestrator` jalan tanpa orchestrator dan bilang
-begitu. Dia menjawab di channel-nya sendiri,
-di room kalau di-mention, dan lewat `ask_agent`. Pesan yang gak menyebut nama tetap sampai ke agent Nouride.
+Agent eksternal bisa jadi orchestrator (0.8.51), di CLI yang bisa Nouride atur supaya bertanya dulu sebelum menjalankan
+perintah: Claude Code, Codex, atau Antigravity. Tombol **Make orchestrator** di halamannya yang melakukannya.
+Orchestrator adalah agent yang dijangkau siapa pun di room, dan level approval serta fixed list Nouride gak membaca
+perintah milik CLI-nya sendiri. Jadi dua hal berlaku untuknya, apa pun isi pack-nya: CLI-nya selalu bertanya dulu
+sebelum tindakan berisiko, gak pernah **Free in its folder**, dan cuma admin yang bisa menjawab pertanyaannya, di chat
+satu-lawan-satu sekalipun. Tiap admin dapat pertanyaannya di chat mereka sendiri. Di CLI yang gak bisa Nouride atur
+untuk bertanya (Cursor CLI, Grok Build, CLI tambahanmu yang gak menyebut mode) ini ditolak: simpanan yang bakal menaruh
+orchestrator di sana dikembalikan, dan start yang menemukannya di `[daemon] orchestrator` jalan tanpa orchestrator dan
+bilang begitu.
 
 ## Di dalam misi
 

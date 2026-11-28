@@ -53,7 +53,7 @@ const row = (mode = "", efforts?: Record<string, string[]>): CliRow => ({
   instructionFile: "AGENTS.md",
 });
 
-function setup(options: { fetch?: typeof fetch; authenticateMs?: number; row?: Partial<CliRow>; heldQuietMs?: number; tokens?: Record<string, string>; external?: Record<string, unknown>; mode?: string; efforts?: Record<string, string[]>; effort?: string; answer?: ApprovalOutcome; permissions?: "folder" | "risky" | "all"; model?: string; persona?: Record<string, string>; onText?: (delta: string) => void; onPreamble?: ExecutorDeps["onPreamble"]; stopGraceMs?: number; profileInstruction?: boolean; quietMs?: number; commandsUnder?: (pid: number) => number; kept?: Record<string, string>; left?: { load(): Record<string, OwnChat>; save(left: Record<string, OwnChat>): void }; onAsk?: () => void } = {}) {
+function setup(options: { fetch?: typeof fetch; authenticateMs?: number; row?: Partial<CliRow>; heldQuietMs?: number; tokens?: Record<string, string>; external?: Record<string, unknown>; mode?: string; efforts?: Record<string, string[]>; effort?: string; answer?: ApprovalOutcome; permissions?: "folder" | "risky" | "all"; model?: string; persona?: Record<string, string>; onText?: (delta: string) => void; onPreamble?: ExecutorDeps["onPreamble"]; stopGraceMs?: number; profileInstruction?: boolean; quietMs?: number; commandsUnder?: (pid: number) => number; kept?: Record<string, string>; left?: { load(): Record<string, OwnChat>; save(left: Record<string, OwnChat>): void }; onAsk?: () => void; orchestrator?: string } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "external-runner-"));
   dirs.push(dir);
   // The agent's own folder, which boot makes for every agent.
@@ -77,6 +77,7 @@ function setup(options: { fetch?: typeof fetch; authenticateMs?: number; row?: P
     ...(options.left ? { leftRunning: options.left } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
     ...(options.authenticateMs !== undefined ? { authenticateMs: options.authenticateMs } : {}),
+    ...(options.orchestrator ? { orchestrator: () => options.orchestrator } : {}),
   });
   services.push(service);
   const asks: ApprovalAsk[] = [];
@@ -198,6 +199,25 @@ describe("a turn of an external agent", () => {
     expect([service.preset("folder"), service.preset(), service.preset("all")]).toEqual(["risky", "risky", "all"]);
     runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
     expect([service.preset("folder"), service.preset(), service.preset("risky")]).toEqual(["folder", "folder", "risky"]);
+  });
+
+  test("the orchestrator's CLI asks whatever its pack says, as its own user too, and what it asks is an admin's to answer", async () => {
+    // The agent anyone in a room reaches: Nouride's fixed list does not read a CLI's own commands, so its CLI's own
+    // asking mode stands in, and a pack's Free in its folder is not taken for it.
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    const { service, runner, req, asks } = setup({ permissions: "folder", orchestrator: "coder" });
+    await runner.run(req("push the fix"));
+    const connection = await service.connection({ config: { id: "coder", external: { cli: "fake" } }, dir: "" } as unknown as LoadedAgent);
+    expect(await stderrSaid(connection, (line) => line.startsWith("mode:"), 1)).toEqual(["mode:default"]);
+    expect(asks.map((ask) => [ask.tool, ask.hardlineClass, ask.autoCoverable])).toEqual([["fake:Bash", "orchestrator-cli", false]]);
+    expect([service.preset("folder", "coder"), service.preset(undefined, "coder"), service.preset("all", "coder")]).toEqual(["risky", "risky", "all"]);
+    expect([service.asksAdmin("coder"), service.asksAdmin("other"), service.asksAdmin(undefined)]).toEqual([true, false, false]);
+    expect(service.freeToDelete({ config: { id: "coder", external: { cli: "fake", permissions: "folder" } } } as unknown as LoadedAgent)).toBe(false);
+    // Any other agent on the same install is as it was: free in its folder, its questions its chat's.
+    expect([service.preset("folder", "other"), service.preset("folder")]).toEqual(["folder", "folder"]);
+    const other = setup({ permissions: "risky", orchestrator: "someone-else" });
+    await other.runner.run(other.req("push the fix"));
+    expect(other.asks.map((ask) => [ask.tool, ask.hardlineClass])).toEqual([["fake:Bash", undefined]]);
   });
 
   test("nothing asks before it deletes only in `folder`, where it is its own user — what a mission's page says (0.8.8)", () => {

@@ -149,6 +149,8 @@ export interface ExternalAgentsDeps {
   scan?: (row: CliRow) => Promise<ScannedCli>;
   /** The newest version of each CLI's package, as the npm registry says (0.8.24). Absent: nothing is said of it. */
   newest?: Pick<NewestVersions, "of">;
+  /** The orchestrator's id, where this install names one: its CLI always asks, whatever its pack says (`preset`). */
+  orchestrator?: () => string | undefined;
   now?: () => number;
   idleMs?: number;
   /** How many commands a CLI's process still runs (`commandsRunningUnder`). */
@@ -390,11 +392,18 @@ export class ExternalAgents implements RunnerHost {
     } else this.reasons.delete(agentId);
   }
 
-  preset(chosen?: ExternalPermissions): ExternalPermissions {
+  preset(chosen?: ExternalPermissions, agentId?: string): ExternalPermissions {
     // Free in its folder is a wall only where the CLI is the agent's own user: elsewhere it is the daemon's, which reads
     // the database and the secret store, and a pack's "folder" asks as "risky" does — as the Brain tab says.
-    if (!agentCommandsHaveOwnUsers()) return chosen === "all" ? "all" : "risky";
+    // Nor for the orchestrator, the agent anyone in a room reaches: its CLI asks before a command whatever its pack
+    // says, as Nouride's fixed list does not read a CLI's own commands, and an admin answers (`asksAdmin`).
+    if (!agentCommandsHaveOwnUsers() || this.asksAdmin(agentId)) return chosen === "all" ? "all" : "risky";
     return chosen ?? "folder";
+  }
+
+  /** Whether what an agent's CLI asks is an admin's alone to answer: the orchestrator's (`permission.ts`). */
+  asksAdmin(agentId: string | undefined): boolean {
+    return agentId !== undefined && this.deps.orchestrator?.() === agentId;
   }
 
   /**
@@ -403,7 +412,7 @@ export class ExternalAgents implements RunnerHost {
    */
   freeToDelete(agent: LoadedAgent | undefined): boolean {
     const external = agent?.config.external;
-    return external !== undefined && this.preset(external.permissions) === "folder";
+    return external !== undefined && this.preset(external.permissions, agent?.config.id) === "folder";
   }
 
   keptSession(agentId: string, key: string): string | undefined {

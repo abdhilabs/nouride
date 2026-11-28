@@ -11,7 +11,8 @@
  * like a config problem from the chat, it looks like the tool being broken.
  */
 
-import { externalOrchestratorRefusal, openOrchestratorRefusal } from "@/modules/setup/agent-access.ts";
+import { openOrchestratorRefusal, orchestratorOnCliRefusal } from "@/modules/setup/agent-access.ts";
+import { cliRows } from "@/modules/config/global/external-clis.ts";
 import { resourceLimitsAvailable } from "@nouride/runtime";
 import { secretBindingWarnings } from "@nouride/policy";
 import { createLogger, type GlobalConfig, type LoadedAgent } from "@nouride/shared";
@@ -28,17 +29,22 @@ import { imageMovedTo } from "@/modules/web/health.ts";
 
 const log = createLogger("daemon");
 
+/** Why the orchestrator cannot work through the coding CLI its pack names, or null: one Nouride cannot set to ask. */
+function orchestratorCliRefused(config: GlobalConfig, agent: LoadedAgent): string | null {
+  return agent.config.external && config.daemon.orchestrator === agent.config.id ? orchestratorOnCliRefusal(agent.config.id, agent.config.external.cli, cliRows(config.externalClis)) : null;
+}
+
 /**
- * The registry's `refuse` for this daemon: a pack that makes the orchestrator external — the start's check below, on
- * each reload of one pack. Every save of a pack ends in that reload, so the save is put back saying why: a Files-tab
- * edit adding `[external]` to the orchestrator's config.toml was taken by the running daemon, and the next start
- * refused the file.
+ * The registry's `refuse` for this daemon: a pack that puts the orchestrator on a coding CLI Nouride cannot set to ask
+ * before a command — the start's check below, on each reload of one pack. Every save of a pack ends in that reload,
+ * so the save is put back saying why: a Files-tab edit adding `[external]` to the orchestrator's config.toml was taken
+ * by the running daemon, and the next start refused the file. On a CLI that asks, it loads.
  */
 export function refusingExternalOrchestrator(config: GlobalConfig): (agent: LoadedAgent) => string | null {
-  return (agent) =>
-    agent.config.external && config.daemon.orchestrator === agent.config.id
-      ? `agents/${agent.config.id}/config.toml [external]: ${externalOrchestratorRefusal(agent.config.id)}`
-      : null;
+  return (agent) => {
+    const refused = orchestratorCliRefused(config, agent);
+    return refused ? `agents/${agent.config.id}/config.toml [external]: ${refused}` : null;
+  };
 }
 
 /**
@@ -93,16 +99,16 @@ export function runPreflightChecks(deps: {
   }
 
   /**
-   * An external agent is never the orchestrator, the agent anyone in a room reaches. Checked here
-   * because it needs the loaded agents; said, and this start runs with no orchestrator, rather than refusing to start.
-   * A save of a pack is refused it (`refusingExternalOrchestrator`, above), but a hand edit is not — and refused here, a file
-   * the running daemon had taken crash-looped every agent at the next restart or update, over a role only one holds.
+   * The orchestrator, the agent anyone in a room reaches, is never on a coding CLI Nouride cannot set to ask. Checked
+   * here because it needs the loaded agents; said, and this start runs with no orchestrator, rather than refusing to
+   * start. A save of a pack is refused it (`refusingExternalOrchestrator`, above), but a hand edit is not — and refused
+   * here, a file the running daemon had taken crash-looped every agent at the next restart or update, over a role only
+   * one holds.
    */
   const orchestrator = config.daemon.orchestrator ? registry.get(config.daemon.orchestrator) : undefined;
-  if (orchestrator?.config.external) {
-    advise(`config.toml [daemon] orchestrator names ${orchestrator.config.id}, an external agent, so this start runs with no orchestrator`, {
-      hint: externalOrchestratorRefusal(orchestrator.config.id),
-    });
+  const onCli = orchestrator ? orchestratorCliRefused(config, orchestrator) : null;
+  if (orchestrator && onCli) {
+    advise(`config.toml [daemon] orchestrator names ${orchestrator.config.id}, on a coding CLI that cannot be set to ask, so this start runs with no orchestrator`, { hint: onCli });
     delete config.daemon.orchestrator;
   }
   // The same hand edit, of `access`: the orchestrator stays what it is and is not open for this run. Dropping its role

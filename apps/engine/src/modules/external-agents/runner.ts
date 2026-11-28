@@ -88,8 +88,12 @@ export interface RunnerHost {
   mcpServers?(agentId: string, key: string, connection: CliConnection): McpServer[];
   /** The agent's skills copied where its CLI reads them; returns those it could not read. */
   syncSkills(agent: LoadedAgent, row: CliRow): Promise<string[]>;
-  /** The preset the CLI runs in: the pack's, or `folder` where it says none — and never `folder` where agents are not their own users. */
-  preset(chosen?: ExternalPermissions): ExternalPermissions;
+  /**
+   * The preset the CLI runs in: the pack's, or `folder` where it says none — and never `folder` where agents are not
+   * their own users, nor for the orchestrator, whose CLI's questions are an admin's to answer (`asksAdmin`).
+   */
+  preset(chosen?: ExternalPermissions, agentId?: string): ExternalPermissions;
+  asksAdmin?(agentId: string): boolean;
   /** What each CLI session was last told of who is here (`situation.ts`), by its id. Kept in memory: told again after a restart. */
   readonly told?: Map<string, Situation>;
   /** What each CLI session said between turns, by itself (`own-words.ts`). */
@@ -322,7 +326,8 @@ export class ExternalTurnRunner {
      * and the folder itself are kept — deleting those is the person's call.
      */
     const deleteScope = req.gatewayId === MISSION_GATEWAY_ID && req.privateDir ? missionDeleteScope(ownFolderOf(req.privateDir, req.chatId), req.workdir) : null;
-    const free = this.host.preset(this.agent.config.external!.permissions) === "folder";
+    const free = this.host.preset(this.agent.config.external!.permissions, agentId) === "folder";
+    const admin = this.host.asksAdmin?.(agentId) === true;
     /** What the CLI asks permission for, asked as the turn's approval, its step announced above the question. */
     const permit = (read: UpdateReader) => async (request: RequestPermissionParams) => {
       read.announce(request.toolCall.toolCallId, request.toolCall.title);
@@ -343,6 +348,7 @@ export class ExternalTurnRunner {
         },
         waiting: (approvalId, tool) => inOrder(() => this.deps.onActivity?.("waiting", `waiting for approval: ${tool}`, { callId: request.toolCall.toolCallId, name: tool, approvalId })),
         ...(free ? { free } : {}),
+        ...(admin ? { admin } : {}),
         ...(deleteScope ? { deleteScope } : {}),
         allowedAlone: (tool, command, targets) => {
           log.info("a delete inside the mission's folder allowed without asking", { agent_id: agentId, mission: req.chatId, tool, command, targets });
@@ -513,7 +519,7 @@ export class ExternalTurnRunner {
   private async open(cli: CliConnection, req: TurnRequest, key: string, hold: (sessionId: string) => void): Promise<string> {
     const external = this.agent.config.external!;
     const agentId = this.agent.config.id;
-    const preset = this.host.preset(external.permissions);
+    const preset = this.host.preset(external.permissions, agentId);
     const own = req.privateDir ?? cli.launch.cwd;
     // A mission's session works in the mission's folder, one session the mission long (its chat is the mission's).
     const folder = req.workdir ?? own;

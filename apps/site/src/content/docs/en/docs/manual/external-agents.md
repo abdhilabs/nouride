@@ -410,10 +410,14 @@ installed, Nouride checks its handshake (steering, the presets' modes; since 0.8
 spent a prompt). One that fails stops its agent, saying the version did not pass Nouride's check and which version to go
 back to, until you go back or update Nouride. The other agents go on.
 
-An external agent is never the orchestrator: Nouride's approval level, fixed list and tool switches do not reach its
-coding CLI's own commands, and the orchestrator is the agent anyone in a room reaches. A save that would make it one is
-put back, and a start that finds one named in `[daemon] orchestrator` runs with no orchestrator and says so. It answers in its own channel, in a room when
-addressed, and to `ask_agent`. A Nouride agent stays the one a message with no name reaches.
+An external agent can be the orchestrator (0.8.51), on a CLI Nouride can set to ask before a command: Claude Code,
+Codex or Antigravity. **Make orchestrator** on its page does it. The orchestrator is the agent anyone in a room
+reaches, and Nouride's approval level and fixed list do not read a coding CLI's own commands, so two things hold for
+it whatever its pack says: its CLI always asks before a risky action, never **Free in its folder**, and only an admin
+can answer what it asks, in a one-to-one chat too. Each admin gets the question in their own chat. On a CLI Nouride
+cannot set to ask (Cursor CLI, Grok Build, one you added that names no modes) it is refused: a save that would put the
+orchestrator on one is put back, and a start that finds one named in `[daemon] orchestrator` runs with no
+orchestrator and says so.
 
 ## In a mission
 

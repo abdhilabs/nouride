@@ -16,11 +16,11 @@ import type { ExternalAgents } from "@/modules/external-agents/index.ts";
 const TOKEN = "control-token-for-tests-0000000000";
 
 /** `wayBack`: the version its CLI's update check offers back, where a new version failed it (0.8.24). */
-function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: string; moveAt?: number; saysUse?: boolean }) {
+function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: string; moveAt?: number; saysUse?: boolean; permissions?: "folder" | "risky" | "all"; orchestrator?: string }) {
   const seen: string[] = [];
   const audits: { action: string; actor?: string; details?: Record<string, unknown> }[] = [];
   const agents: Record<string, LoadedAgent> = {
-    coder: { config: { id: "coder", external: { cli: "codex", profile: "work", ...(moved?.accounts ? { accounts: moved.accounts } : {}), ...(moved?.moveAt !== undefined ? { moveAt: moved.moveAt } : {}) }, llm: { effort: "high" } } } as unknown as LoadedAgent,
+    coder: { config: { id: "coder", external: { cli: "codex", profile: "work", ...(moved?.accounts ? { accounts: moved.accounts } : {}), ...(moved?.moveAt !== undefined ? { moveAt: moved.moveAt } : {}), ...(moved?.permissions ? { permissions: moved.permissions } : {}) }, llm: { effort: "high" } } } as unknown as LoadedAgent,
     nouva: { config: { id: "nouva" } } as unknown as LoadedAgent,
   };
   const login = { running: true, output: "Open https://x.test", links: ["https://x.test"], exitCode: null };
@@ -32,7 +32,9 @@ function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: 
     updates: { wayBack: () => wayBack },
     models: { of: () => [{ value: "gpt-5.5-codex" }, { value: "gpt-5.5-mini", name: "GPT-5.5 mini" }] },
     efforts: { of: () => [{ value: "low" }, { value: "high", current: "high" }] },
-    preset: () => "risky",
+    // As the service answers: the orchestrator's CLI never free in its folder, whatever its pack says.
+    preset: (chosen?: string, agentId?: string) => (agentId !== undefined && agentId === moved?.orchestrator ? (chosen === "all" ? "all" : "risky") : (chosen ?? "risky")),
+    asksAdmin: (agentId?: string) => agentId !== undefined && agentId === moved?.orchestrator,
     login: (key: string) => (key.startsWith("@") ? (seen.push(`view ${key}`), login) : null),
     accountList: async (agents: LoadedAgent[], fresh: boolean) => (seen.push(`accounts ${agents.length}${fresh ? " fresh" : ""}`), [{ id: "claude-code", accounts: [] }]),
     accounts: {
@@ -119,6 +121,17 @@ describe("an external agent's CLI routes", () => {
     expect(seen).toEqual(["set coder {}", "effort coder xhigh", "set coder {}", "effort coder default"]);
   });
 
+  test("the orchestrator's is shown as it runs: asking, whatever its pack says, with the word that an admin answers; any other's as its pack says", async () => {
+    const view = async (moved: NonNullable<Parameters<typeof app>[1]>) => {
+      const body = (await (await app(null, moved).call("GET", "/agents/coder/cli")).json()) as Record<string, unknown>;
+      return { permissions: body.permissions, asksAdmin: body.asksAdmin };
+    };
+    expect(await view({ permissions: "folder", orchestrator: "coder" })).toEqual({ permissions: "risky", asksAdmin: true });
+    expect(await view({ permissions: "all", orchestrator: "coder" })).toEqual({ permissions: "all", asksAdmin: true });
+    expect(await view({ permissions: "folder", orchestrator: "nouva" })).toEqual({ permissions: "folder", asksAdmin: undefined });
+    expect(await view({ permissions: "folder" })).toEqual({ permissions: "folder", asksAdmin: undefined });
+  });
+
   test("show the accounts it moves through, and the one it is on now where it has moved", async () => {
     const moved = await (await app(undefined, { accounts: ["work", "spare"], on: "spare" }).call("GET", "/agents/coder/cli")).json();
     expect(moved).toMatchObject({ profile: "work", accounts: ["work", "spare"], on: "spare" });
@@ -175,7 +188,7 @@ describe("an external agent's CLI routes", () => {
       registerExternalAgentRoutes(scoped as never, {
         registry: { get: () => ({ config: { id: "coder", external: { cli: "codex" } } }) },
         ctx: { config: { llm: { defaults: {} } } },
-        externalAgents: { preset: () => "risky", models: { of: () => [] }, efforts: { of: () => [] }, unavailable: () => null, login: () => login, row: () => undefined },
+        externalAgents: { preset: () => "risky", asksAdmin: () => false, models: { of: () => [] }, efforts: { of: () => [] }, unavailable: () => null, login: () => login, row: () => undefined },
       } as never);
       return (await (await scoped.request("/agents/coder/cli")).json()) as { login: unknown; cli: string };
     };

@@ -25,6 +25,8 @@ export function startExternalAgents(params: { config: GlobalConfig; state: State
     rows: () => cliRows(params.config.externalClis),
     agentsOn: params.agentsOn,
     workspaceDir: () => params.config.daemon.workspaceDir,
+    // Read at each use: the orchestrator is changed while the daemon runs.
+    orchestrator: () => params.config.daemon.orchestrator || undefined,
     // An account's sign-in of a CLI that has no token to share: in the data folder, which no agent reads.
     signInsDir: () => join(params.config.daemon.dataDir, "cli-accounts"),
     secretsFor: (agentId, argv) => params.childEnv.forCommand(agentId, argv).env,

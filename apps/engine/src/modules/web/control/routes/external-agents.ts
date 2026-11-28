@@ -24,7 +24,7 @@ import { INCOMPLETE, NOT_RUNNING, NOT_SAVED, notSaved } from "../plain.ts";
 /** What a typed answer may be: a code, a choice — never a document. */
 const ANSWER_MAX = 2000;
 
-type Ops = Pick<ExternalAgents, "room" | "scan" | "row" | "unavailable" | "preset" | "models" | "efforts" | "profiles" | "login" | "startLogin" | "answerLogin" | "stopLogin" | "updates" | "rotation">;
+type Ops = Pick<ExternalAgents, "room" | "scan" | "row" | "unavailable" | "preset" | "asksAdmin" | "models" | "efforts" | "profiles" | "login" | "startLogin" | "answerLogin" | "stopLogin" | "updates" | "rotation">;
 
 /**
  * An agent's CLI settings as a body gives them: its model as text, its preset one of the three, and `profile` an
@@ -187,7 +187,8 @@ export function registerExternalAgentRoutes(control: ControlApp, deps: ControlDe
       cli: external.cli,
       profile: external.profile ?? "default",
       ...accountsNow(external, ops.row(external.cli)?.use !== undefined, () => ops.rotation.accountOf(agent.config.id)),
-      permissions: external.permissions ?? ops.preset(),
+      // The orchestrator's is what it runs in, whatever its pack says: its CLI always asks, and an admin answers.
+      ...(ops.asksAdmin(agent.config.id) ? { permissions: ops.preset(external.permissions, agent.config.id), asksAdmin: true as const } : { permissions: external.permissions ?? ops.preset() }),
       model: external.model ?? null,
       // What its CLI offered when its last session opened, suggested in the model field; none before its first.
       models: ops.models.of(agent.config.id),
