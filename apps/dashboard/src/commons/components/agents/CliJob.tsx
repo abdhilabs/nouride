@@ -74,10 +74,12 @@ const listed = (names: readonly string[]): string => new Intl.ListFormat("en", {
 
 /** What the uninstall's question says: who stops answering, and that the accounts are not what goes. */
 export function uninstallQuestion(name: string, uninstall: CliUninstall): string {
-  const kept = uninstall.accounts ? " Its accounts stay signed in, for when you install it again." : " You can install it again from here.";
+  // "Stay signed in" was said of an account that was not: what is kept is the account as it is, its sign-in with it.
+  const kept = uninstall.accounts ? " Its accounts are kept as they are, sign-ins included, for when you install it again." : " You can install it again from here.";
   if (uninstall.agents.length === 0) return `${name} is removed from this server.${kept}`;
-  const who = `${listed(uninstall.agents)} ${uninstall.agents.length === 1 ? "answers" : "answer"} with ${name} and will not answer until it is installed again.`;
-  return `${who} If one is in the middle of something, that is finished first.${kept}`;
+  const one = uninstall.agents.length === 1;
+  const who = `${listed(uninstall.agents)} ${one ? "answers" : "answer"} with ${name} and will not answer until it is installed again.`;
+  return `${who} If ${one ? "it is" : "one is"} in the middle of something, that is finished first.${kept}`;
 }
 
 interface Props {

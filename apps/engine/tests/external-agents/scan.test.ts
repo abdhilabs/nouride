@@ -16,8 +16,12 @@ const ran = (exitCode: number, stdout: string, stderr = "") => (async () => ({ e
 
 describe("a scan of the CLIs", () => {
   test("a CLI that runs is installed, at the version it printed", async () => {
-    expect(await scanCli(row, ran(0, "fake-cli 2.1.3 (build 7)\n"))).toEqual({ id: "fake", name: "Fake CLI", command: process.execPath, install: "npm i -g fake", login: true, installed: true, version: "2.1.3" });
-    expect((await scanCli(row, ran(0, "no version here"))).version).toBeUndefined();
+    // No package carries it, so the version it printed is its own: it is named by it, where its row said only "installed".
+    expect(await scanCli(row, ran(0, "fake-cli 2.1.3 (build 7)\n"))).toEqual({ id: "fake", name: "Fake CLI", command: process.execPath, install: "npm i -g fake", login: true, installed: true, version: "2.1.3", parts: [{ kind: "cli", name: "Fake CLI", version: "2.1.3" }] });
+    const silent = await scanCli(row, ran(0, "no version here"));
+    expect([silent.version, "parts" in silent]).toEqual([undefined, false]);
+    // One a package carries is named by what the files installed say, never by its connector's own number.
+    expect("parts" in (await scanCli({ ...row, command: "no-such-acp-on-path-0", package: "@fake/acp" }, ran(0, "fake-acp 0.9.0")))).toBe(false);
   });
 
   test("one the box cannot find is not installed — by its shell's word, and for real", async () => {

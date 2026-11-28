@@ -17,7 +17,7 @@ export const antigravity: CliRow = {
   args: ["acp"],
   install: "nouride agents install antigravity",
   // Its installer leaves one file, `~/.local/bin/agy` (seen on Linux, 1.5.18).
-  script: { url: "https://antigravity.google/cli/install.sh", binary: ".local/bin/agy" },
+  script: { url: "https://antigravity.google/cli/install.sh", binary: ".local/bin/agy", leaves: [".cache/antigravity"] },
   versionArgs: ["--version"],
   // Its own updater off: it is updated the way it was installed, by running the install again.
   env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true" },

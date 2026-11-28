@@ -84,7 +84,10 @@ export async function scanCli(row: CliRow, run: typeof runCommand = runCommand, 
     // 126 and 127 are the shell's "cannot run" and "not found"; a CLI that ran and failed its version flag is there.
     if (out.exitCode === 127 || out.exitCode === 126 || MISSING.test(out.stderr) && out.exitCode !== 0) return { ...base, installed: false };
     const version = `${out.stdout}\n${out.stderr}`.match(VERSION)?.[0];
-    const parts = await readParts(row, env, run);
+    const carried = await readParts(row, env, run);
+    // A CLI no package carries is the command itself (one its maker's script installed, or a person's own): the version
+    // it printed is its own, and it is named by it. Its row said "installed" beside a version Nouride had read.
+    const parts = carried.length === 0 && !row.package && version ? [{ kind: "cli" as const, name: row.name, version }] : carried;
     // Nouride's own install leaves the command in the install's bin (`toolchainEnv`, `script-install.ts`). One found
     // only further down the PATH is whoever runs the server's, and its card offers no Uninstall for it.
     const ours = base.installs && env.NOURIDE_BIN ? fileExistsSync(join(env.NOURIDE_BIN, row.command)) : false;

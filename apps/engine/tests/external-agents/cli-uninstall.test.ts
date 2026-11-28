@@ -100,6 +100,46 @@ describe("the uninstall, run for real after a real install", () => {
     expect(existsSync(outside)).toBe(true);
   });
 
+  test("what else the maker's installer leaves goes too: a second name it links the CLI by, the folder its versions are kept in (Cursor, as seen on a real install)", () => {
+    const kept = bystanders();
+    const body = `d="$HOME/.local/share/cursor-agent/versions/2026.11.22"; mkdir -p "$d"; printf '#!/bin/sh\\necho cursor\\n' > "$d/cursor-agent"; chmod 755 "$d/cursor-agent"; ln -sfn "$d/cursor-agent" "$HOME/.local/bin/agent"; ln -sfn "$d/cursor-agent" "$HOME/.local/bin/cursor-agent"`;
+    const row = installed({ ...of("cursor"), script: { ...of("cursor").script!, url: "" } }, body);
+    expect(run(scriptUninstall(row)).status).toBe(0);
+    // The second link pointed at nothing once the version was gone, and the folder of versions stood empty.
+    expect([join(home, ".local", "bin", "agent"), join(home, ".local", "bin", "cursor-agent"), join(home, ".local", "share", "cursor-agent"), join(root, "opt", "cursor"), join(root, "bin", "cursor-agent")].filter(there)).toEqual([]);
+    expect(kept.filter(existsSync)).toEqual(kept);
+  });
+
+  test("and the maker's own folder, with the link to it (Grok, as seen on a real install)", () => {
+    const kept = bystanders();
+    const body = `mkdir -p "$HOME/.grok/bin" "$HOME/.grok/docs" "$HOME/.grok/downloads"; printf '#!/bin/sh\\necho grok\\n' > "$HOME/.grok/bin/grok"; chmod 755 "$HOME/.grok/bin/grok"; ln -sfn grok "$HOME/.grok/bin/agent"; echo guide > "$HOME/.grok/docs/guide.md"; echo x > "$HOME/.grok/config.toml"; ln -sfn "$HOME/.grok/bin/grok" "$HOME/.local/bin/grok"`;
+    const row = installed({ ...of("grok"), script: { ...of("grok").script!, url: "" } }, body);
+    expect(run(scriptUninstall(row)).status).toBe(0);
+    expect([join(home, ".grok"), join(home, ".local", "bin", "grok"), join(root, "opt", "grok"), join(root, "bin", "grok")].filter(there)).toEqual([]);
+    expect(kept.filter(existsSync)).toEqual(kept);
+  });
+
+  test("a path that climbs out of HOME, or is not under it, is never taken, whatever a row says", () => {
+    const outside = join(root, "outside.txt");
+    writeFileSync(outside, "not the installer's");
+    mkdirSync(join(home, "kept"));
+    writeFileSync(join(home, "kept", "file"), "x");
+    const row = { ...of("antigravity"), script: { url: "", binary: ".local/bin/agy", leaves: ["../outside.txt", outside, "kept/../../outside.txt", "..", ""] } };
+    expect(run(scriptUninstall(row)).status).toBe(0);
+    expect([existsSync(outside), existsSync(join(home, "kept", "file")), existsSync(home)]).toEqual([true, true, true]);
+  });
+
+  test("what each built-in row says its installer leaves is a path of its own under HOME, never a folder others share", () => {
+    const shared = new Set([".local", ".local/bin", ".local/share", ".local/lib", ".cache", ".config", ".bashrc", ".profile"]);
+    const scripted = BUILT_IN_CLIS.filter((row) => row.script);
+    expect(scripted.map((row) => [row.id, row.script!.leaves])).toEqual([
+      ["antigravity", [".cache/antigravity"]],
+      ["cursor", [".local/bin/cursor-agent", ".local/share/cursor-agent"]],
+      ["grok", [".local/bin/grok", ".grok", ".config/fish/completions/grok.fish"]],
+    ]);
+    for (const row of scripted) for (const path of row.script!.leaves ?? []) expect({ row: row.id, path, ok: path !== "" && !path.startsWith("/") && !path.split("/").includes("..") && !shared.has(path) }).toEqual({ row: row.id, path, ok: true });
+  });
+
   test("nothing there to take off: it ends well, having removed nothing", () => {
     const kept = bystanders();
     expect(run(scriptUninstall({ ...of("grok"), script: { url: "", binary: ".grok/bin/grok" } })).status).toBe(0);
@@ -111,6 +151,8 @@ describe("the uninstall, run for real after a real install", () => {
     expect(words.slice(0, 2)).toEqual(["bash", "-c"]);
     expect(words[2]).not.toContain("$(id)");
     expect(words.slice(3)).toEqual(["uninstall", ".local/bin/$(id)", "antigravity", "file", "agy"]);
+    // And what the row says its installer leaves, after them.
+    expect(scriptUninstall(of("cursor") as Scripted).slice(4)).toEqual([".local/bin/agent", "cursor", "folder", "cursor-agent", ".local/bin/cursor-agent", ".local/share/cursor-agent"]);
     const path = join(root, "check.sh");
     writeFileSync(path, words[2]!);
     expect(spawnSync("bash", ["-n", path]).status).toBe(0);
@@ -141,7 +183,7 @@ describe("`nouride agents uninstall`, following the daemon's job", () => {
 
   const job = (over: Partial<CliJobView>): CliJobView => ({ cli: "codex", action: "uninstall", phase: "waiting", changed: true, output: [], lines: 0, startedAt: 0, ...over });
 
-  function daemon(reads: CliJobView[], agents: string[] = ["Kuro", "Nox"]) {
+  function daemon(reads: CliJobView[], agents: string[] = ["Kuro", "Nox"], accounts = true) {
     const posted: string[] = [];
     const account = (name: string, on: string[]) => ({ name, signedIn: true, agents: on.map((agent) => ({ id: agent.toLowerCase(), name: agent, signedIn: true })) });
     const client = {
@@ -149,7 +191,7 @@ describe("`nouride agents uninstall`, following the daemon's job", () => {
         path.endsWith("/job")
           ? { job: reads.shift() ?? null }
           : path === "/cli-accounts"
-            ? { clis: [{ id: "codex", name: "Codex", installed: true, install: "", shared: false, canLogin: true, accounts: [account("team", agents.slice(0, 1)), account("own", agents.slice(1))] }] }
+            ? { clis: [{ id: "codex", name: "Codex", installed: true, install: "", shared: false, canLogin: true, accounts: accounts ? [account("team", agents.slice(0, 1)), account("own", agents.slice(1))] : [] }] }
             : { room: { enough: true, bytes: 0, needs: 0 }, clis: [{ id: "codex", name: "Codex", command: "codex-acp", install: "", login: true, installed: true }] },
       post: async (path: string) => (posted.push(path), { job: reads.shift() ?? null }),
     } as unknown as Client;
@@ -166,15 +208,18 @@ describe("`nouride agents uninstall`, following the daemon's job", () => {
       "removing Codex from this server",
       "removed 12 packages",
       "checking that Codex is gone",
-      "✓ Codex is uninstalled. Its accounts are kept, signed in as they were, for when it is installed again.",
+      "✓ Codex is uninstalled. Its accounts are kept as they were, sign-ins included, for when it is installed again.",
       "Kuro, Nox cannot answer until then: nouride agents install codex",
     ]);
   });
 
-  test("with no agent on it, no agent is named", async () => {
+  test("with no agent on it, no agent is named; with no account either, nothing is said of accounts", async () => {
     const { client } = daemon([job({ phase: "done" })], []);
     await uninstallCli(client, ["codex"], pause);
-    expect(lines).toEqual(["✓ Codex is uninstalled. Its accounts are kept, signed in as they were, for when it is installed again."]);
+    expect(lines).toEqual(["✓ Codex is uninstalled. Its accounts are kept as they were, sign-ins included, for when it is installed again."]);
+    lines = [];
+    await uninstallCli(daemon([job({ phase: "done" })], [], false).client, ["codex"], pause);
+    expect(lines).toEqual(["✓ Codex is uninstalled."]);
   });
 
   test("a failed uninstall exits 1 with the daemon's reason; a CLI it does not know is a usage error, and nothing is asked", async () => {

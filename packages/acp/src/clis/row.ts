@@ -25,8 +25,12 @@ export interface CliRow {
    * `opt/<id>` and links it into its `bin` as `command`, where every agent's user runs it: the installers put it in
    * their own user's HOME, which no agent's user reads, and the card had no Set it up for it. Absent: a package, or a
    * person's own CLI.
+   *
+   * `leaves`: what else the maker's installer puts under that HOME, each a path under it, taken off with the CLI by an
+   * uninstall: a second name it links the CLI by, the folder its versions are kept in, its own cache. Seen on a real
+   * install of each; without them an uninstall left a link to nothing and the maker's folder behind.
    */
-  script?: { url: string; binary: string; folder?: true };
+  script?: { url: string; binary: string; folder?: true; leaves?: readonly string[] };
   /**
    * The npm package that carries it (0.8.24): its newest version is read from the registry, and an update installs it.
    * Absent: a person's own CLI, updated the way it was installed.

@@ -22,6 +22,6 @@ export async function uninstallCli(client: Client, args: readonly string[], paus
   const job = await followJob(client, `/external-clis/${id}/uninstall`, cli.name, pause);
   emit({ cli: id, uninstalled: job.phase === "done", agents, ...(job.problem ? { problem: job.problem } : {}) });
   if (job.phase === "failed") fail(job.problem ?? `${cli.name} was not uninstalled`, "Check what is there with `nouride agents scan`.");
-  say(`${GREEN}✓${RESET} ${cli.name} is uninstalled. Its accounts are kept, signed in as they were, for when it is installed again.`);
+  say(`${GREEN}✓${RESET} ${cli.name} is uninstalled.${(on?.accounts.length ?? 0) > 0 ? " Its accounts are kept as they were, sign-ins included, for when it is installed again." : ""}`);
   if (agents.length > 0) say(`${agents.join(", ")} cannot answer until then: nouride agents install ${id}`);
 }

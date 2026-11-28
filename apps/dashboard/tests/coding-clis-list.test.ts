@@ -245,12 +245,12 @@ describe("the uninstall", () => {
     expect(button(inside(operator.host, "claude-code"), "Uninstall") === undefined).toBe(true);
   });
 
-  test("asks once, naming the agents that stop answering and that the accounts stay; Cancel starts nothing, Uninstall starts it and the buttons are held", async () => {
+  test("asks once, naming the agents that stop answering and that the accounts are kept; Cancel starts nothing, Uninstall starts it and the buttons are held", async () => {
     const { host, daemon } = await mount([{ ...CLAUDE, standing: { standing: "update", offer: "0.114.0", brings: "2.1.340" } }], { open: "claude-code", started: job({ action: "uninstall", phase: "removing" }) });
     await eventually(() => button(inside(host, "claude-code"), "Uninstall") !== undefined, 3_000, "Uninstall");
     button(inside(host, "claude-code"), "Uninstall")!.click();
     await eventually(() => said(host.querySelector("dialog")).includes("Uninstall Claude Code?"), 3_000, "the question");
-    expect(said(host.querySelector("dialog"))).toContain("Nix and Nox answer with Claude Code and will not answer until it is installed again. If one is in the middle of something, that is finished first. Its accounts stay signed in, for when you install it again.");
+    expect(said(host.querySelector("dialog"))).toContain("Nix and Nox answer with Claude Code and will not answer until it is installed again. If one is in the middle of something, that is finished first. Its accounts are kept as they are, sign-ins included, for when you install it again.");
     button(host, "Cancel")!.click();
     await eventually(() => host.querySelector("dialog[open]") === null, 3_000, "the question gone");
     expect(daemon.posted).toEqual([]);
@@ -276,8 +276,9 @@ describe("the uninstall", () => {
 
   test("the question's words: one agent, none with accounts, none with no account", async () => {
     const { uninstallQuestion } = await import("@/commons/components/agents/CliJob");
-    expect(uninstallQuestion("Codex", { agents: ["Kuro"], accounts: true })).toBe("Kuro answers with Codex and will not answer until it is installed again. If one is in the middle of something, that is finished first. Its accounts stay signed in, for when you install it again.");
-    expect(uninstallQuestion("Codex", { agents: [], accounts: true })).toBe("Codex is removed from this server. Its accounts stay signed in, for when you install it again.");
+    // One agent is "it", not "one of them"; and the accounts are kept as they are, which may be not signed in.
+    expect(uninstallQuestion("Codex", { agents: ["Kuro"], accounts: true })).toBe("Kuro answers with Codex and will not answer until it is installed again. If it is in the middle of something, that is finished first. Its accounts are kept as they are, sign-ins included, for when you install it again.");
+    expect(uninstallQuestion("Codex", { agents: [], accounts: true })).toBe("Codex is removed from this server. Its accounts are kept as they are, sign-ins included, for when you install it again.");
     expect(uninstallQuestion("Codex", { agents: [], accounts: false })).toBe("Codex is removed from this server. You can install it again from here.");
     expect(uninstallQuestion("Codex", { agents: ["Kuro", "Nix", "Nox"], accounts: false })).toStartWith("Kuro, Nix, and Nox answer with Codex");
   });
