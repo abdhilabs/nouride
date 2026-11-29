@@ -20,7 +20,7 @@ import type { CliAccountsView, SetupState } from "@nouride/wire";
 import { NougateMark } from "@/commons/components/brand/logos";
 import { api } from "@/commons/lib/api";
 import { gatewayOffer } from "@/commons/lib/bundled-gateway";
-import { CliWay, namedClis, offeredClis, type ChosenCli } from "./CliStep";
+import { CliWay, namedClis, offeredClis, type ChosenCli } from "@/commons/components/agents/CliWay";
 import { GatewayWay } from "./GatewayStep";
 
 type SubscriptionWay = "cli" | "gateway";

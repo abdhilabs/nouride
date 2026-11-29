@@ -22,6 +22,7 @@ import { NextAccounts } from "./components/NextAccounts";
 import { Details } from "@/commons/components/ui/Details";
 import { byInstaller, setUpMessage } from "@/commons/lib/set-up";
 import { CliProfiles } from "./components/CliProfiles";
+import { AnsweredByCard } from "./components/AnsweredByCard";
 import AgentModelPage from "./model.page";
 import { CardLoading } from "@/commons/components/ui/Skeleton";
 import { useWide } from "@/commons/hooks/use-wide";
@@ -67,7 +68,8 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
   if (cli.error || !cli.data) return <ErrorNote error={cli.error} />;
   const data = cli.data;
   const cliName = row?.name ?? data.cli;
-  const agentName = status.data?.agents.find((agent) => agent.id === agentId)?.displayName ?? agentId;
+  const agent = status.data?.agents.find((one) => one.id === agentId);
+  const agentName = agent?.displayName ?? agentId;
   const changed = async () => {
     await queryClient.invalidateQueries({ queryKey: ["agent-cli", agentId] });
     await queryClient.invalidateQueries({ queryKey: ["agent-cli-profiles", agentId] });
@@ -82,6 +84,7 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
         talk to {agentName} like any agent.
       </p>
 
+      {agent ? <AnsweredByCard agent={agent} admin={admin} /> : null}
       <Card title="Coding CLI">
         <div className="space-y-3 text-sm">
           <div className="flex flex-wrap items-center gap-2">

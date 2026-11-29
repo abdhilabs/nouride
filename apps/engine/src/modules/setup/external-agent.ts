@@ -92,6 +92,11 @@ export async function setAnsweredBy(
   if (asOrchestrator) return { ok: false, field: "cli", error: asOrchestrator };
   if (input.cli !== null && agent.config.access === "open") return { ok: false, field: "cli", error: cliOnOpenRefusal(input.agentId) };
   if (input.cli === null && !agent.config.external) return { ok: true };
+  // Made on a coding CLI alone, it has no model of Nouride's: without its CLI nothing would answer it, and its pack
+  // would no longer load. Said as what is missing, where the write was put back as "the agent no longer loads".
+  if (input.cli === null && !(agent.config.llm.provider && agent.config.llm.model)) {
+    return { ok: false, field: "cli", error: `${agent.config.displayName || input.agentId} has no model of its own to answer with. Choose a provider and a model for it first.` };
+  }
   const profile = input.profile?.trim();
   const cli = input.cli;
   // Another CLI is not asked for the model named for the one before: the key was kept, so a switch from Codex to Claude

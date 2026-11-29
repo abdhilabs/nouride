@@ -11,7 +11,7 @@ import { useTopOnChange } from "@/commons/hooks/use-top-on-change";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import { api } from "@/commons/lib/api";
 import type { SetupState } from "@nouride/wire";
-import type { ChosenCli } from "./CliStep";
+import type { ChosenCli } from "@/commons/components/agents/CliWay";
 import { SubscriptionOffer, SubscriptionStep } from "./SubscriptionStep";
 import { AgentStep } from "./AgentStep";
 import { MemoryStep } from "./MemoryStep";

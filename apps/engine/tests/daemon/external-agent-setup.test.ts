@@ -184,6 +184,26 @@ describe("an external agent from the dashboard", () => {
 });
 
 describe("an agent that exists, answered by a coding CLI or by its model again (0.8.1)", () => {
+  test("one made on a coding CLI alone is not left with nothing to answer it: its model again is refused until it has one", async () => {
+    // No provider on the install: the agent's pack names no model. Taking its CLI away wrote a pack that no longer
+    // loaded, put back with "the agent no longer loads"; it is refused before anything is written, in words.
+    const { registry, setup } = await service();
+    expect(await setup.createAgent({ id: "solo", displayName: "Solo", systemPrompt: "", model: "", external: { cli: "claude-code" }, actor: "t" })).toMatchObject({ ok: true });
+    // As it loads on an install with no provider: no model of Nouride's named (`persona/config.ts`).
+    const path = join(root, "agents", "solo", "config.toml");
+    Object.assign(registry.get("solo")!.config.llm, { provider: "", model: "" });
+    const pack = await readTextFileIfExists(path);
+    expect(await setup.setAnsweredBy({ agentId: "solo", cli: null, actor: "t" })).toEqual({ ok: false, field: "cli", error: "Solo has no model of its own to answer with. Choose a provider and a model for it first." });
+    expect(await readTextFileIfExists(path)).toBe(pack);
+    expect(registry.get("solo")?.config.external?.cli).toBe("claude-code");
+    // To another coding CLI it goes as before, and with a model of its own, to that model.
+    expect(await setup.setAnsweredBy({ agentId: "solo", cli: "codex", actor: "t" })).toEqual({ ok: true });
+    expect(registry.get("solo")?.config.external?.cli).toBe("codex");
+    expect(registry.get("solo")?.config.llm.model).toBe("gpt-4o");
+    expect(await setup.setAnsweredBy({ agentId: "solo", cli: null, actor: "t" })).toEqual({ ok: true });
+    expect(registry.get("solo")?.config.external).toBeUndefined();
+  });
+
   test("is given [external] through the loader, and has it taken out again, its pack's other keys kept", async () => {
     const { registry, setup } = await service();
     // The first agent made is the orchestrator, which is never made external: Nouva first, then Nix.

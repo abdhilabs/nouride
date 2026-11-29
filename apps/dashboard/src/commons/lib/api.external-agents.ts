@@ -16,6 +16,8 @@ export const externalAgentsApi = {
   cliAccounts: (fresh = false) => request<{ clis: CliAccountsView[] }>(`${control}/cli-accounts${fresh ? "?fresh=1" : ""}`),
   /** Asks the account's maker, at most every few minutes; `use` null where it is not known. */
   cliAccountUse: (cli: string, name: string) => request<CliAccountUse>(`${account(cli, name)}/use`),
+  /** Admin only: which coding CLI answers an agent, on which account, or none for its own model again. */
+  setAnsweredBy: (agent: string, to: { cli: string; profile?: string } | { cli: null }) => post<{ ok: true }>(`${control}/agents/${agent}/answered-by`, to),
   addCliAccount: (cli: string, name: string) => post<{ ok: true }>(`${control}/cli-accounts`, { cli, name }),
   removeCliAccount: (cli: string, name: string) => request<{ ok: true }>(account(cli, name), { method: "DELETE" }),
   startAccountLogin: (cli: string, name: string) => post<{ login: CliLoginView }>(`${account(cli, name)}/login`, {}),

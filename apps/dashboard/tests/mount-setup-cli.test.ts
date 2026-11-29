@@ -6,9 +6,9 @@
 
 import { describe, expect, test } from "bun:test";
 import type { CliAccountsView } from "@nouride/wire";
-import { accountOf, offeredClis } from "../src/modules/setup/CliStep.tsx";
+import { accountOf, offeredClis } from "../src/commons/components/agents/CliWay.tsx";
 import { setupStep } from "../src/modules/setup/index.page.tsx";
-import { answer, press, recordPosts, renderPage, useMountHarness } from "./mount-harness.ts";
+import { answer, errors, press, recordPosts, renderPage, useMountHarness } from "./mount-harness.ts";
 import { eventually } from "./wait.ts";
 
 useMountHarness();
@@ -191,7 +191,11 @@ describe("the setup with no API key", () => {
         // On the server already: the last button asks only for what is left.
         expect([button("Sign in to continue")?.disabled, button("Install and sign in to continue") === undefined]).toEqual([true, true]);
         button("Sign in")!.click();
-        await eventually(() => record.posts.some((post) => post.path === "/cli-accounts/codex/default/login"), 3_000, "the sign-in started");
+        // What was sent and what the step said go into the failure: this wait failed twice in a whole run of the folder
+        // and never alone, with nothing to say which of the two requests was missing.
+        await eventually(() => record.posts.some((post) => post.path === "/cli-accounts/codex/default/login"), 3_000, "the sign-in started").catch((err) => {
+          throw new Error(`${String(err)}; sent ${JSON.stringify(record.posts.map((post) => post.path))}; the step said "${text(host.querySelector<HTMLElement>("[data-cli-sign-in]") ?? host).slice(-300)}"; errors ${JSON.stringify(errors.slice(-3)).slice(0, 600)}`);
+        });
       });
       expect(record.posts.map((post) => [post.path, post.body])).toEqual([["/cli-accounts", { cli: "codex", name: "default" }], ["/cli-accounts/codex/default/login", {}]]);
     } finally {

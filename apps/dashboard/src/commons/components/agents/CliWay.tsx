@@ -1,7 +1,7 @@
 /**
- * A subscription used through a coding CLI, in the setup: one of the two ways the subscription step offers
- * (`SubscriptionStep.tsx`), and the only one on a build that carries no gateway. Some people have no API key, and the
- * setup had no step they could finish.
+ * A coding CLI picked, put on this server and signed in, in one place: one of the two ways the setup's subscription
+ * step offers (`SubscriptionStep.tsx`), where some people have no API key and the setup had no step they could
+ * finish, and the step of an agent's page that changes what answers it (`ChangeAnsweredBy.tsx`).
  *
  * The two things a CLI needs before an agent can answer through it, in the order they happen: it is on this server
  * (Install, run by the server, with how it goes), and an account of it is signed in (the CLI's own sign-in, a link to
@@ -44,7 +44,7 @@ export const accountOf = (cli: CliAccountsView): { name: string; signedIn: boole
 /** The offered CLIs by name, as a sentence says them: "Claude Code, Codex or Antigravity". */
 export const namedClis = (clis: readonly CliAccountsView[]): string => new Intl.ListFormat("en", { style: "long", type: "disjunction" }).format(clis.map((cli) => cli.name));
 
-export function CliWay({ onReady }: { onReady: (chosen: ChosenCli) => void }) {
+export function CliWay({ onReady, current }: { onReady: (chosen: ChosenCli) => void; /** The CLI that answers the agent now, picked to begin with and marked. */ current?: string }) {
   const queryClient = useQueryClient();
   const accounts = useQuery({ queryKey: ["cli-accounts"], queryFn: () => api.cliAccounts(), retry: false });
   const offered = offeredClis(accounts.data?.clis ?? []);
@@ -52,10 +52,13 @@ export function CliWay({ onReady }: { onReady: (chosen: ChosenCli) => void }) {
   // The one that is furthest along is picked for the person: signed in, else on the server, else the first.
   useEffect(() => {
     if (picked !== null || offered.length === 0) return;
-    setPicked((offered.find((cli) => accountOf(cli).signedIn) ?? offered.find((cli) => cli.installed) ?? offered[0]!).id);
-  }, [offered, picked]);
+    setPicked((offered.find((cli) => cli.id === current) ?? offered.find((cli) => accountOf(cli).signedIn) ?? offered.find((cli) => cli.installed) ?? offered[0]!).id);
+  }, [offered, picked, current]);
   const cli = offered.find((one) => one.id === picked) ?? null;
-  const account = cli ? accountOf(cli) : null;
+  /** The account picked by hand, a CLI: one with several signed in is asked which. */
+  const [named, setNamed] = useState<Record<string, string>>({});
+  const byHand = cli?.accounts.find((one) => one.name === named[cli.id]);
+  const account = cli ? (byHand ? { name: byHand.name, signedIn: byHand.signedIn === true, there: true } : accountOf(cli)) : null;
   const [signing, setSigning] = useState(false);
   const again = () => void queryClient.invalidateQueries({ queryKey: ["cli-accounts"] });
   // An account is added where the CLI has none, then its own sign-in is started on this server.
@@ -86,7 +89,8 @@ export function CliWay({ onReady }: { onReady: (chosen: ChosenCli) => void }) {
                 <input type="radio" className="radio radio-sm radio-primary" name="setup-cli" checked={picked === one.id} onChange={() => { setPicked(one.id); setSigning(false); }} />
                 <span className="text-sm font-semibold">{one.name}</span>
                 {one.maker ? <span className="text-base-content/65 text-xs">by {one.maker}</span> : null}
-                <span className="ml-auto text-xs">
+                <span className="ml-auto flex items-center gap-2 text-xs">
+                  {one.id === current ? <span className="text-base-content/65" data-cli-now>Now</span> : null}
                   {stands.signedIn ? <span className="text-success">Signed in</span> : one.installed ? <span className="text-base-content/65">On this server</span> : <span className="text-base-content/65">Not on this server yet</span>}
                 </span>
               </span>
@@ -95,6 +99,19 @@ export function CliWay({ onReady }: { onReady: (chosen: ChosenCli) => void }) {
           );
         })}
       </div>
+
+      {cli && account && cli.accounts.length > 1 ? (
+        <label className="flex flex-wrap items-center gap-2 text-sm" data-cli-account>
+          <span className="font-semibold">Account</span>
+          <select className="select select-sm rounded-xl" value={account.name} onChange={(event) => { setNamed((now) => ({ ...now, [cli.id]: event.target.value })); setSigning(false); }}>
+            {cli.accounts.map((one) => (
+              <option key={one.name} value={one.name}>
+                {one.name}{one.signedIn === true ? "" : " (not signed in)"}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : null}
 
       <CliMemoryHint />
 

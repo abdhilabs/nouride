@@ -1,7 +1,7 @@
 /**
  * The setup's second step: the first agent, a Nourider named Nourider, its headline and personality filled in for the
  * person to keep or change. On a model the provider step connected, or, where a coding CLI was chosen instead
- * (`CliStep.tsx`), answered through that CLI on the account that was signed in.
+ * (`CliWay.tsx`), answered through that CLI on the account that was signed in.
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -11,7 +11,7 @@ import { HeadlineField } from "@/commons/components/ui/HeadlineField";
 import { Combobox } from "@/commons/components/ui/Combobox";
 import { useWide } from "@/commons/hooks/use-wide";
 import { api } from "@/commons/lib/api";
-import type { ChosenCli } from "./CliStep";
+import type { ChosenCli } from "@/commons/components/agents/CliWay";
 
 /**
  * What answers the agent: a model picked from the provider's, or, where a coding CLI was chosen, a line in its place.
