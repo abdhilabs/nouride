@@ -65,6 +65,8 @@ describe("the setup with no API key", () => {
       await eventually(() => host.querySelector("[data-subscription-offer]") !== null, 3_000, "the card under the key form");
       const card = host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!;
       expect([...card.querySelectorAll("span > span")].map((line) => line.textContent)).toEqual(["Use a subscription you already have", "No API key: your agent runs on an AI subscription you already pay for."]);
+      // A spark, not a tick: a tick read as something already done.
+      expect([...card.querySelectorAll("svg")].map((icon) => icon.getAttribute("class")?.split(" ").find((name) => name.startsWith("lucide-") && name !== "lucide-icon"))).toEqual(["lucide-sparkles", "lucide-arrow-right"]);
       card.click();
       await eventually(() => host.querySelector("[data-cli-step]") !== null, 3_000, "the step");
       await eventually(() => choices(host).some((choice) => choice[1] === true), 3_000, "one picked");

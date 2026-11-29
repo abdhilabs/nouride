@@ -15,7 +15,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, BadgeCheck, Terminal } from "lucide-react";
+import { ArrowLeft, ArrowRight, Sparkles, Terminal } from "lucide-react";
 import type { CliAccountsView, SetupState } from "@nouride/wire";
 import { NougateMark } from "@/commons/components/brand/logos";
 import { api } from "@/commons/lib/api";
@@ -51,7 +51,7 @@ export function SubscriptionOffer({ state, onUse }: { state: SetupState | undefi
         className="group w-full text-left rounded-2xl border border-primary/30 bg-primary/[0.06] hover:bg-primary/[0.1] px-4 py-3.5 flex items-center gap-3 transition-colors active:scale-[0.99]"
       >
         <span className="size-10 shrink-0 rounded-xl bg-base-100 grid place-items-center text-primary shadow-xs">
-          <BadgeCheck size={20} aria-hidden="true" />
+          <Sparkles size={20} aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-bold text-base-content">Use a subscription you already have</span>
