@@ -62,7 +62,15 @@ export interface SecretEntry {
  *
  * Still not values. `SecretStore` has no route to read one back and this does not add one.
  */
-export function secretInventory(deps: SettingsDeps, /** A profile whose key is given by itself later, and that nothing asks for until then. */ waits?: (profile: { baseUrl: string }) => boolean): SecretEntry[] {
+export function secretInventory(
+  deps: SettingsDeps,
+  /** A profile whose key is given by itself later, and that nothing asks for until then. */ waits?: (profile: { baseUrl: string }) => boolean,
+  /**
+   * What uses a secret that no setting names: a coding CLI's account keeps its sign-in as one. Unsaid, Claude Code's
+   * was listed with "Nothing in your settings uses this name", and deleting it signed the account out.
+   */
+  also: readonly { name: string; usedBy: string }[] = [],
+): SecretEntry[] {
   const usage = new Map<string, string[]>();
   const note = (name: string | undefined, what: string): void => {
     const key = name?.trim();
@@ -92,6 +100,8 @@ export function secretInventory(deps: SettingsDeps, /** A profile whose key is g
   if (web.searchApiKey && (deps.secrets.origin(web.searchApiKey) || web.searchEndpoint || web.searchKind !== "brave")) {
     note(web.searchApiKey, "web search");
   }
+
+  for (const one of also) note(one.name, one.usedBy);
 
   const stored = new Set(deps.secrets.inventory().map((entry) => entry.name));
   const names = [...new Set([...stored, ...usage.keys()])].sort();

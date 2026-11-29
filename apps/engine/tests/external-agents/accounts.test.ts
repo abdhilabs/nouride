@@ -258,6 +258,14 @@ describe("coding-CLI accounts", () => {
     expect(file.load()).toEqual({ fake: [] });
   });
 
+  test("each account's kept token is named as the secret store names it, with whose sign-in it is; one with no token is not", () => {
+    // What the Secrets page says uses it: unsaid, the token read as a secret nothing needs.
+    const accounts = new CliAccounts({ file: { load: () => ({ fake: ["default", "work"] }), save: () => {} }, tokens: { get: (name) => (name === "cli-fake-default" ? "fk-tok-x" : undefined), set: async () => {}, delete: async () => true } });
+    const row = { id: "fake", name: "Fake CLI", install: "", sharedLogin: { args: [], env: "FAKE_TOKEN", tokenPrefix: "fk-" } } as unknown as CliRow;
+    const files = { id: "other", name: "Other CLI", install: "" } as unknown as CliRow;
+    expect(accounts.tokenSecrets([row, files])).toEqual([{ name: "cli-fake-default", usedBy: "Fake CLI's sign-in (account default)" }]);
+  });
+
   test("listed: every account an agent moves through, the limits each is at, and where an agent is now", async () => {
     const accounts = new CliAccounts({ file: { load: () => ({ fake: ["spare"] }), save: () => {} }, tokens: { get: (name) => (name === "cli-fake-work" ? undefined : "fk-tok-x"), set: async () => {}, delete: async () => true } });
     const row = { id: "fake", name: "Fake CLI", install: "", sharedLogin: { args: [], env: "FAKE_TOKEN", tokenPrefix: "fk-" } } as unknown as CliRow;

@@ -134,6 +134,16 @@ describe("what is missing", () => {
     ]);
   });
 
+  test("a coding CLI's sign-in, kept as a secret no setting names, is listed with whose sign-in it is", async () => {
+    // Claude Code's account keeps its token so: listed with "Nothing in your settings uses this name", it read as one
+    // to tidy away, and deleting it signed the account out.
+    const { secrets } = await inventory();
+    await secrets.set("cli-claude-code-default", "a-test-token");
+    const entry = (also: { name: string; usedBy: string }[]) => secretInventory({ config, secrets } as unknown as SettingsDeps, undefined, also).find((one) => one.name === "cli-claude-code-default");
+    expect(entry([{ name: "cli-claude-code-default", usedBy: "Claude Code's sign-in (account default)" }])?.usedBy).toEqual(["Claude Code's sign-in (account default)"]);
+    expect(entry([])?.usedBy).toEqual([]);
+  });
+
   test("a stored credential nothing refers to is still listed, with nothing to show for it", async () => {
     // A leftover, or a name that does not match the config — and the second is a typo that looks
     // exactly like a working setup until something tries to authenticate.

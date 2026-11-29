@@ -95,6 +95,11 @@ export class CliAccounts {
     this.add(row.id, account);
   }
 
+  /** Each account's token as the secret store names it, with whose sign-in it is: what the Secrets page says uses it. */
+  tokenSecrets(rows: readonly CliRow[]): { name: string; usedBy: string }[] {
+    return rows.flatMap((row) => this.names(row.id).filter((account) => this.token(row, account) !== undefined).map((account) => ({ name: tokenSecretName(row.id, account), usedBy: `${row.name}'s sign-in (account ${account})` })));
+  }
+
   /** The accounts added for a CLI on the Models page, which any of its agents may pick. */
   names(cli: string): string[] {
     return this.deps.file?.load()[cli] ?? [];

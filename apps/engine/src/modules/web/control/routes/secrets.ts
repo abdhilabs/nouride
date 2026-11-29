@@ -40,7 +40,9 @@ export function registerSecretRoutes(control: ControlApp, deps: ControlDeps): vo
     // said beside the names, where somebody looks. Where the key is, never the key.
     // A profile on the gateway this build carries, off: its key is the gateway's to make once it runs (`nougate-profiles.ts`).
     const gateway = { origin: deps.llmGateway?.carried && deps.ctx.config ? bundledOrigin(deps.ctx.config) : null, running: deps.llmGateway?.current() ?? null };
-    return c.json({ secrets: deps.settings.secretInventory((profile) => bundledState(profile.baseUrl, gateway) === "off"), sealedInSnapshots: Boolean(deps.ctx.config.daemon.backupSeal), lock: deps.settings.secretLock() } satisfies { secrets: SecretEntry[]; sealedInSnapshots?: boolean; lock?: SecretLock });
+    // A coding CLI's account keeps its sign-in as a secret no setting names: said as what uses it.
+    const signIns = deps.externalAgents?.accounts.tokenSecrets(deps.externalAgents.rows()) ?? [];
+    return c.json({ secrets: deps.settings.secretInventory((profile) => bundledState(profile.baseUrl, gateway) === "off", signIns), sealedInSnapshots: Boolean(deps.ctx.config.daemon.backupSeal), lock: deps.settings.secretLock() } satisfies { secrets: SecretEntry[]; sealedInSnapshots?: boolean; lock?: SecretLock });
   });
 
   /** The backup passphrase (0.8.18): `{ passphrase }` sets it, `{ off: true }` keeps secrets out of snapshots. Admin. */
