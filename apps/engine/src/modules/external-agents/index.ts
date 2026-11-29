@@ -453,7 +453,11 @@ export class ExternalAgents implements RunnerHost {
 
   /** A conversation ended — `/new`, `/reset`, a rollover, a delete — and its CLI session with it, kept or open. */
   forgetSession(agentId: string, gatewayId: string, chatId: string): void {
-    const key = cliSessionKey(gatewayId, chatId);
+    this.forgetKey(agentId, cliSessionKey(gatewayId, chatId));
+  }
+
+  /** The same by the session's key: a chat's, or a helper's own (`TurnRequest.cliSession`). */
+  forgetKey(agentId: string, key: string): void {
     this.contexts.forget(agentId, key);
     const open = this.running.get(agentId);
     const sessionId = open?.sessionOf(key);

@@ -92,7 +92,7 @@ describe("said on the pages", () => {
 });
 
 describe("the Models page with no model provider", () => {
-  const WORDS = "Your agents answer through their coding app, signed in with your own account, and what they remember is filed through it each night. Two things wait for a model provider: an agent learning a new skill by itself, and another model answering when the coding app cannot.";
+  const WORDS = "Your agents answer through their coding app, signed in with your own account. The rest of what Nouride does for them runs through it too, on the same plan: filing what they remember each night, learning a skill from their work, a helper's errand. With one subscription, nothing answers while the coding app is signed out or at its plan's limit.";
 
   test("says what running on a subscription means, where an agent answers through a coding CLI", async () => {
     answer({ "/status": ok(statusOf("nourider", ON_CLI)), "/cli-accounts": ok({ clis: [cli()] }), "/providers": ok({ providers: [] }), ...JOBS });

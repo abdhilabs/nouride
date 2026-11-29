@@ -58,6 +58,7 @@ import { bringConfigForward } from "@/boot/config-forward.ts";
 import { EDITION, GATEWAY_CARRIED } from "@/commons/build.ts";
 import { installShutdown } from "@/boot/shutdown.ts";
 import { startExternalAgents } from "@/boot/external-agents.ts";
+import { cliProviderOf } from "@/modules/external-agents/helper-provider.ts";
 import { takeDataDirLock } from "@/boot/lock.ts";
 import { assertUpgradeFloor, loadConfigPastTheFloor } from "@/boot/upgrade-floor.ts";
 import { startApplianceIfPresent } from "@/boot/appliance.ts";
@@ -162,6 +163,9 @@ export async function runDaemon(): Promise<void> {
     pauses: pausedAgentsState(state),
     refuse: refusedByThisInstall(config),
   });
+  // An agent on a coding CLI that names no model (an install on a subscription alone): Nouride's own work around it
+  // is asked of that CLI, in words, as the person picked its model for everything the agent does.
+  providers.throughCli = cliProviderOf(externalAgents, (agentId) => registry.get(agentId));
   // Each agent's user and folders; an agent loaded later, when it loads. Not waited on: the first start hands every
   // agent's folders over — on the live box some 450,000 files — and the gateways connect meanwhile; a command that
   // comes first gets its folders from the helper itself, which does the same.

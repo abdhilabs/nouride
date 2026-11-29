@@ -29,11 +29,11 @@ import { PAGE_ASKS } from "@/commons/components/agents/page-asks";
 import { KeyHints } from "@/commons/components/providers/KeyHints";
 
 /**
- * What an install with no model provider is told, where its agents answer through a coding CLI: what runs through
- * the CLI as well, and the two things that wait for a provider (`reflection`, and the answer when a CLI cannot).
+ * What an install with no model provider is told, where its agents answer through a coding CLI: that Nouride's own
+ * work around them runs through the CLI as well, and the one thing nothing does, the answer while that CLI cannot.
  */
 const ON_SUBSCRIPTION =
-  "Your agents answer through their coding app, signed in with your own account, and what they remember is filed through it each night. Two things wait for a model provider: an agent learning a new skill by itself, and another model answering when the coding app cannot.";
+  "Your agents answer through their coding app, signed in with your own account. The rest of what Nouride does for them runs through it too, on the same plan: filing what they remember each night, learning a skill from their work, a helper's errand. With one subscription, nothing answers while the coding app is signed out or at its plan's limit.";
 
 const KINDS = [
   { id: "anthropic", label: "Anthropic", baseUrl: "https://api.anthropic.com/v1" },

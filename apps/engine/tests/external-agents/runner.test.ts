@@ -157,6 +157,22 @@ describe("a turn of an external agent", () => {
     expect(asks[0]).toMatchObject({ tool: "fake:Bash", params: { command: "git push" }, reason: "Fake CLI asks to run the command above", chatId: "555" });
   });
 
+  test("a helper's turn runs in a session of its own beside the chat's, let go when it ends; the chat's is kept", async () => {
+    const { runner, req, service, agent } = setup();
+    await runner.run(req("the chat's own"));
+    const cli = await service.connection(agent);
+    const chat = cli.sessionOf("telegram:coder|555");
+    expect(chat).toBeString();
+    await runner.run(req("the helper's brief", { cliSession: "helper|sub-1", helper: true }));
+    // Not the chat's session: its parent's prompt would be waiting in that one.
+    await eventually(() => cli.stderrTail.some((line) => line.startsWith("closed:")), 2_000, "the helper's session closed");
+    const closed = cli.stderrTail.filter((line) => line.startsWith("closed:")).map((line) => line.slice("closed:".length));
+    expect(closed).toHaveLength(1);
+    expect(closed[0]).not.toBe(chat);
+    expect(cli.sessionOf("helper|sub-1")).toBeUndefined();
+    expect(cli.sessionOf("telegram:coder|555")).toBe(chat);
+  });
+
   test("an update it sends that no reader can take is passed over: this turn and the next end as they should (0.8.1)", async () => {
     // A plan without its entries threw in the reader, which ended the reading of the CLI's stdout: the turn waited
     // forever, and the CLI died at its next write, failing another conversation's turn.

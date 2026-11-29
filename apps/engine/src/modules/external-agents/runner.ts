@@ -60,8 +60,8 @@ export interface RunnerHost {
   keepSession(agentId: string, key: string, sessionId: string, instructions: string | null): void;
   /** The fingerprint of the instructions the conversation's session opened on; none where it is not known (0.8.8). */
   instructedWith(agentId: string, key: string): string | undefined;
-  /** A conversation's session let go, open or kept, so its next one is new. */
-  forgetSession(agentId: string, gatewayId: string, chatId: string): void;
+  /** A conversation's session let go, open or kept, so its next one is new: by its key (`cliSessionKey`, or a helper's own). */
+  forgetKey(agentId: string, key: string): void;
   /** Told the processes the CLI started for a session opened here, where the conversation's work is followed. */
   born?(agentId: string, gatewayId: string, chatId: string): ((pids: number[] | null) => void) | undefined;
   /** Whether an open session still owes its chat words it said by itself, or a command it left running. */
@@ -249,7 +249,8 @@ export class ExternalTurnRunner {
     const external = this.agent.config.external;
     if (!external) throw new NourideError("external_agent", `${this.agent.config.id} is not an external agent`);
     const agentId = this.agent.config.id;
-    const key = cliSessionKey(req.gatewayId, req.chatId);
+    // A helper's turn has a conversation of its own in the CLI: its parent's prompt is waiting in the chat's.
+    const key = req.cliSession ?? cliSessionKey(req.gatewayId, req.chatId);
     const turnMessages: ChatMessage[] = [req.userMessage];
     const empty = (paused: boolean): TurnResult => this.result(req, "", turnMessages, [], 0, 0, "stop", paused);
     if (req.pause?.()) return empty(true);
@@ -501,6 +502,8 @@ export class ExternalTurnRunner {
       release();
       this.host.spending?.clear(agentId, key);
       letSession?.();
+      // A helper's conversation ends with its turn: kept, each would be a session nobody comes back to.
+      if (req.cliSession) this.host.forgetKey(agentId, key);
       endLending?.();
       req.signal?.removeEventListener("abort", cancel);
     }
@@ -543,7 +546,7 @@ export class ExternalTurnRunner {
      */
     const open = cli.sessionOf(key);
     if (instructions !== null && (open ?? this.host.keptSession(agentId, key)) && this.host.instructedWith(agentId, key) !== instructions && !(open && this.host.owes(agentId, cli, open))) {
-      this.host.forgetSession(agentId, req.gatewayId, req.chatId);
+      this.host.forgetKey(agentId, key);
     }
     // Its Nouride skills, where its CLI reads its own — in any folder, a mission's too.
     await this.host.syncSkills(this.agent, cli.row)

@@ -55,27 +55,37 @@ function noModel(agent: Pick<LoadedAgent, "config">): LLMProvider {
   };
 }
 
+/** The profiles, as what looks one up on an agent's behalf needs them. */
+export type AgentProfiles = Pick<ProviderRegistry, "get"> & Partial<Pick<ProviderRegistry, "throughCli">>;
+
 /**
- * The profiles as one agent reads them: the registry's own, and, for an agent a coding CLI answers that names none, the
- * profile it does not have is the stand-in that says so when asked (`noModel`). A profile that is named and not
- * defined still throws, as a pack's mistake does.
+ * The profiles as one agent reads them: the registry's own, and, for an agent a coding CLI answers that names none
+ * (an install on a subscription alone), the profile it does not have is its coding CLI, asked in words
+ * (`ProviderRegistry.throughCli`): the person picked that CLI's model for everything the agent does. Where no CLI is
+ * wired, a stand-in that says what is missing when asked (`noModel`). A profile that is named and not defined still
+ * throws, as a pack's mistake does.
  *
- * For what looks a profile up by its name on an agent's behalf (`summarizerFor`): the summary's client was built after
- * every reply, whether or not there was anything to summarize, so each turn of such an agent answered and was then
- * logged as failed.
+ * For what looks a profile up by its name on an agent's behalf (`summarizerFor`) too: the summary's client was built
+ * after every reply, whether or not there was anything to summarize, so each turn of such an agent answered and was
+ * then logged as failed.
  */
-export function providersOf(providers: Pick<ProviderRegistry, "get">, agent: Pick<LoadedAgent, "config">): Pick<ProviderRegistry, "get"> {
+export function providersOf(providers: AgentProfiles, agent: Pick<LoadedAgent, "config">): Pick<ProviderRegistry, "get"> {
   if (!agent.config.external || agent.config.llm.provider) return providers;
-  return { get: (name) => (name ? providers.get(name) : noModel(agent)) };
+  return { get: (name) => (name ? providers.get(name) : (providers.throughCli?.(agent) ?? noModel(agent))) };
 }
 
 /** An agent's own provider, as a turn of its is given it (`providersOf`). */
-export function providerOf(providers: Pick<ProviderRegistry, "get">, agent: Pick<LoadedAgent, "config">): LLMProvider {
+export function providerOf(providers: AgentProfiles, agent: Pick<LoadedAgent, "config">): LLMProvider {
   return providersOf(providers, agent).get(agent.config.llm.provider);
 }
 
 export class ProviderRegistry {
   private clients = new Map<string, LLMProvider>();
+  /**
+   * An agent's coding CLI as a provider that answers in words, for one that names no model of Nouride's
+   * (`external-agents/helper-provider.ts`). Set at boot, once the CLIs are there; absent in a process with none.
+   */
+  throughCli?: (agent: Pick<LoadedAgent, "config">) => LLMProvider | undefined;
   /** What each profile's endpoint says about its models — one listing per profile, for hearing and for windows. */
   readonly catalog: ModelCatalog;
 

@@ -20,32 +20,15 @@ describe("what a coding CLI is lent", () => {
   });
 });
 
-describe("`delegate`, a helper that runs on the agent's own model of Nouride's", () => {
-  const definitions = ["delegate", "notes"].map((name) => ({ name, description: name, parameters: { type: "object", properties: {} } }));
-  const turnOf = (provider: string): TurnRequest => {
-    const base = fakeAgent().config;
-    const agent = { ...fakeAgent(), config: { ...base, id: "coder", external: { cli: "claude-code" }, llm: { ...base.llm, provider } } } as unknown as LoadedAgent;
-    return { agent, toolset: { definitions } } as unknown as TurnRequest;
-  };
-  const session = { agentId: "coder", key: "c1" };
-  const names = (lent: LentTools) => lent.definitions(session).map((definition) => definition.name);
-
-  test("is lent to an agent whose pack names a model", () => {
-    const lent = new LentTools();
-    const end = lent.begin("coder", "c1", turnOf("test"), {} as ExecutorDeps);
-    expect(names(lent)).toEqual(["delegate", "notes"]);
-    end();
-    expect(names(lent)).toEqual(["delegate", "notes"]);
-  });
-
-  test("and not to one that names none, an install on a subscription alone: the helper had nothing to answer it", async () => {
-    const lent = new LentTools();
-    const end = lent.begin("coder", "c1", turnOf(""), {} as ExecutorDeps);
-    expect(names(lent)).toEqual(["notes"]);
-    // Called all the same, by a CLI that remembered it from another install: refused as a tool that is not lent.
-    expect(await lent.call(session, "delegate", {})).toEqual({ content: "delegate is not one of the tools Nouride lends. Use your own", isError: true });
-    end();
-    // Between turns too, where a CLI lists its tools.
-    expect(names(lent)).toEqual(["notes"]);
+describe("`delegate`", () => {
+  test("is lent to an agent whatever its pack says of a model: with none, its helper runs through its own coding CLI", () => {
+    const definitions = ["delegate", "notes"].map((name) => ({ name, description: name, parameters: { type: "object", properties: {} } }));
+    for (const provider of ["test", ""]) {
+      const base = fakeAgent().config;
+      const agent = { ...fakeAgent(), config: { ...base, id: "coder", external: { cli: "claude-code" }, llm: { ...base.llm, provider } } } as unknown as LoadedAgent;
+      const lent = new LentTools();
+      lent.begin("coder", "c1", { agent, toolset: { definitions } } as unknown as TurnRequest, {} as ExecutorDeps);
+      expect(lent.definitions({ agentId: "coder", key: "c1" }).map((definition) => definition.name)).toEqual(["delegate", "notes"]);
+    }
   });
 });

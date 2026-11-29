@@ -7,7 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { ConfigError, NourideError, type LLMProvider, type LoadedAgent } from "@nouride/shared";
-import { NO_MODEL, providerOf, providersOf, type ProviderRegistry } from "@/modules/llm/providers.ts";
+import { NO_MODEL, providerOf, providersOf, type AgentProfiles } from "@/modules/llm/providers.ts";
 import { fakeAgent } from "../helpers.ts";
 
 const real = { kind: "openai", baseUrl: "https://fake.test/v1" } as unknown as LLMProvider;
@@ -16,7 +16,7 @@ const registry = {
     if (name !== "test") throw new ConfigError(`provider profile "${name}" is not defined (known: test)`);
     return real;
   },
-} as Pick<ProviderRegistry, "get">;
+} as AgentProfiles;
 const agent = (llm: { provider: string }, external = true): LoadedAgent =>
   ({ ...fakeAgent(), config: { ...fakeAgent().config, id: "nox", displayName: "Nox", llm: { ...fakeAgent().config.llm, ...llm }, ...(external ? { external: { cli: "claude-code" } } : {}) } }) as unknown as LoadedAgent;
 
@@ -36,6 +36,20 @@ describe("the provider of an agent a coding CLI answers, which names none", () =
     await expect(profiles.get("").chat({ model: "", messages: [] } as never)).rejects.toMatchObject({ code: NO_MODEL });
     expect(profiles.get("test")).toBe(real);
     expect(() => profiles.get("gone")).toThrow('provider profile "gone" is not defined');
+  });
+
+  test("where its coding CLI is wired as a provider, that is what it is given: the person picked the CLI's model for all the agent does", () => {
+    const cli = { kind: "openai", baseUrl: "" } as unknown as LLMProvider;
+    const seen: string[] = [];
+    const wired = { ...registry, throughCli: (asked: Pick<LoadedAgent, "config">) => (seen.push(asked.config.id), cli) };
+    expect(providerOf(wired, agent({ provider: "" }))).toBe(cli);
+    expect(providersOf(wired, agent({ provider: "" })).get("")).toBe(cli);
+    expect(seen).toEqual(["nox", "nox"]);
+    // Never for a profile it names, nor for an agent on a model.
+    expect(providerOf(wired, agent({ provider: "test" }))).toBe(real);
+    expect(providersOf(wired, agent({ provider: "" })).get("test")).toBe(real);
+    expect(() => providerOf(wired, agent({ provider: "" }, false))).toThrow(ConfigError);
+    expect(seen).toHaveLength(2);
   });
 
   test("a profile it does name is the registry's, and one that is not defined still throws", () => {

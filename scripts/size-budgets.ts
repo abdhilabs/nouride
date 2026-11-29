@@ -35,12 +35,12 @@ export const BUDGET: Record<string, Budget> = {
     why: "the dashboard chat's routes together: upload, send with its page and a first message's model and effort, live, transcripts, files, delete, each answer held to the wire's type and to whose it is",
   },
   "apps/engine/src/modules/external-agents/index.ts": {
-    lines: 672,
-    why: "the service the agents' CLIs run under: connections, sessions, sign-ins (an account's, renewed), models, lent tools, parts, versions, installs, a turn's account, use, the orchestrator's asking mode",
+    lines: 674,
+    why: "the service the agents' CLIs run under: connections, sessions (a chat's, a helper's by key), sign-ins, models, lent tools, parts, versions, installs, a turn's account, use, the orchestrator's mode",
   },
   "apps/engine/src/modules/external-agents/runner.ts": {
-    lines: 450,
-    why: "one turn of a CLI from its session to its answer: each prompt, its steering, usage, lent calls, helpers, a limit by refusal or use read then, its sign-in kept, the orchestrator's asks an admin's",
+    lines: 451,
+    why: "one turn of a CLI from its session (the chat's, or a helper's own) to its answer: each prompt, steering, usage, lent calls, a limit by refusal or use, its sign-in kept, the orchestrator's asks",
   },
   "apps/engine/src/modules/cron/cron.store.ts": {
     lines: 498,
@@ -123,8 +123,8 @@ export const BUDGET: Record<string, Budget> = {
 /** Test files over `MAX_TEST_CODE_LINES`; new cases go in a file of their own. */
 export const TEST_BUDGET: Record<string, Budget> = {
   "apps/engine/tests/external-agents/runner.test.ts": {
-    lines: 1_137,
-    why: "a CLI's turns against the fake CLI, every case on the one `setup` that starts it: accounts, limits by refusal or use read then, sign-in kept, preset, the orchestrator's asks, tool line and skills",
+    lines: 1_151,
+    why: "a CLI's turns against the fake CLI, every case on the one `setup` that starts it: accounts, limits by refusal or use, sign-in kept, preset, the orchestrator's asks, a helper's own session, skills",
   },
   "apps/engine/tests/pipeline/pipeline.test.ts": {
     lines: 3_849,

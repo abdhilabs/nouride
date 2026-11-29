@@ -24,7 +24,7 @@
 
 import { createLogger, helperModel, type ChatMessage, type InstallTiers, type LLMProvider, type SkillLearningSection } from "@nouride/shared";
 import type { AgentRegistry } from "@nouride/persona";
-import type { ProviderRegistry } from "@/modules/llm/providers.ts";
+import { providerOf, type ProviderRegistry } from "@/modules/llm/providers.ts";
 import { meter, metered } from "@/modules/llm/metered.ts";
 import type { UsagePort } from "@/modules/llm/usage.store.ts";
 import type { BudgetVerdict } from "@/modules/llm/budget.ts";
@@ -383,9 +383,6 @@ export class ReflectionEngine {
     const explicit = trigger.kind === "user_request";
     const agent = this.deps.registry.get(turn.agentId);
     if (!agent) return null;
-    // A coding CLI answers it and it names no model of Nouride's (an install on a subscription alone): this pass has
-    // nothing to ask, by the install's own choice, so nothing is warned of at every turn that might have taught it.
-    if (agent.config.external && !agent.config.llm.provider) return null;
 
     // After every check that costs nothing, before the calls that cost: the turn that crossed the cap has answered.
     const verdict = this.deps.spend?.();
@@ -397,7 +394,7 @@ export class ReflectionEngine {
     let provider: LLMProvider;
     try {
       provider = metered(
-        this.deps.providers.get(agent.config.llm.provider),
+        providerOf(this.deps.providers, agent),
         meter(this.deps.usage, { agentId: agent.config.id, provider: agent.config.llm.provider, purpose: "reflection", ...(turn.turnId ? { turnId: turn.turnId } : {}) }),
       );
     } catch (err) {

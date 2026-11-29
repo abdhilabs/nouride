@@ -10,7 +10,7 @@ import type { AgentRegistry } from "@nouride/persona";
 import type { AuditPort, SkillRead } from "@/commons/audit.store.ts";
 import type { BudgetVerdict } from "@/modules/llm/budget.ts";
 import { meter, metered } from "@/modules/llm/metered.ts";
-import type { ProviderRegistry } from "@/modules/llm/providers.ts";
+import { providerOf, type ProviderRegistry } from "@/modules/llm/providers.ts";
 import type { UsagePort } from "@/modules/llm/usage.store.ts";
 import { REVIEW_EVERY_DAYS, reviewLibrary, type ReviewReport } from "./curator.ts";
 import type { DraftsPort } from "./drafts.store.ts";
@@ -86,12 +86,9 @@ export class LibraryReview {
   private asker(agentId: string | undefined): { provider: LLMProvider; model: string; agentId: string } | null {
     const agent = (agentId ? this.deps.registry.get(agentId) : undefined) ?? this.deps.registry.enabled()[0];
     if (!agent) return null;
-    // A coding CLI answers it and it names no model of Nouride's (an install on a subscription alone): nothing to ask,
-    // by the install's own choice, and nothing to warn of each week. What needs no model is still reviewed.
-    if (agent.config.external && !agent.config.llm.provider) return null;
     try {
       const provider = metered(
-        this.deps.providers.get(agent.config.llm.provider),
+        providerOf(this.deps.providers, agent),
         meter(this.deps.usage, { agentId: agent.config.id, provider: agent.config.llm.provider, purpose: "reflection" }),
       );
       return { provider, model: helperModel(this.deps.config.model, agent.config.llm, this.deps.llmDefaults ?? { provider: "" }) || agent.config.llm.model, agentId: agent.config.id };

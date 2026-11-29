@@ -13,9 +13,9 @@ import { sharedToolsKeeper } from "@/modules/toolchain/shared-tools.ts";
 import { workNotesCopy } from "@/modules/notes/tail.ts";
 import { dirname, join } from "@nouride/runtime";
 import { childSessionId, resolveToolIterations, resolveTurnDurationMs, tierModel, toUserMessage, type ChatType, type GateDecision, type LoadedAgent, type Tool, type ToolDefinition } from "@nouride/shared";
-import { TurnExecutor } from "@/modules/llm/executor/index.ts";
 import { wrapUpReserveMs } from "@/modules/llm/executor/deadline.ts";
-import type { ExecutorDeps, TurnRequest } from "@/modules/llm/executor/types.ts";
+import type { ExecutorDeps, TurnBrain, TurnRequest } from "@/modules/llm/executor/types.ts";
+import { brainFor } from "./brain.ts";
 import { resolveToolset, writesWhatPromptsRead, type AgentToolset } from "@/modules/tools/registry.ts";
 import { helperRole, MOVED_NOTE, type SubagentRequest, type SubagentResult } from "@/modules/tools/builtins/delegate.ts";
 import { renderBrief } from "@/modules/tools/builtins/delegate-brief.ts";
@@ -342,20 +342,33 @@ export function helperRunsOn(ctx: TurnContext, parent: LoadedAgent, request: Sub
   return tierModel(parent.config.llm, ctx.deps.config.llm.defaults, request.tier ?? "default");
 }
 
-/** What a helper's executor is built with, whichever way it runs: the parent's, with what the run says. */
+/**
+ * Whether a helper of this agent runs through the agent's own coding CLI: one a CLI answers that names no model of
+ * Nouride's, on an install set up on a subscription alone. Its helper has no model of Nouride's to run on, and the
+ * person picked that CLI's model for everything the agent does.
+ */
+const helperOnCli = (ctx: TurnContext, parent: LoadedAgent): boolean =>
+  parent.config.external !== undefined && !parent.config.llm.provider && ctx.deps.externalAgents !== undefined;
+
+/**
+ * What runs a helper, whichever way it runs: Nouride's executor on the parent's model, built with the parent's and
+ * what the run says; or, for a parent whose coding CLI is its only model (`helperOnCli`), that CLI, in a conversation
+ * of the helper's own (`helperTurn`'s `cliSession`), with the same gate, approvals and steps.
+ */
 export function helperExecutor(
   ctx: TurnContext,
   parent: LoadedAgent,
   request: SubagentRequest,
   run: Pick<ExecutorDeps, "onActivity"> & Partial<Pick<ExecutorDeps, "approvals" | "onRequest">>,
-): TurnExecutor {
+): TurnBrain {
   /**
    * The parent's level, resolved the way the parent's is. With none the executor read `careful`: a person on
    * `balanced` was asked again for every write a helper made, about work they had already let the turn do. In work nobody
    * watches, the level that turn runs at (0.8.1): a job's run is held below its agent's own, and its helper was not.
    */
   const level = () => request.ctx.unattended?.level ?? ctx.approvalLevel(parent, { gatewayId: request.ctx.gatewayId, senderId: request.ctx.senderId });
-  return new TurnExecutor({
+  // Chosen as a turn's is (`brainFor`): the CLI where it is the parent's only model, else the executor.
+  return brainFor(helperOnCli(ctx, parent) ? ctx.deps.externalAgents : undefined, parent, {
     ...(ctx.deps.spill ? { spill: ctx.deps.spill } : {}),
     fitImages: ctx.fitImages,
     // A helper runs as its parent, on the parent's model and fallback.
@@ -420,8 +433,11 @@ export function helperTurn(
   extra: { notes?: string[]; mode?: HelperMode } = {},
 ): Omit<TurnRequest, "signal"> {
   const model = helperRunsOn(ctx, blank, request);
+  const onCli = helperOnCli(ctx, blank);
   return {
     agent: blank,
+    // A conversation of its own in the CLI: the parent's prompt is waiting in the chat's for this helper's report.
+    ...(onCli ? { cliSession: `helper|${sessionId}` } : {}),
     provider: providerOf(ctx.deps.providers, blank),
     ...fallbacksFor(blank, ctx.deps.providers),
     // On the parent's provider, as every helper is: a tier is a model of the parent's, never another endpoint.
@@ -437,6 +453,9 @@ export function helperTurn(
     userMessage: {
       role: "user",
       content: [
+        // Through its parent's coding CLI, the role is said with the brief: the CLI reads the agent's own instruction
+        // file, not a persona handed to it for one turn.
+        ...(onCli ? [blank.persona.identity] : []),
         renderBrief(request.brief),
         ...(extra.notes ?? []),
         workNotesCopy(ctx.deps.notes, { agentId: blank.config.id, gatewayId: request.ctx.gatewayId, chatId: request.ctx.chatId }),

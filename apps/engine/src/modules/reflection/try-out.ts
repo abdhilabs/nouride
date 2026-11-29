@@ -7,7 +7,7 @@ import { helperModel, type InstallTiers, type LLMProvider, type SkillLearningSec
 import type { AgentRegistry } from "@nouride/persona";
 import { redact } from "@nouride/secrets";
 import { meter, metered } from "@/modules/llm/metered.ts";
-import type { ProviderRegistry } from "@/modules/llm/providers.ts";
+import { providerOf, type ProviderRegistry } from "@/modules/llm/providers.ts";
 import type { UsagePort } from "@/modules/llm/usage.store.ts";
 import type { DraftsPort } from "./drafts.store.ts";
 import { refusalOf } from "./gates.ts";
@@ -57,7 +57,7 @@ export async function tryOut(deps: TryDeps, asked: { agentId: string; transcript
   let calls = 0;
   let provider: LLMProvider;
   try {
-    const real = metered(deps.providers.get(agent.config.llm.provider), meter(deps.usage, { agentId: agent.config.id, provider: agent.config.llm.provider, purpose: "reflection" }));
+    const real = metered(providerOf(deps.providers, agent), meter(deps.usage, { agentId: agent.config.id, provider: agent.config.llm.provider, purpose: "reflection" }));
     provider = { ...real, chat: async (request) => ((calls += 1), await real.chat(request)) } as LLMProvider;
   } catch (err) {
     return { error: String(err) };

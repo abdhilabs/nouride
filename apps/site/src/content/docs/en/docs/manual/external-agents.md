@@ -368,8 +368,8 @@ What each of those does for a CLI that it could not do itself:
   for, and how many hand-offs a chain may run: a tag hands the work over where everyone sees it. In a DM it is told that
   `ask_agent` reaches them and a tag does not. Said once a conversation, and again when the room's agents change.
 
-`delegate` is lent only where the agent's pack names a model (0.8.51): its helper runs on that model, and an agent on
-a [subscription alone](#on-a-subscription-alone) has none. `update` and `session_status` stay a Nouride agent's: the
+A helper started with `delegate` runs on the agent's own model, or, for an agent on a
+[subscription alone](#on-a-subscription-alone), through its coding CLI (0.8.51). `update` and `session_status` stay a Nouride agent's: the
 first restarts the daemon, and the CLI with it, mid-turn; the second reports the Nouride model's session, none of which
 is the CLI's. `nouride`, Nouride's own command line, is lent
 to one CLI agent alone: the orchestrator (0.8.51), so what you ask your orchestrator to do to the install it can do
@@ -432,22 +432,22 @@ already pay for, and no API key. The [first-run setup](/en/docs/start/first-run/
 **Use a subscription you already have**, and `nouride setup --cli <id>` does the same from a terminal. The first agent
 is made on the CLI you pick, and it is the orchestrator.
 
-What your agents can do stays the same: the tools Nouride lends, approvals, missions, schedules, rooms and memory.
-What differs while there is no provider:
+What your agents can do stays the same, and so does what Nouride does around them: with no provider, the model is
+the one the agent's coding CLI runs, the one you picked for it.
 
-- **The nightly memory pass runs through the CLI.** Each conversation it files is one prompt to the agent's coding CLI,
-  in a session of its own, with none of Nouride's tools and every question of the CLI's answered no. It is paid from
-  the account's plan, and what the CLI says a prompt took counts toward the pass's nightly limit.
-- **No other model answers when the CLI cannot.** Signed out, or at its plan's limit, the agent says what its CLI said
-  and answers again once the CLI can. [Several accounts](#when-an-account-reaches-its-limit) keep it answering past
-  one plan's limit.
-- **An agent does not learn a skill by itself.** That pass asks a model of Nouride's. Asked to keep something as a
-  skill, it still does, with `skill_create`.
-- **`delegate` is not lent.** Its helper runs on the agent's own model, and a CLI starts helpers of its own.
-- **`/compact` says it could not summarize.** The CLI keeps and compacts its own context.
+- **The nightly memory pass, the learning of skills and the weekly review of the skill library** each ask the agent's
+  coding CLI, one prompt a question, in a session of its own, with none of Nouride's tools and every question of the
+  CLI's answered no.
+- **A helper started with `delegate`** runs through the same CLI as a turn of its own, in a session beside the chat's,
+  with the tools Nouride lends a helper and the same approvals.
+- **All of it is paid from the account's plan.** What the CLI says a prompt took is counted, toward the memory pass's
+  nightly limit and your daily caps; where a CLI says no number, Nouride's own estimate is, marked as one.
+- **Nothing answers while the CLI cannot.** Signed out, or at its plan's limit, the agent says what its CLI said and
+  answers again once the CLI can: the CLI is its only model. [Several accounts](#when-an-account-reaches-its-limit)
+  keep it answering past one plan's limit.
 
 **Models** says this where its list of providers is empty. A provider added there later is given to an agent under
-**Nouride's own model** on its **Brain** tab, and what waited for one works again.
+**Nouride's own model** on its **Brain** tab: that work then runs on it, and it answers when the CLI cannot.
 
 **One subscription answers everyone.** The orchestrator takes every message that names no agent, a group's and a
 room's among them, so whoever you let reach it is answered from the plan of the one account its CLI is signed in with,
