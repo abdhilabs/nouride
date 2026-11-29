@@ -387,7 +387,8 @@ Yang bisa dilakukan CLI lewat tool itu, yang tidak bisa ia lakukan sendiri:
   Di DM ia diberi tahu bahwa `ask_agent` menjangkau mereka dan tag tidak. Disampaikan sekali per percakapan, dan lagi
   kalau agent di ruang itu berubah.
 
-`update` dan `session_status` tetap milik agent Nouride: yang pertama me-restart daemon, dan CLI ikut mati di
+`delegate` dipinjamkan hanya kalau pack agent itu menyebut sebuah model (0.8.51): helper-nya jalan di model itu, dan
+agent yang [hanya memakai langganan](#hanya-dengan-langganan) gak punya. `update` dan `session_status` tetap milik agent Nouride: yang pertama me-restart daemon, dan CLI ikut mati di
 tengah giliran; yang kedua melaporkan sesi model Nouride, yang bukan milik CLI. `nouride`, command line milik Nouride
 sendiri, dipinjamkan ke satu agent CLI saja: orchestrator (0.8.51), jadi apa pun yang kamu minta orchestrator lakukan
 pada install ini tetap bisa dia lakukan, siapa pun yang menjawab sebagai dia. Restart atau update Nouride yang dia minta
@@ -443,6 +444,42 @@ satu-lawan-satu sekalipun. Tiap admin dapat pertanyaannya di chat mereka sendiri
 untuk bertanya (Cursor CLI, Grok Build, CLI tambahanmu yang gak menyebut mode) ini ditolak: simpanan yang bakal menaruh
 orchestrator di sana dikembalikan, dan start yang menemukannya di `[daemon] orchestrator` jalan tanpa orchestrator dan
 bilang begitu.
+
+## Hanya dengan langganan
+
+Nouride bisa jalan tanpa provider model sama sekali (0.8.51): semua agent di coding CLI, login dengan langganan yang
+sudah kamu bayar, tanpa API key. [Setup pertama](/id/docs/start/first-run/) menawarkannya di bawah form key, lewat kartu
+**Use a subscription you already have**, dan `nouride setup --cli <id>` melakukan hal yang sama dari terminal. Agent
+pertama dibuat di CLI yang kamu pilih, dan dialah orchestrator-nya.
+
+Yang bisa dilakukan agent kamu tetap sama: tool yang dipinjamkan Nouride, approval, misi, jadwal, room, dan memori.
+Yang beda selama belum ada provider:
+
+- **Proses memori malam jalan lewat CLI.** Tiap percakapan yang diarsipkan adalah satu prompt ke coding CLI milik
+  agent itu, di sesi tersendiri, tanpa tool Nouride, dan setiap pertanyaan dari CLI-nya dijawab tidak. Dibayar dari
+  paket akunnya, dan jumlah yang dilaporkan CLI untuk satu prompt ikut dihitung ke batas malam proses itu.
+- **Gak ada model lain yang menjawab kalau CLI-nya gak bisa.** Kalau belum login, atau paketnya kena limit, agent
+  menyampaikan apa yang dikatakan CLI-nya dan menjawab lagi begitu CLI-nya bisa.
+  [Beberapa akun](#kalau-sebuah-akun-kena-limit) membuatnya tetap menjawab setelah limit satu paket.
+- **Agent gak belajar skill dengan sendirinya.** Proses itu bertanya ke model milik Nouride. Kalau diminta menyimpan
+  sesuatu sebagai skill, ia tetap bisa, lewat `skill_create`.
+- **`delegate` gak dipinjamkan.** Helper-nya jalan di model milik agent itu sendiri, dan CLI punya helper sendiri.
+- **`/compact` bilang gak bisa meringkas.** CLI menyimpan dan meringkas konteksnya sendiri.
+
+Halaman **Models** bilang begitu saat daftar provider-nya kosong. Provider yang ditambahkan di sana belakangan
+diberikan ke agent lewat **Nouride's own model** di tab **Brain**-nya, dan yang tadinya menunggu jalan lagi.
+
+**Satu langganan menjawab semua orang.** Orchestrator mengambil setiap pesan yang gak menyebut agent, termasuk dari
+grup dan room, jadi siapa pun yang kamu izinkan menjangkaunya dijawab dari paket satu akun tempat CLI-nya login, dan
+ikut memakai limitnya. Halaman **Access** dan **Models → Coding CLIs** bilang begitu selama orchestrator ada di
+coding CLI, dengan link ke ketentuan pembuatnya: boleh dipakai untuk apa sebuah langganan itu urusan mereka, dan
+layak dibaca sebelum kamu memasangkan orang kedua atau memasukkan bot ke grup.
+
+**Codex, kalau sandbox-nya sendiri gak bisa start.** CLI milik orchestrator gak pernah **Free in its folder**, jadi
+Codex menjalankan perintahnya di sandbox-nya sendiri. Di satu virtual machine sandbox itu gak start (`bwrap: loopback:
+Failed RTM_NEWADDR: Operation not permitted`), dan setiap perintah gagal sebelum Codex sempat bertanya: orchestrator di
+Codex gak punya shell yang jalan di sana. Container bisa berperilaku sama. Claude Code sebagai orchestrator
+menjalankan perintahnya di Mac, tiap perintah ditanyakan dulu.
 
 ## Di dalam misi
 

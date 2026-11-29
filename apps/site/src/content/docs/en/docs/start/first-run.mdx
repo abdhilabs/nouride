@@ -119,6 +119,23 @@ The model endpoint, its credential and your first agent are all set in the brows
    goes into the secret store, `data/secrets.enc`, encrypted, at mode `0600`. That is why a config file
    is safe to commit, print, and show in the UI.
 
+   **No API key at all? Use a subscription you already have** (0.8.51). Under the key form, a card with
+   that name leads to a step of its own: your agent answers through a coding app that runs on this
+   server (Claude Code, Codex or Antigravity), signed in with your own account, and no provider is asked
+   for.
+
+   1. Pick the coding app you have a subscription for. Each row says where it stands: not on this server
+      yet, on this server, or signed in.
+   2. **Install**, where it is not there yet. The server downloads and installs it, and the step says how
+      it goes. Claude Code and Codex install with npm, so the server needs Node.js; where it has none, the
+      step says so.
+   3. **Sign in**. The coding app gives you a link to open, on any device. Sign in there, and paste back
+      the code it shows where the step asks for one.
+   4. **Continue**, to your first agent.
+
+   What stays different on a subscription alone, and what it means when other people reach your agent,
+   is in the manual: [On a subscription alone](/en/docs/manual/external-agents/#on-a-subscription-alone).
+
 4. ### Create your first agent
 
    A display name, an id, a model, a headline and a personality, nothing else. The first agent is a
@@ -134,6 +151,9 @@ The model endpoint, its credential and your first agent are all set in the brows
    from the arrow at the field's end. The personality becomes the body of its `SOUL.md`, and you can
    rewrite the whole file later from the agent's **Files** tab.
 
+   On a subscription there is no model to pick here: the agent answers on the model its coding app picks,
+   and you can choose another on its **Brain** tab once it has answered.
+
 5. ### Let your agent get to know you
 
    The last step asks how memory works, every switch on by default:
@@ -145,7 +165,8 @@ The model endpoint, its credential and your first agent are all set in the brows
 
    ![The wizard's last step: remembering conversations, learning about you, and shared knowledge](/media/setup-wizard-memory.png)
 
-   Switch off what you do not want, then **Finish setup**. It spends one model call per conversation, once a night; the
+   Switch off what you do not want, then **Finish setup**. It spends one model call per conversation, once a night
+   (on a subscription alone, one prompt to your coding app, from your plan); the
    rest, semantic search included, is under **Knowledge & Memory** in the dashboard. How it works is on the
    [Memory](/en/docs/architecture/memory/) page.
 
@@ -195,6 +216,13 @@ It is interactive by default. For a provisioning script, pass everything and ski
   --prompt "You are a helpful assistant."
 ```
 
+With no API key, `--cli` makes the first agent on a coding CLI, on your own subscription, and asks for no
+provider. Setup then says the two commands left once Nouride runs: the CLI's install and the agent's sign-in.
+
+```bash
+./nouride setup --yes --cli claude-code
+```
+
 <Aside type="caution" title="There is deliberately no --api-key flag">
 A key on a command line lands in your shell history, in `ps` output for as long as the process runs,
 and in any CI log that echoes its commands. `--api-key-from-env` names a variable instead; the
@@ -210,6 +238,7 @@ otherwise look like a no-op while having replaced your orchestrator and repointe
 | `--provider` | `anthropic` (default) or `openai`: the wire format |
 | `--base-url` | The endpoint. Defaults to the well-known one for that wire format |
 | `--api-key-from-env` | Name of the environment variable holding the key |
+| `--cli` | With no API key: `claude-code`, `codex` or `antigravity`. The first agent answers through that coding CLI, and no provider is asked for |
 | `--agent` | The agent id. Default `nourider` |
 | `--name` | Display name. `Nourider` for the default id, else the id |
 | `--model` | Model to use. Defaults to the first one the endpoint lists |
