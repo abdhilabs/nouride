@@ -62,11 +62,13 @@ export function CliWay({ onReady, current }: { onReady: (chosen: ChosenCli) => v
   const [signing, setSigning] = useState(false);
   const again = () => void queryClient.invalidateQueries({ queryKey: ["cli-accounts"] });
   // An account is added where the CLI has none, then its own sign-in is started on this server.
+  // Handed the app and the account by the press, not read from here: what a press runs is the render before's for a
+  // moment after a new one is drawn, and that render had no app picked yet. A press in that moment sent nothing and
+  // the step went on to "signing in".
   const signIn = useMutation({
-    mutationFn: async () => {
-      if (!cli || !account) return;
-      if (!account.there) await api.addCliAccount(cli.id, account.name);
-      await api.startAccountLogin(cli.id, account.name);
+    mutationFn: async (on: { cli: string; account: string; there: boolean }) => {
+      if (!on.there) await api.addCliAccount(on.cli, on.account);
+      await api.startAccountLogin(on.cli, on.account);
     },
     onSuccess: () => setSigning(true),
   });
@@ -142,7 +144,7 @@ export function CliWay({ onReady, current }: { onReady: (chosen: ChosenCli) => v
             ) : (
               <>
                 <p className="text-base-content/65 text-xs">{cli.name} gives you a link to open, on any device. Sign in there, and paste back the code it shows where it asks for one.</p>
-                <button type="button" className="btn btn-primary btn-sm gap-1.5 rounded-xl" disabled={!cli.installed || signIn.isPending} onClick={() => signIn.mutate()}>
+                <button type="button" className="btn btn-primary btn-sm gap-1.5 rounded-xl" disabled={!cli.installed || signIn.isPending} onClick={() => signIn.mutate({ cli: cli.id, account: account.name, there: account.there })}>
                   {signIn.isPending ? <Loader2 size={14} className="animate-spin" aria-hidden="true" /> : <LogIn size={14} aria-hidden="true" />} Sign in
                 </button>
                 {!cli.installed ? <p className="text-base-content/65 text-xs">Once it is installed.</p> : null}

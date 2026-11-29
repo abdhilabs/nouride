@@ -8,7 +8,7 @@ import { describe, expect, test } from "bun:test";
 import type { CliAccountsView } from "@nouride/wire";
 import { accountOf, offeredClis } from "../src/commons/components/agents/CliWay.tsx";
 import { setupStep } from "../src/modules/setup/index.page.tsx";
-import { answer, errors, press, recordPosts, renderPage, useMountHarness } from "./mount-harness.ts";
+import { answer, dom, press, recordPosts, renderPage, useMountHarness } from "./mount-harness.ts";
 import { eventually } from "./wait.ts";
 
 useMountHarness();
@@ -191,13 +191,38 @@ describe("the setup with no API key", () => {
         // On the server already: the last button asks only for what is left.
         expect([button("Sign in to continue")?.disabled, button("Install and sign in to continue") === undefined]).toEqual([true, true]);
         button("Sign in")!.click();
-        // What was sent and what the step said go into the failure: this wait failed twice in a whole run of the folder
-        // and never alone, with nothing to say which of the two requests was missing.
-        await eventually(() => record.posts.some((post) => post.path === "/cli-accounts/codex/default/login"), 3_000, "the sign-in started").catch((err) => {
-          throw new Error(`${String(err)}; sent ${JSON.stringify(record.posts.map((post) => post.path))}; the step said "${text(host.querySelector<HTMLElement>("[data-cli-sign-in]") ?? host).slice(-300)}"; errors ${JSON.stringify(errors.slice(-3)).slice(0, 600)}`);
-        });
+        await eventually(() => record.posts.some((post) => post.path === "/cli-accounts/codex/default/login"), 3_000, "the sign-in started");
       });
       expect(record.posts.map((post) => [post.path, post.body])).toEqual([["/cli-accounts", { cli: "codex", name: "default" }], ["/cli-accounts/codex/default/login", {}]]);
+    } finally {
+      record.restore();
+    }
+  });
+
+  test("Sign in pressed the instant it is drawn signs in the app that is shown, not the one from the render before", async () => {
+    // The button is drawn by the render that first has an app picked, and what a press ran was still the render
+    // before's for a moment, with no app: the press sent nothing and the step said it was signing in. A person is not
+    // that fast; a test that presses as soon as it sees the button was, twice in a whole run of this folder.
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [{ ...CODEX, installed: true, accounts: [{ name: "work", signedIn: false, agents: [] }] }] }), ...jobs });
+    const record = recordPosts({ "/cli-accounts/codex/work/login": ok({ login: { running: true, output: "Open https://example.test/device", links: ["https://example.test/device"], exitCode: null } }) });
+    try {
+      await renderPage("/setup", async (host) => {
+        await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
+        let pressed = false;
+        // Told of the button as its render is committed, before anything that render scheduled has run.
+        const drawn = new dom.MutationObserver(() => {
+          const button = [...host.querySelectorAll<HTMLButtonElement>("button")].find((one) => one.textContent?.trim() === "Sign in");
+          if (pressed || !button || button.disabled) return;
+          pressed = true;
+          button.click();
+        });
+        drawn.observe(host as never, { childList: true, subtree: true, attributes: true });
+        host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!.click();
+        await eventually(() => pressed, 3_000, "Sign in pressed as it was drawn");
+        drawn.disconnect();
+        await eventually(() => record.posts.length > 0, 3_000, "the sign-in started");
+      });
+      expect(record.posts.map((post) => post.path)).toEqual(["/cli-accounts/codex/work/login"]);
     } finally {
       record.restore();
     }

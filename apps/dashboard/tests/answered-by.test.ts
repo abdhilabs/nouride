@@ -33,6 +33,8 @@ const card = (host: HTMLElement) => [text(host.querySelector("[data-answered-by]
 /** The check's first line, what answers now and what will, and the sentences under it. */
 const route = (host: HTMLElement) => [...dialog(host)!.querySelectorAll("[data-check] > p:first-child span")].map((part) => text(part));
 const notes = (host: HTMLElement) => [...dialog(host)!.querySelectorAll("[data-check] > div p")].map((line) => text(line));
+/** Where the step leads when there is nothing to pick: each link's words and address. */
+const ways = (host: HTMLElement) => [...dialog(host)!.querySelectorAll<HTMLAnchorElement>("[data-no-provider] a")].map((link) => [text(link), link.getAttribute("href")]);
 const stepSaid = (host: HTMLElement) => text(dialog(host)?.querySelector("[data-step]"));
 const open = async (host: HTMLElement) => {
   await eventually(() => host.querySelector("[data-answered-by]") !== null, 3_000, "the card");
@@ -181,9 +183,38 @@ describe("changing what answers an agent", () => {
       dialog(host)!.querySelector<HTMLButtonElement>('[data-kind="A model"]')!.click();
       await eventually(() => dialog(host)!.querySelector("[data-no-provider]") !== null, 3_000, "no provider");
       expect(text(dialog(host)!.querySelector("[data-no-provider] p"))).toBe("This install has no model provider with a key yet, so there is no model to move it to.");
-      expect(text(dialog(host)!.querySelector("[data-no-provider] a"))).toBe("Add a model provider");
-      expect(dialog(host)!.querySelector<HTMLAnchorElement>("[data-no-provider] a")!.getAttribute("href")).toBe("/dashboard/models");
+      expect(ways(host)).toEqual([["Add a model provider", "/dashboard/models"]]);
       expect(inDialog(host, "Continue")).toBeUndefined();
+    });
+  });
+
+  test("where the two providers on the Models page are Nougate's, it says where Nougate stands and leads there: off, or on with no account", async () => {
+    // Seen on a new install: "no model provider with a key yet" with Nougate's two profiles listed on the Models page,
+    // and the same words again once Nougate was turned on, where what was missing was an account signed in to it.
+    const nougate = (bundled: string) => ok({ providers: ["nougate-openai", "nougate-anthropic"].map((name) => ({ name, kind: "openai", baseUrl: `http://127.0.0.1:18255/${name}`, apiKeySecret: "nougate_local_key", hasCredential: bundled !== "off", builtIn: false, headers: {}, bundled })), editable: true });
+    const said = async (bundled: string) => {
+      answer({ "/status": status(ON_CLAUDE), ...CLIS, ...BRAIN_PAGE, "/providers": nougate(bundled) });
+      let out: unknown[] = [];
+      await renderPage("/agents/nouva/cli", async (host) => {
+        await open(host);
+        dialog(host)!.querySelector<HTMLButtonElement>('[data-kind="A model"]')!.click();
+        await eventually(() => dialog(host)!.querySelector("[data-no-provider]") !== null, 3_000, "what is missing");
+        out = [text(dialog(host)!.querySelector("[data-no-provider] p")), ways(host), inDialog(host, "Continue") === undefined];
+      });
+      return out;
+    };
+    expect(await said("off")).toEqual(["Nougate is on this server but turned off, and no other model provider has a key yet. Turn it on and sign in to an account there, or add another provider.", [["Turn on Nougate", "/dashboard/llm-gateway"], ["Add another provider", "/dashboard/models"]], true]);
+    expect(await said("no-account")).toEqual(["Nougate is on, with no account signed in to it yet, and no other model provider has a key. Sign in to an account there, or add another provider.", [["Sign in to Nougate", "/dashboard/llm-gateway"], ["Add another provider", "/dashboard/models"]], true]);
+  });
+
+  test("Nougate with an account signed in is a provider to move it to, as any provider with a key is", async () => {
+    answer({ "/status": status(ON_CLAUDE), ...CLIS, ...BRAIN_PAGE, "/providers": ok({ providers: [{ name: "nougate-openai", kind: "openai", baseUrl: "http://127.0.0.1:18255/openai/v1", apiKeySecret: "nougate_local_key", hasCredential: true, builtIn: false, headers: {}, bundled: "ready" }], editable: true }), "/providers/nougate-openai/models": ok({ ok: true, models: ["model-one"] }) });
+    await renderPage("/agents/nouva/cli", async (host) => {
+      await open(host);
+      dialog(host)!.querySelector<HTMLButtonElement>('[data-kind="A model"]')!.click();
+      await eventually(() => dialog(host)!.querySelector('select[aria-label="Provider"]') !== null, 3_000, "the provider");
+      expect(dialog(host)!.querySelector<HTMLSelectElement>('select[aria-label="Provider"]')!.value).toBe("nougate-openai");
+      expect(dialog(host)!.querySelector("[data-no-provider]")).toBeNull();
     });
   });
 

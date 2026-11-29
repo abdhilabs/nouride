@@ -177,10 +177,22 @@ function ModelStep({ agent, onReady }: { agent: AgentSummary; onReady: (provider
 
   if (providers.isPending) return <p className="text-base-content/65 text-sm">Looking at your model providers…</p>;
   if (profiles.length === 0) {
+    // Nougate's own profiles are listed on the Models page from an install's first day, so "no provider" was read as
+    // wrong by someone who could see two: said as where Nougate stands, with the way on from there.
+    const nougate = (providers.data?.providers ?? []).find((one) => one.bundled === "off" || one.bundled === "no-account")?.bundled;
     return (
-      <div className="space-y-3" data-no-provider>
-        <p className="text-sm">This install has no model provider with a key yet, so there is no model to move it to.</p>
-        <Link to="/models" className="btn btn-primary btn-sm rounded-xl">Add a model provider</Link>
+      <div className="space-y-3" data-no-provider={nougate ?? "none"}>
+        <p className="text-sm">
+          {nougate === "off"
+            ? "Nougate is on this server but turned off, and no other model provider has a key yet. Turn it on and sign in to an account there, or add another provider."
+            : nougate === "no-account"
+              ? "Nougate is on, with no account signed in to it yet, and no other model provider has a key. Sign in to an account there, or add another provider."
+              : "This install has no model provider with a key yet, so there is no model to move it to."}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {nougate ? <Link to="/llm-gateway" className="btn btn-primary btn-sm rounded-xl">{nougate === "off" ? "Turn on Nougate" : "Sign in to Nougate"}</Link> : null}
+          <Link to="/models" className={`btn btn-sm rounded-xl ${nougate ? "" : "btn-primary"}`}>{nougate ? "Add another provider" : "Add a model provider"}</Link>
+        </div>
       </div>
     );
   }
