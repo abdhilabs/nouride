@@ -106,6 +106,7 @@ export async function saveLibraryServer(deps: SettingsDeps, input: {
     path: mcpLibraryPath(input.packs.agentsDir),
     reload: () => reloadAll(input.packs, reached),
     edit: (text) => {
+      libraryLoads(text);
       const next = upsertMcpServer(text, { ...server, ...credential.fields });
       // The loader's own reading, so nothing is written that the agents would then refuse.
       parseMcpLibraryText(next);
@@ -141,6 +142,7 @@ export async function removeLibraryServer(deps: SettingsDeps, input: {
     path: mcpLibraryPath(input.packs.agentsDir),
     reload: async () => {},
     edit: (text) => {
+      libraryLoads(text);
       const next = removeFromToml(text, input.name);
       return next === text ? { refused: `no MCP server "${input.name}" in the library` } : next;
     },
@@ -155,6 +157,25 @@ export async function removeLibraryServer(deps: SettingsDeps, input: {
   log.info("mcp server removed from the library", { server: input.name, actor: input.actor });
   deps.audit?.record({ action: "mcp_server_removed", actor: input.actor, details: { server: input.name } });
   return { ok: true, restartRequired: false, users: holders.map((agent) => agent.id) };
+}
+
+/**
+ * The library as it is, read the loader's way before a write changes it: one that does not load is said with why, where
+ * an edit of it would fail on what TOML made of it (a `servers` table, issue #43) or write over what it could not read.
+ */
+export function libraryLoads(text: string): void {
+  try {
+    parseMcpLibraryText(text);
+  } catch (err) {
+    throw new Error(`Saved nothing: agents/mcp.toml does not load as it is. ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+/** A library server by name, or why there is none: not in it, or a library that does not load. */
+export async function libraryServer(agentsDir: string, name: string): Promise<McpServerConfig | { error: string }> {
+  const library = await readMcpLibrary(agentsDir);
+  if (library.error) return { error: `agents/mcp.toml does not load: ${library.error}` };
+  return library.servers.find((entry) => entry.name === name) ?? { error: `no MCP server "${name}" in the library: add it there first` };
 }
 
 // ── One agent's word on it ─────────────────────────────────────────────────
@@ -180,8 +201,8 @@ export async function setAgentMcp(deps: SettingsDeps, input: {
 }): Promise<SaveResult<McpField>> {
   const agent = input.packs.agents().find((entry) => entry.id === input.agentId);
   if (!agent) return { ok: false, error: `no agent "${input.agentId}"` };
-  const server = (await readMcpLibrary(input.packs.agentsDir)).servers.find((entry) => entry.name === input.name);
-  if (!server) return { ok: false, error: `no MCP server "${input.name}" in the library: add it there first` };
+  const server = await libraryServer(input.packs.agentsDir, input.name);
+  if ("error" in server) return { ok: false, error: server.error };
 
   const before = agent.mcp[input.name];
   const next: AgentMcpChoice = { on: input.on ?? before?.on ?? false, ...ownCredential(before) };
