@@ -160,9 +160,10 @@ function ProviderStep({ place, onPlace, onCli, onHold }: { place: SetupPlace; on
   // The key form and the subscription are two pages of this step: the card that leads to the second is at the foot of the first.
   useTopOnChange("window", viaSubscription ? "subscription" : "key");
   // The step is held from the moment the subscription's is opened until the person goes on: with an account signed
-  // in to Nougate, a coding app signed in, or a key saved on the form they came back to.
+  // in to Nougate, a coding app signed in, or a key saved on the form they came back to. Gone on through Nougate, the
+  // address lets the subscription step go: a reload on the agent step then drew the subscription step again.
   if (viaSubscription) {
-    return <SubscriptionStep state={state} picked={place.way ?? null} onPick={(way) => onPlace({ via: "subscription", way })} onBack={() => onPlace({})} onReady={onCli} onConnected={() => onHold(false)} />;
+    return <SubscriptionStep state={state} picked={place.way ?? null} onPick={(way) => onPlace({ via: "subscription", way })} onBack={() => onPlace({})} onReady={onCli} onConnected={() => { onHold(false); onPlace({}); }} />;
   }
   return <KeyForm state={state} onSaved={() => onHold(false)} onUseSubscription={() => { onHold(true); onPlace({ via: "subscription" }); }} />;
 }

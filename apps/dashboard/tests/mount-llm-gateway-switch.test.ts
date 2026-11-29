@@ -90,7 +90,7 @@ test("with an account signed in to Nougate, Continue is what takes the wizard on
       await eventually(() => text(host).includes("Create your first agent"), 3_000, "the agent step of an install the server calls provided");
     });
     answer({ "/setup/state": { status: 200, body: { ...UNFINISHED, bundledGateway: ON } }, "/cli-accounts": { status: 200, body: { clis: [] } } });
-    await renderPage("/setup", async (host) => {
+    await renderPage("/setup", async (host, app) => {
       await eventually(() => buttonWith(host, CARD) !== undefined, 2_000, "the card");
       // The server says a provider is there from here on, as it does once the gateway runs.
       answer({ "/setup/state": { status: 200, body: { ...UNFINISHED, hasProvider: true, bundledGateway: ON } }, "/cli-accounts": { status: 200, body: { clis: [] } } });
@@ -98,8 +98,11 @@ test("with an account signed in to Nougate, Continue is what takes the wizard on
       await eventually(() => buttonWith(host, "Continue") !== undefined && !buttonWith(host, "Continue")!.disabled, 3_000, "Continue, an account signed in");
       expect(text(host)).not.toContain("Create your first agent");
       expect(connected).toBe(0);
+      expect(app.search()).toEqual({ via: "subscription" });
       buttonWith(host, "Continue")!.click();
       await eventually(() => text(host).includes("Create your first agent"), 3_000, "the agent step");
+      // Gone on, the address names the subscription step no more: a reload on the agent step drew that step again.
+      expect(app.search()).toEqual({});
     });
     expect(connected).toBe(1);
   } finally {
