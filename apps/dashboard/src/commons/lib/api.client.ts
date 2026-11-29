@@ -94,8 +94,11 @@ export function whenSignedOut(listener: () => void): void {
   onSignedOut = listener;
 }
 
+/** The routes that ask who is signed in, or sign somebody in: under the control API's own `auth`. */
+const signsIn = (path: string): boolean => path.startsWith(control) && path.slice(control.length).startsWith("/auth/");
+
 /** Whether a 401 on this path says the session ended: not the routes that ask who is signed in, or sign somebody in. */
-export const endsSession = (path: string, status: number): boolean => status === 401 && !path.startsWith(`${control}/auth/`);
+export const endsSession = (path: string, status: number): boolean => status === 401 && !signsIn(path);
 
 const notAnswering = (status: number) => status === 0 || (status >= 502 && status <= 504) || (status >= 520 && status <= 527);
 
