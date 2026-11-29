@@ -14,6 +14,12 @@
  * (`docker compose exec`): the store is safe for two writers (`SecretStore`), and the next step it
  * prints is the daemon's restart, since what setup writes is read when the daemon starts.
  *
+ * ## With no API key
+ *
+ * `--cli <id>`, or `cli` answered where the provider is asked, makes the first agent on a coding CLI instead: a person
+ * with a subscription and no API key had no answer to give the first question. Installing that CLI and signing it in
+ * are the running daemon's to do, so setup makes the agent and says the two commands that are left.
+ *
  * ## Credentials never arrive as arguments
  *
  * There is no `--api-key`. A key on a command line is in the shell history, in `ps` output for as long
@@ -30,6 +36,9 @@ import {
 } from "@nouride/runtime";
 import { openCommandSecretStore } from "@/boot/secret-store.ts";
 import { AgentRegistry } from "@nouride/persona";
+import type { CliRow } from "@nouride/acp";
+import { cliRows } from "@/modules/config/global/external-clis.ts";
+import { orchestratorOnCliRefusal } from "@/modules/setup/agent-access.ts";
 import { defaultConfigPath } from "@/modules/config/global/index.ts";
 import { defaultEndpoint } from "@/modules/config/known-endpoints.ts";
 import { loadConfig } from "@/cli/load-config.ts";
@@ -107,6 +116,7 @@ export async function setup(args: string[], supervisor: SupervisorPaths = {}): P
       // A function, not a snapshot: the profile is written a few lines below, and the agent created
       // after it names that profile. A list taken now would not contain it yet.
       knownProviders: () => providers.names(),
+      knownClis: () => cliRows(config.externalClis).map((row) => row.id),
     });
 
     const service = new SetupService({
@@ -138,9 +148,15 @@ export async function setup(args: string[], supervisor: SupervisorPaths = {}): P
       process.exitCode = 1;
       return;
     }
-    const models = state.hasProvider ? await alreadySetUp(service) : await provider(service, args, ask, prompt, dataDir);
+    // What answers the first agent: a provider's model, or a coding CLI on a subscription. Asked once, before either.
+    const offered = firstAgentClis(cliRows(config.externalClis));
+    const way = state.hasProvider ? "provider" : (flag(args, "provider") ?? (flag(args, "cli") !== undefined ? "cli" : await ask(`provider  anthropic | openai${offered.length > 0 ? " | cli (a coding CLI on your own subscription, no API key)" : ""}`, "anthropic")));
+    const cli = way === "cli" && !state.hasAgent ? await codingCli(args, ask, offered) : undefined;
+    if (cli === null) return;
+    const models = cli ? [] : state.hasProvider ? await alreadySetUp(service) : await provider(service, args, ask, prompt, dataDir, way);
     if (models === null) return;
-    if (!state.hasAgent && !(await firstAgent(service, args, ask, prompt, models, namedId))) return;
+    let made: string | null = null;
+    if (!state.hasAgent && (made = await firstAgent(service, args, ask, prompt, models, namedId, cli)) === null) return;
     say();
     say(`${DIM}next:${RESET}`);
     if (runningDaemon(dataDir) !== null) {
@@ -151,7 +167,12 @@ export async function setup(args: string[], supervisor: SupervisorPaths = {}): P
       // The supervisor's own start where there is one: `nouride start` in a container starts nothing that stays.
       const start = startCommand(supervisor);
       say(`  ${start.command}   ${DIM}# ${start.note}${RESET}`);
-      if (start.command === "nouride start") say(`  nouride chat         ${DIM}# from this directory${RESET}`);
+      if (start.command === "nouride start" && !cli) say(`  nouride chat         ${DIM}# from this directory${RESET}`);
+    }
+    // Both are the running daemon's to do: it installs the CLI where every agent's user finds it, and keeps the sign-in.
+    if (cli && made) {
+      say(`  nouride agents install ${cli.id}   ${DIM}# once Nouride runs, where ${cli.name} is not on this machine yet${RESET}`);
+      say(`  nouride agents login ${made}   ${DIM}# sign in with your own subscription: it prints a link to open${RESET}`);
     }
   } finally {
     prompt?.close();
@@ -181,10 +202,28 @@ async function alreadySetUp(service: SetupService): Promise<string[]> {
   return listed.ok ? listed.models : [];
 }
 
+/**
+ * The coding CLIs a first agent can answer through: the tried ones, and those the orchestrator may be on, as the first
+ * agent is the orchestrator. The dashboard's setup offers the same (`CliStep.tsx`).
+ */
+export function firstAgentClis(rows: readonly CliRow[]): CliRow[] {
+  return rows.filter((row) => !row.experimental && orchestratorOnCliRefusal("", row.id, rows) === null);
+}
+
+/** Which coding CLI answers the first agent: named by `--cli`, else asked. Null where it is not one of those offered. */
+async function codingCli(args: string[], ask: Ask, offered: readonly CliRow[]): Promise<CliRow | null> {
+  const ids = offered.map((row) => row.id);
+  const named = flag(args, "cli") || (await ask(`coding cli  ${ids.join(" | ")}`, ids[0] ?? ""));
+  const row = offered.find((one) => one.id === named);
+  if (row) return row;
+  say(`${RED}✗${RESET} coding cli must be one of ${ids.join(", ") || "(none on this install)"}, got "${named}"`);
+  process.exitCode = 1;
+  return null;
+}
+
 /** The provider's step: asked, probed, saved. The models its endpoint listed, or null where it stopped. */
-async function provider(service: SetupService, args: string[], ask: Ask, prompt: LinePrompt | null, dataDir: string): Promise<string[] | null> {
+async function provider(service: SetupService, args: string[], ask: Ask, prompt: LinePrompt | null, dataDir: string, kindInput: string): Promise<string[] | null> {
   // ── provider ────────────────────────────────────────────────────────────
-  const kindInput = flag(args, "provider") ?? (await ask("provider  anthropic | openai", "anthropic"));
   if (kindInput !== "anthropic" && kindInput !== "openai") {
     say(`${RED}✗${RESET} provider must be "anthropic" or "openai", got "${kindInput}"`);
     process.exitCode = 1;
@@ -223,15 +262,18 @@ async function provider(service: SetupService, args: string[], ask: Ask, prompt:
   return saved.models;
 }
 
-/** The first agent's step: its id asked again while it is refused, where there is someone to ask. False where it stopped. */
-async function firstAgent(service: SetupService, args: string[], ask: Ask, prompt: LinePrompt | null, listed: readonly string[], namedId: string | undefined): Promise<boolean> {
+/**
+ * The first agent's step: its id asked again while it is refused, where there is someone to ask. The id it was made
+ * under, or null where it stopped. `cli`: a coding CLI answers it, on a subscription; it has no model to ask for.
+ */
+async function firstAgent(service: SetupService, args: string[], ask: Ask, prompt: LinePrompt | null, listed: readonly string[], namedId: string | undefined, cli?: CliRow): Promise<string | null> {
   const saved = { models: listed };
   // ── first agent ─────────────────────────────────────────────────────────
   // A Nourider named Nourider unless told otherwise, as the dashboard's wizard makes it.
   const agentId = await agentIdAsked((id) => service.agentIdProblem(id), namedId ?? (await ask("agent id ", FIRST_AGENT.id)), prompt ? () => ask("agent id ", FIRST_AGENT.id) : null);
   if (agentId === null) {
     process.exitCode = 1;
-    return false;
+    return null;
   }
   const displayName = flag(args, "name") ?? (agentId === FIRST_AGENT.id ? FIRST_AGENT.name : agentId);
 
@@ -239,7 +281,7 @@ async function firstAgent(service: SetupService, args: string[], ask: Ask, promp
   // a vendor API and arbitrary for a proxy — a real run against Nougate listed **414**, and taking
   // `[0]` silently picked one of them. The dashboard shows this list; so does this.
   let model = flag(args, "model") ?? "";
-  if (!model) {
+  if (!model && !cli) {
     const suggested = saved.models[0] ?? "";
     if (prompt && saved.models.length > 1) {
       const preview = saved.models.slice(0, 5).join(", ");
@@ -248,10 +290,10 @@ async function firstAgent(service: SetupService, args: string[], ask: Ask, promp
     }
     model = await ask("model ", suggested);
   }
-  if (!model) {
+  if (!model && !cli) {
     say(`${YELLOW}!${RESET} no model could be determined: pass --model`);
     process.exitCode = 1;
-    return false;
+    return null;
   }
   if (saved.models.length > 0 && !saved.models.includes(model)) {
     // A warning, not a refusal: proxies routinely serve models their listing omits, and refusing
@@ -276,17 +318,18 @@ async function firstAgent(service: SetupService, args: string[], ask: Ask, promp
     model,
     actor: "cli",
     ...(headline ? { headline } : {}),
+    ...(cli ? { external: { cli: cli.id } } : {}),
     // Off unless asked. `exec` is the one capability whose blast radius is the host rather than a
     // file, and a setup default is the wrong place to hand it out.
   });
   if (!created.ok) {
     say(`${RED}✗${RESET} ${created.error}`);
     process.exitCode = 1;
-    return false;
+    return null;
   }
 
-  say(`${GREEN}✓${RESET} agent ${BOLD}${created.id}${RESET} ${DIM}(${model} via ${created.provider})${RESET}`);
-  return true;
+  say(`${GREEN}✓${RESET} agent ${BOLD}${created.id}${RESET} ${DIM}(${cli ? `answered by ${cli.name}, on your own subscription` : `${model} via ${created.provider}`})${RESET}`);
+  return created.id;
 }
 
 /**

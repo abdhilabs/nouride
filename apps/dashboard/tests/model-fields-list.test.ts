@@ -32,7 +32,7 @@ const MODEL_FIELDS = [
   "modules/agents/components/AgentFallbacks.tsx",
   "modules/models/components/ModelTiers.tsx",
   "modules/memories/model-field.tsx",
-  "modules/setup/index.page.tsx",
+  "modules/setup/AgentStep.tsx",
   "commons/components/chat/ChatChoice.tsx",
 ];
 

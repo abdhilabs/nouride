@@ -41,7 +41,7 @@ export const GRAMMAR: Readonly<Record<string, CommandGrammar>> = {
   start: { forms: { "": NONE } },
   stop: { forms: { "": NONE } },
   setup: {
-    forms: { "": ["--config <file>", "--yes", "--provider <kind>", "--base-url <url>", "--api-key-from-env <var>", "--agent <id>", "--name <name>", "--model <model>", "--prompt <text>", "--headline <text>"] },
+    forms: { "": ["--config <file>", "--yes", "--provider <kind>", "--base-url <url>", "--api-key-from-env <var>", "--agent <id>", "--name <name>", "--model <model>", "--prompt <text>", "--headline <text>", "--cli <id>"] },
   },
   service: {
     forms: {

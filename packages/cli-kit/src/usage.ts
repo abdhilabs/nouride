@@ -77,7 +77,9 @@ ${BOLD}Setting one up${RESET} ${DIM}(a first run, or another machine, not this d
                                    --model picks the first provider's model. Unattended, with --yes:
                                    --provider anthropic|openai --base-url <url> --agent <id>
                                    --name <name> --prompt "<one line>" --headline "<one line>"
-                                   --config <file>
+                                   --config <file>. With no API key: --cli <id> makes the first
+                                   agent on that coding CLI (claude-code, codex, antigravity), on
+                                   your own subscription, and says how to install and sign it in.
   nouride service status           Which supervisor is keeping a daemon alive, if any
   nouride service install --user u Writes a unit file and PRINTS the privileged commands
                                    that activate it, and never runs them itself

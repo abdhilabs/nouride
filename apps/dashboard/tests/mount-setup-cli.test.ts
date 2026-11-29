@@ -1,0 +1,196 @@
+/**
+ * The setup's third way to a first agent, mounted: a coding CLI on a subscription the person already pays for, under
+ * the API key and Nougate. Some people have no API key, and the setup had no step they could finish. In a file of its
+ * own over the shared harness (`mount-harness.ts`), the server's answers as it gives them.
+ */
+
+import { describe, expect, test } from "bun:test";
+import type { CliAccountsView } from "@nouride/wire";
+import { accountOf, offeredClis } from "../src/modules/setup/CliStep.tsx";
+import { setupStep } from "../src/modules/setup/index.page.tsx";
+import { answer, press, recordPosts, renderPage, useMountHarness } from "./mount-harness.ts";
+import { eventually } from "./wait.ts";
+
+useMountHarness();
+
+const ok = (body: unknown) => ({ status: 200, body });
+const NEW = ok({ complete: false, hasAdmin: true, hasUser: true, hasProvider: false, hasAgent: false });
+const cli = (id: string, name: string, more: Partial<CliAccountsView> = {}): CliAccountsView => ({ id, name, installed: true, install: `nouride agents install ${id}`, shared: false, canLogin: true, installs: true, accounts: [], ...more });
+const CLAUDE = cli("claude-code", "Claude Code", { maker: "Anthropic", version: "2.1.331", loginNote: "Signs in with a Claude subscription.", accounts: [{ name: "default", signedIn: true, agents: [] }] });
+const CODEX = cli("codex", "Codex", { maker: "OpenAI", installed: false, loginNote: "Signs in with ChatGPT." });
+const CURSOR = cli("cursor", "Cursor CLI", { experimental: true });
+const NO_JOB = ok({ job: null });
+const jobs = { "/external-clis/claude-code/job": NO_JOB, "/external-clis/codex/job": NO_JOB };
+const text = (host: HTMLElement) => (host.textContent ?? "").replace(/\s+/g, " ");
+const choices = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>("[data-cli-choice]")].map((choice) => [choice.dataset.cliChoice, choice.querySelector("input")!.checked, text(choice)]);
+
+describe("which coding CLIs the setup offers, and on which account", () => {
+  test("the tried ones the server has or can install itself, that have a sign-in it can run: never one marked Experimental", () => {
+    const hand = cli("mine", "Mine", { installed: false, installs: undefined });
+    const noSignIn = cli("quiet", "Quiet", { canLogin: false });
+    expect(offeredClis([CLAUDE, CODEX, CURSOR, hand, noSignIn]).map((one) => one.id)).toEqual(["claude-code", "codex"]);
+  });
+
+  test("an account signed in already, else its first, else a new one named as a pack means when it names none", () => {
+    expect(accountOf(CLAUDE)).toEqual({ name: "default", signedIn: true, there: true });
+    expect(accountOf(cli("codex", "Codex", { accounts: [{ name: "work", signedIn: false, agents: [] }, { name: "home", signedIn: true, agents: [] }] }))).toEqual({ name: "home", signedIn: true, there: true });
+    expect(accountOf(cli("codex", "Codex", { accounts: [{ name: "work", signedIn: null, agents: [] }] }))).toEqual({ name: "work", signedIn: false, there: true });
+    expect(accountOf(CODEX)).toEqual({ name: "default", signedIn: false, there: false });
+  });
+});
+
+describe("which step the setup is at", () => {
+  const at = (hasProvider: boolean, hasAgent: boolean, complete: boolean, chosen = false) => setupStep({ hasProvider, hasAgent, complete }, chosen ? { cli: "claude-code", name: "Claude Code", account: "default" } : null);
+
+  test("a provider, then the agent, then memory, as it was", () => {
+    expect([at(false, false, false), at(true, false, false), at(true, true, true), setupStep(undefined, null)]).toEqual([1, 2, 3, 1]);
+  });
+
+  test("a coding CLI chosen stands in for the provider; an install set up on one alone is at memory, and one whose provider lost its key is back at the first", () => {
+    expect([at(false, false, false, true), at(false, true, true, true), at(false, true, true), at(false, true, false)]).toEqual([2, 3, 3, 1]);
+  });
+});
+
+describe("the setup with no API key", () => {
+  test("under the key form a card offers a subscription, naming the CLIs; it leads to a step that says where each stands, the furthest along picked", async () => {
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CODEX, CLAUDE, CURSOR] }), ...jobs });
+    await renderPage("/setup", async (host) => {
+      await eventually(() => host.querySelector("[data-cli-offer]") !== null, 3_000, "the card under the key form");
+      const card = host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!;
+      expect([...card.querySelectorAll("span > span")].map((line) => line.textContent)).toEqual(["Use a subscription you already have", "No API key: your agent answers through Codex or Claude Code, signed in with your own account."]);
+      card.click();
+      await eventually(() => host.querySelector("[data-cli-step]") !== null, 3_000, "the step");
+      await eventually(() => choices(host).some((choice) => choice[1] === true), 3_000, "one picked");
+      expect(choices(host).map((choice) => [choice[0], choice[1]])).toEqual([["codex", false], ["claude-code", true]]);
+      // Each row's parts, as its spans hold them: its name, who makes it, where it stands, and what it signs in with.
+      const parts = (id: string) => [...host.querySelectorAll<HTMLElement>(`[data-cli-choice="${id}"] span`)].filter((span) => span.children.length === 0).map((span) => span.textContent?.trim());
+      expect(parts("codex")).toEqual(["Codex", "by OpenAI", "Not on this server yet", "Signs in with ChatGPT."]);
+      expect(parts("claude-code")).toEqual(["Claude Code", "by Anthropic", "Signed in", "Signs in with a Claude subscription."]);
+      expect(text(host.querySelector<HTMLElement>("[data-cli-install]")!)).toContain("Claude Code 2.1.331 is here.");
+      // Nothing to install, and nothing to sign in: neither button is drawn for it.
+      expect([...host.querySelectorAll("[data-cli-step] button")].map((button) => button.textContent?.trim()).filter((label) => label === "Install" || label === "Sign in")).toEqual([]);
+      expect(text(host.querySelector<HTMLElement>("[data-cli-sign-in]")!)).toContain("Signed in.");
+      // The key form is one press back.
+      press(host, "Use an API key instead");
+      await eventually(() => host.querySelector("[data-cli-step]") === null && host.querySelector("[data-cli-offer]") !== null, 3_000, "back at the key form");
+    });
+  });
+
+  test("signed in, Continue goes to the agent, which has no model to pick and is made on that CLI", async () => {
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CLAUDE] }), ...jobs });
+    const record = recordPosts({ "/setup/agent": ok({ ok: true, id: "nourider", provider: "" }) });
+    try {
+      await renderPage("/setup", async (host) => {
+        await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
+        host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+        await eventually(() => [...host.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Continue" && !button.disabled), 3_000, "Continue");
+        press(host, "Continue");
+        await eventually(() => host.querySelector("[data-setup-cli-model]") !== null, 3_000, "the agent step");
+        expect(text(host)).toContain("Claude Code is signed in. Now customize your agent.");
+        expect(text(host.querySelector<HTMLElement>("[data-setup-cli-model]")!)).toBe("It answers through Claude Code, on the model Claude Code picks. You can choose another on its Brain tab once it has answered.");
+        expect(host.querySelector("#setup-model")).toBeNull();
+        press(host, "Complete Setup & Enter Dashboard");
+        await eventually(() => record.posts.some((post) => post.path === "/setup/agent"), 3_000, "the agent sent");
+      });
+      // On the account a pack means when it names none: no profile is written.
+      expect(record.posts.find((post) => post.path === "/setup/agent")?.body).toMatchObject({ id: "nourider", model: "", preset: "nourider", external: { cli: "claude-code" } });
+      expect((record.posts.find((post) => post.path === "/setup/agent")?.body as { external: Record<string, unknown> }).external).toEqual({ cli: "claude-code" });
+    } finally {
+      record.restore();
+    }
+  });
+
+  test("an account under another name is the one the agent is put on", async () => {
+    const work = { ...CLAUDE, accounts: [{ name: "work", signedIn: true, agents: [] }] };
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [work] }), ...jobs });
+    const record = recordPosts({ "/setup/agent": ok({ ok: true, id: "nourider", provider: "" }) });
+    try {
+      await renderPage("/setup", async (host) => {
+        await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
+        host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+        await eventually(() => [...host.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Continue" && !button.disabled), 3_000, "Continue");
+        press(host, "Continue");
+        await eventually(() => host.querySelector("[data-setup-cli-model]") !== null, 3_000, "the agent step");
+        press(host, "Complete Setup & Enter Dashboard");
+        await eventually(() => record.posts.some((post) => post.path === "/setup/agent"), 3_000, "the agent sent");
+      });
+      expect((record.posts.find((post) => post.path === "/setup/agent")?.body as { external: Record<string, unknown> }).external).toEqual({ cli: "claude-code", profile: "work" });
+    } finally {
+      record.restore();
+    }
+  });
+
+  test("not on the server: Install is offered, Sign in waits for it, and Continue for both", async () => {
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CODEX] }), ...jobs });
+    await renderPage("/setup", async (host) => {
+      await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
+      host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+      await eventually(() => host.querySelector("[data-cli-install]") !== null, 3_000, "the step");
+      const button = (label: string) => [...host.querySelectorAll("button")].find((one) => one.textContent?.trim() === label) as HTMLButtonElement | undefined;
+      await eventually(() => button("Install") !== undefined, 3_000, "Install");
+      expect([button("Install")?.disabled, button("Sign in")?.disabled, button("Install and sign in to continue")?.disabled]).toEqual([false, true, true]);
+      expect(text(host.querySelector<HTMLElement>("[data-cli-install]")!)).toContain("It is not here yet. The server downloads and installs it; this takes a minute or two.");
+    });
+  });
+
+  test("on the server and not signed in: Sign in adds the account where there is none and starts the CLI's own sign-in", async () => {
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [{ ...CODEX, installed: true, version: "0.172.0" }] }), ...jobs });
+    const record = recordPosts({
+      "/cli-accounts": ok({ ok: true }),
+      "/cli-accounts/codex/default/login": ok({ login: { running: true, output: "Open https://example.test/device and enter ABCD-1234", links: ["https://example.test/device"], exitCode: null } }),
+    });
+    try {
+      await renderPage("/setup", async (host) => {
+        await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
+        host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+        const button = (label: string) => [...host.querySelectorAll("button")].find((one) => one.textContent?.trim() === label) as HTMLButtonElement | undefined;
+        await eventually(() => button("Sign in") !== undefined && !button("Sign in")!.disabled, 3_000, "Sign in");
+        expect(button("Install and sign in to continue")?.disabled).toBe(true);
+        button("Sign in")!.click();
+        await eventually(() => record.posts.some((post) => post.path === "/cli-accounts/codex/default/login"), 3_000, "the sign-in started");
+      });
+      expect(record.posts.map((post) => [post.path, post.body])).toEqual([["/cli-accounts", { cli: "codex", name: "default" }], ["/cli-accounts/codex/default/login", {}]]);
+    } finally {
+      record.restore();
+    }
+  });
+
+  test("an account that is there and not signed in is signed in as it is: none is added beside it", async () => {
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [{ ...CODEX, installed: true, accounts: [{ name: "work", signedIn: false, agents: [] }] }] }), ...jobs });
+    const record = recordPosts({ "/cli-accounts/codex/work/login": ok({ login: { running: true, output: "Open https://example.test/device", links: ["https://example.test/device"], exitCode: null } }) });
+    try {
+      await renderPage("/setup", async (host) => {
+        await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
+        host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+        const button = (label: string) => [...host.querySelectorAll("button")].find((one) => one.textContent?.trim() === label) as HTMLButtonElement | undefined;
+        await eventually(() => button("Sign in") !== undefined && !button("Sign in")!.disabled, 3_000, "Sign in");
+        button("Sign in")!.click();
+        await eventually(() => record.posts.length > 0, 3_000, "the sign-in started");
+      });
+      expect(record.posts.map((post) => post.path)).toEqual(["/cli-accounts/codex/work/login"]);
+    } finally {
+      record.restore();
+    }
+  });
+
+  test("no card where the server has no CLI the setup can set up", async () => {
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CURSOR] }), ...jobs });
+    await renderPage("/setup", async (host) => {
+      await eventually(() => text(host).includes("Connect an AI provider"), 3_000, "the key form");
+      expect(host.querySelector("[data-cli-offer]")).toBeNull();
+    });
+  });
+
+  test("the memory step says what the nightly look uses: the coding app on its subscription, where there is no provider", async () => {
+    answer({ "/setup/state": ok({ complete: true, hasAdmin: true, hasUser: true, hasProvider: false, hasAgent: true }) });
+    await renderPage("/setup", async (host) => {
+      await eventually(() => host.querySelector("[data-memory-cost]") !== null, 3_000, "the memory step");
+      expect(text(host.querySelector<HTMLElement>("[data-memory-cost]")!)).toBe("Uses your coding app once a night, on your subscription. You can change this any time in Dashboard → Memory.");
+    });
+    answer({ "/setup/state": ok({ complete: true, hasAdmin: true, hasUser: true, hasProvider: true, hasAgent: true }) });
+    await renderPage("/setup", async (host) => {
+      await eventually(() => host.querySelector("[data-memory-cost]") !== null, 3_000, "the memory step");
+      expect(text(host.querySelector<HTMLElement>("[data-memory-cost]")!)).toBe("Uses your model once a night. You can change this any time in Dashboard → Memory.");
+    });
+  });
+});

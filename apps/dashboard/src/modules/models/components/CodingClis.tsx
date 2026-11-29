@@ -24,7 +24,7 @@ import { api } from "@/commons/lib/api";
 import { cliLabel } from "@/commons/lib/api.external-agents";
 import type { CliAccountsView, CliAccountView } from "@nouride/wire";
 import { Card, EmptyState, ErrorNote } from "@/commons/components/ui/ui";
-import { CliSignIn } from "@/commons/components/agents/CliSignIn";
+import { AccountSignIn } from "@/commons/components/agents/AccountSignIn";
 import { AskAgentButton } from "@/commons/components/agents/AskAgentButton";
 import { CODING_CLIS_ASK } from "@/commons/components/agents/page-asks";
 import { CliStanding } from "@/commons/components/agents/CliStanding";
@@ -353,31 +353,6 @@ function AccountRow({ cli, account, admin, signing, onSignIn, onChanged }: { cli
       )}
       <ErrorNote error={start.error ?? remove.error} />
     </li>
-  );
-}
-
-/** An account's sign-in, polled while it runs; when it ends, the accounts are asked again. */
-function AccountSignIn({ cli, account, admin, onEnded }: { cli: CliAccountsView; account: string; admin: boolean; onEnded: () => void }) {
-  const queryClient = useQueryClient();
-  const key = ["cli-account-login", cli.id, account];
-  const login = useQuery({ queryKey: key, queryFn: () => api.accountLogin(cli.id, account), refetchInterval: (query) => (query.state.data?.login?.running === false ? false : 1_500) });
-  const running = login.data?.login?.running ?? true;
-  const was = useRef(running);
-  useEffect(() => {
-    if (was.current && !running) onEnded();
-    was.current = running;
-  }, [running, onEnded]);
-  if (!login.data?.login) return null;
-  return (
-    <CliSignIn
-      what={`account ${account}`}
-      cliName={cli.name}
-      admin={admin}
-      login={login.data.login}
-      answer={(text) => api.answerAccountLogin(cli.id, account, text)}
-      stop={() => api.stopAccountLogin(cli.id, account)}
-      onChanged={() => void queryClient.invalidateQueries({ queryKey: key })}
-    />
   );
 }
 

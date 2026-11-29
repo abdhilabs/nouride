@@ -177,6 +177,7 @@ nouride setup --yes --provider anthropic \
 | `--provider` | `anthropic` or `openai` — the wire format |
 | `--base-url` | defaults to the provider's public endpoint |
 | `--api-key-from-env VAR` | read the key from that environment variable |
+| `--cli` | with no API key (0.8.51): `claude-code`, `codex` or `antigravity`. The first agent answers through that coding CLI, on your own subscription, and no provider is asked for. Setup then says the two commands left, once Nouride runs: `nouride agents install <cli>` and `nouride agents login <agent>` |
 | `--agent`, `--name`, `--model` | the first agent's id, display name and model: `nourider`, `Nourider` unless given |
 | `--prompt` | its persona (→ `SOUL.md`); the Pilot's unless given |
 | `--headline` | one short line, 150 characters at most, that the other agents read to decide whom to ask (→ `IDENTITY.md`); empty is its preset's |
