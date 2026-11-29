@@ -101,9 +101,10 @@ coba lagi.
   - login ulang server itu, untuk tiap agent;
   - berikan token-nya lewat `env_secrets`, kalau server itu membaca token dari variabel;
   - salin yang dia simpan ke folder agent itu.
-- **"Free in its folder" cuma berlaku kalau tiap agent punya user sendiri.** Di preset itu CLI gak bertanya apa
-  pun, termasuk untuk push atau POST. Di Docker, di macOS, atau tanpa helper, dia bertanya seperti "Ask when risky",
-  apa pun yang tertulis di pack.
+- **"Free in its folder" jadi default cuma kalau tiap agent punya user sendiri.** Di preset itu CLI gak bertanya apa
+  pun, termasuk untuk push atau POST. Di Docker, di macOS, atau tanpa helper, pack yang gak menyebut preset bertanya
+  seperti "Ask when risky". Sampai 0.8.50, pack yang menyebut `folder` di sana tetap ditanya; sejak 0.8.50 dia bebas,
+  dan di sana gak ada yang menahan CLI di satu folder.
 - **`[llm] fallback_model` di pack ditolak** untuk agent itu. Tulis
   `fallbacks = [{ provider = "<provider pack itu>", model = "<model-nya>" }]` sebagai gantinya. 0.8.0 sudah menulis
   ulang ini saat start pertamanya, jadi kamu cuma akan menemuinya di pack yang balik dari git atau diedit tangan.

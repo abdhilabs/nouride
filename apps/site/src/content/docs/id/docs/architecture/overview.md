@@ -184,5 +184,5 @@ lampiran, dan output tool panjang miliknya sendiri: gak ada yang milik agent lai
 Di Docker, di macOS, atau di Linux tanpa helper (gak ada systemd, atau gak ada `useradd`, seperti Alpine tanpa
 `shadow`), semuanya jalan sebagai user daemon, seperti dulu: perintah satu agent bisa membaca folder agent lain dan
 file milik daemon, dan `home/` adalah HOME semua agent. Saat boot dan `nouride doctor` bilang yang mana, dan kenapa. Di
-sana *Free in its folder* milik agent eksternal nanya seperti *Ask when risky*, dan server MCP shell atau file bisa
-membaca apa yang bisa dibaca daemon.
+sana agent eksternal yang gak menyebut preset nanya seperti *Ask when risky*, yang disetel *Free in its folder* gak
+ditahan di folder mana pun, dan server MCP shell atau file bisa membaca apa yang bisa dibaca daemon.

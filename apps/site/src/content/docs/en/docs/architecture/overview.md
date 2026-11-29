@@ -174,4 +174,5 @@ nothing in `data/`. `[security.exec] landlock` adds Landlock where the kernel ha
 On Docker, on macOS, or on Linux without the helper (no systemd, or no `useradd`, as on Alpine without `shadow`),
 everything runs as the daemon's user, as before: one agent's command can read another's folder and the daemon's own
 files, and `home/` is every agent's HOME. Boot and `nouride doctor` say which it is, and why. There an external
-agent's *Free in its folder* asks as *Ask when risky* does, and a shell or file MCP server reads what the daemon reads.
+agent that names no preset asks as *Ask when risky* does, one set to *Free in its folder* is held to no folder, and a
+shell or file MCP server reads what the daemon reads.

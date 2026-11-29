@@ -318,13 +318,15 @@ folder*, apa pun yang masih ditanyakan CLI sebelum bertindak langsung diizinkan 
 Antigravity masih nanya sebelum hal yang gak bisa dibatalkan); di dua preset lainnya, pertanyaan itu lewat approval
 Nouride.
 
-*Free in its folder* gak nanya apa-apa, termasuk sebelum push, POST, atau `ssh`. Preset ini bebas hanya kalau tiap agent
-punya user sendiri, yaitu service Linux dengan helper `nouride-run`, di mana sistem operasi menjaga CLI dari semua yang
-bukan milik agent-nya. Di Docker, di macOS, atau tanpa helper, CLI jalan sebagai user daemon, yang bisa membaca database
-dan secret store, jadi di sana dia nanya seperti *Ask when risky*, apa pun kata pack-nya; tab Brain tetap menampilkan
-pilihan pack. Kalau apa yang dia kirim keluar itu penting, pilih *Ask when risky*. Pack yang gak menyebut preset dapat
-*Free in its folder* kalau tiap agent punya user sendiri, dan *Ask when risky* di tempat lain. Preset atau model yang
-diubah berlaku di percakapan yang sedang jalan mulai pesan berikutnya.
+*Free in its folder* gak nanya apa-apa, termasuk sebelum push, POST, atau `ssh`. Kalau tiap agent punya user sendiri,
+yaitu service Linux dengan helper `nouride-run`, sistem operasi menjaga CLI dari semua yang bukan milik agent-nya, dan
+itulah arti "its folder". Di Docker, di macOS, atau tanpa helper, CLI jalan sebagai user daemon, yang bisa membaca
+database dan secret store: di sana gak ada yang menahannya di satu folder. Kalau dipilih di sana, *Free in its folder*
+tetap bebas sejak 0.8.50 (sebelumnya dia nanya seperti *Ask when risky*, apa pun yang dipilih), dan tab Brain bilang
+apa artinya di server seperti itu: dia bisa melakukan apa pun yang Nouride bisa. Kalau apa yang dia kirim keluar itu
+penting, atau kalau orang yang gak kamu kenal bisa menjangkau agent itu, pilih *Ask when risky*. Pack yang gak menyebut
+preset dapat *Free in its folder* kalau tiap agent punya user sendiri, dan *Ask when risky* di tempat lain. Preset atau
+model yang diubah berlaku di percakapan yang sedang jalan mulai pesan berikutnya.
 
 Di bawahnya, terlipat, ada model Nouride sendiri untuk agent itu, beserta fallback-nya: model yang menjawab pesan yang
 gak bisa dijawab CLI.

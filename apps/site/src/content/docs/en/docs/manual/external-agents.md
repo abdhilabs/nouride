@@ -300,13 +300,15 @@ Cursor CLI and Grok Build have no modes Nouride sets yet: they start in their ow
 CLI still asks before it acts, Nouride allows without asking you (Antigravity's `auto` still asks before what it cannot
 undo); on the other two presets it goes through Nouride's approvals.
 
-*Free in its folder* asks nothing, not before a push, a POST or `ssh` either. It is free only where each agent is its
-own user, a Linux service with the `nouride-run` helper, where the operating system keeps the CLI out of everything
-that is not its agent's. On Docker, on macOS or without the helper, the CLI is the daemon's user, which reads the
-database and the secret store, so there it asks as *Ask when risky* does, whatever the pack says; the Brain tab still
-shows the pack's choice. Where what it sends out matters, pick *Ask when risky*. A pack that names no preset gets *Free
-in its folder* where each agent is its own user, and *Ask when risky* elsewhere. A changed preset or model reaches a
-conversation already going at its next message.
+*Free in its folder* asks nothing, not before a push, a POST or `ssh` either. Where each agent is its own user, a Linux
+service with the `nouride-run` helper, the operating system keeps the CLI out of everything that is not its agent's,
+and that is what "its folder" means. On Docker, on macOS or without the helper, the CLI is the daemon's user, which
+reads the database and the secret store: nothing holds it to a folder there. Picked there, *Free in its folder* is
+free all the same since 0.8.50 (it asked as *Ask when risky* did before, whatever was picked), and the Brain tab says
+what that means on such a server: it can do anything Nouride can. Where what it sends out matters, or where people you
+do not know can reach the agent, pick *Ask when risky*. A pack that names no preset gets *Free in its folder* where
+each agent is its own user, and *Ask when risky* elsewhere. A changed preset or model reaches a conversation already
+going at its next message.
 
 Below them, folded, is Nouride's own model for the agent, with its fallbacks: the one that answers a message the CLI
 cannot.
