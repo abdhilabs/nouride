@@ -90,6 +90,8 @@ export interface SetupState {
   hasAgent: boolean;
   /** True once all three are done — what the dashboard routes on. */
   complete: boolean;
+  /** Every agent there is answers through a coding CLI and names no model: the memory pass is asked of the CLI. */
+  nightlyOnCli?: true;
 }
 
 export interface SetupDeps {
@@ -192,13 +194,18 @@ export class SetupService {
    * was then refused the id by `createAgent`, and could not be run again to give another.
    */
   agentIdProblem(raw: string): string | null {
+    return this.idRefusal(raw)?.error ?? null;
+  }
+
+  /** Why an id cannot be a new agent's, with which of the form's mistakes it is (`why`), where it is one. */
+  private idRefusal(raw: string): { error: string; why?: "id" | "reserved" | "taken" } | null {
     const id = raw.trim().toLowerCase();
-    if (!VALID_AGENT_ID.test(id)) return "An agent id is 2–32 characters: lowercase letters, digits and hyphens, starting with a letter.";
-    if (RESERVED_AGENT_IDS.has(id)) return `"${id}" is reserved.`;
-    if (this.deps.registry.get(id)) return `An agent called "${id}" already exists.`;
+    if (!VALID_AGENT_ID.test(id)) return { error: "An agent id is 2–32 characters: lowercase letters, digits and hyphens, starting with a letter.", why: "id" };
+    if (RESERVED_AGENT_IDS.has(id)) return { error: `"${id}" is reserved.`, why: "reserved" };
+    if (this.deps.registry.get(id)) return { error: `An agent called "${id}" already exists.`, why: "taken" };
     // On disk but not in the registry: a pack that failed to load, or somebody's files. Overwriting would destroy
     // whatever is there — including a MEMORY.md that exists nowhere else — while looking like a fresh create.
-    if (listDir(join(this.deps.agentsDir, id)).length > 0) return `agents/${id}/ already exists on disk but did not load. Fix or remove it first.`;
+    if (listDir(join(this.deps.agentsDir, id)).length > 0) return { error: `agents/${id}/ already exists on disk but did not load. Fix or remove it first.` };
     return null;
   }
 
@@ -221,7 +228,12 @@ export class SetupService {
     // back to the first step for good.
     const onCli = this.deps.registry.all().some((agent) => agent.config.external !== undefined);
 
-    return { hasUser, hasProvider, hasAgent, complete: hasUser && hasAgent && (hasProvider || onCli) };
+    // What the nightly pass is asked of, said by the agents themselves and not by `hasProvider`: with the hosted
+    // gateway on and no account in it, a provider's key resolves, and the setup's last step said "Uses your model" to
+    // a person whose one agent was on a coding app.
+    const all = this.deps.registry.all();
+    const nightlyOnCli = all.length > 0 && all.every((agent) => agent.config.external !== undefined && !agent.config.llm?.model);
+    return { hasUser, hasProvider, hasAgent, complete: hasUser && hasAgent && (hasProvider || onCli), ...(nightlyOnCli ? { nightlyOnCli: true as const } : {}) };
   }
 
   /**
@@ -462,10 +474,11 @@ export class SetupService {
      * of the work Nouride does for it, a mission's review — and is the install's default model where none is given.
      */
     external?: { cli: string; profile?: string };
-  }): Promise<{ ok: true; id: string; provider: string } | { ok: false; error: string }> {
+  }): Promise<{ ok: true; id: string; provider: string } | { ok: false; error: string; why?: "id" | "reserved" | "taken" | "model" | "headline" }> {
     const id = input.id.trim().toLowerCase();
-    const refused = this.agentIdProblem(id);
-    if (refused) return { ok: false, error: refused };
+    // `why`: a refusal a person corrects on the form, which the page then says in its own words.
+    const refused = this.idRefusal(id);
+    if (refused) return { ok: false, ...refused };
     const dir = join(this.deps.agentsDir, id);
 
     const displayName = input.displayName.trim() || id;
@@ -478,12 +491,12 @@ export class SetupService {
     // and on a new install the hosted gateway's does from its first start, with no account in it. The setup then
     // answered that the agent was not made, to a person who had picked a coding app and signed it in.
     const cliAlone = input.external !== undefined && !model;
-    if (!model && !cliAlone) return { ok: false, error: "A model is required." };
+    if (!model && !cliAlone) return { ok: false, error: "A model is required.", why: "model" };
 
     const withoutShell = input.allowExec === false ? SHELL_TOOLS : new Set<string>();
     // Checked before anything is written: a headline too long is a form to correct, not a pack half made.
     const headline = input.headline?.trim() ? cleanHeadline(input.headline) : null;
-    if (input.headline?.trim() && !headline) return { ok: false, error: `A headline is one short line, ${HEADLINE_MAX} characters at most.` };
+    if (input.headline?.trim() && !headline) return { ok: false, error: `A headline is one short line, ${HEADLINE_MAX} characters at most.`, why: "headline" };
     const preset = presetOf(input.preset ?? "nourider");
     const tools = toolsFor(preset.id, this.availableTools(), input.tools).filter((name) => !withoutShell.has(name));
     /**

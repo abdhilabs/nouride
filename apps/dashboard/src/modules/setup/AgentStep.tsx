@@ -96,6 +96,10 @@ export function AgentStep({ cli, onBack }: { cli: ChosenCli | null; onBack: () =
     },
   });
 
+  // What the last press was told goes once a field is changed: it stayed under a form that had been corrected.
+  const reset = create.reset;
+  useEffect(() => reset(), [id, displayName, model, headline, systemPrompt, reset]);
+
   return (
     <div className="rounded-[22px] border border-base-content/[0.08] bg-base-100 p-6 sm:p-8 shadow-soft space-y-5">
       <form

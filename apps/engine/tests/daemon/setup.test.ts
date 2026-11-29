@@ -504,7 +504,7 @@ describe("createAgent", () => {
     expect(await setup.createAgent({ ...agentInput, id: "kept" })).toMatchObject({ ok: true });
     expect(registry.get("kept")).toBeDefined();
     await removePath(join(agentsDir, "kept"));
-    expect(await setup.createAgent({ ...agentInput, id: "kept" })).toEqual({ ok: false, error: 'An agent called "kept" already exists.' });
+    expect(await setup.createAgent({ ...agentInput, id: "kept" })).toEqual({ ok: false, error: 'An agent called "kept" already exists.', why: "taken" });
     expect(await readTextFileIfExists(join(agentsDir, "kept", "IDENTITY.md"))).toBeNull();
   });
 

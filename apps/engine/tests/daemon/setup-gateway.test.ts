@@ -119,6 +119,8 @@ describe("Use Nougate LLM Gateway", () => {
     config.providers["nougate-openai"] = { kind: "openai", baseUrl: "http://127.0.0.1:18256/openai/v1", apiKeySecret: "nougate_local_key" };
     const made = await setup.createAgent({ id: "nourider", displayName: "Nourider", systemPrompt: "", model: "", actor: "admin", external: { cli: "codex", profile: "default" } });
     expect(made).toEqual({ ok: true, id: "nourider", provider: "" });
+    // The gateway's key resolves, so a provider is there by the count; what the nightly look is asked of is said by the agent.
+    expect(setup.state()).toMatchObject({ hasProvider: true, hasAgent: true, complete: true, nightlyOnCli: true });
     const pack = (await readTextFileIfExists(join(agentsDir, "nourider", "config.toml"))) ?? "";
     expect(pack).toContain('cli = "codex"');
     expect(pack).not.toContain("[llm]");
@@ -128,7 +130,7 @@ describe("Use Nougate LLM Gateway", () => {
     config.providers.openai = { kind: "openai", baseUrl: "https://api.openai.com/v1", apiKeySecret: "own_key" };
     expect(await setup.createAgent({ id: "second", displayName: "Second", systemPrompt: "", model: "", actor: "admin", external: { cli: "codex" } })).toEqual({ ok: true, id: "second", provider: "" });
     // An agent on a model is still asked for one.
-    expect(await setup.createAgent({ id: "third", displayName: "Third", systemPrompt: "", model: "", actor: "admin" })).toEqual({ ok: false, error: "A model is required." });
+    expect(await setup.createAgent({ id: "third", displayName: "Third", systemPrompt: "", model: "", actor: "admin" })).toEqual({ ok: false, error: "A model is required.", why: "model" });
   });
 
   test("an install that has an agent is set up, whatever its gateway's accounts: a day with none signed in sends nobody back to setup", async () => {

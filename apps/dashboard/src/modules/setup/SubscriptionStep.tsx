@@ -14,7 +14,6 @@
  */
 
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { ArrowLeft, ArrowRight, Sparkles, Terminal } from "lucide-react";
 import type { CliAccountsView, SetupState } from "@nouride/wire";
 import { NougateMark } from "@/commons/components/brand/logos";
@@ -63,11 +62,27 @@ export function SubscriptionOffer({ state, onUse }: { state: SetupState | undefi
   );
 }
 
-/** `onConnected`: Nougate's way went on, an account signed in and the daemon pointed at it. */
-export function SubscriptionStep({ state, onBack, onReady, onConnected }: { state: SetupState | undefined; onBack: () => void; onReady: (chosen: ChosenCli) => void; onConnected: () => void }) {
+/**
+ * `onConnected`: Nougate's way went on, an account signed in and the daemon pointed at it. `picked` and `onPick`: the
+ * way picked is the page's to keep, in its address, so a reload comes back to it.
+ */
+export function SubscriptionStep({
+  state,
+  picked,
+  onPick,
+  onBack,
+  onReady,
+  onConnected,
+}: {
+  state: SetupState | undefined;
+  picked: SubscriptionWay | null;
+  onPick: (way: SubscriptionWay) => void;
+  onBack: () => void;
+  onReady: (chosen: ChosenCli) => void;
+  onConnected: () => void;
+}) {
   const { offered, ways } = useWays(state);
   const gateway = gatewayOffer(state);
-  const [picked, setPicked] = useState<SubscriptionWay | null>(null);
   // The first way offered until the person picks: a coding app, where there is one.
   const way = picked && ways.includes(picked) ? picked : (ways[0] ?? null);
   const rows: Record<SubscriptionWay, { title: string; lines: string }> = {
@@ -99,7 +114,7 @@ export function SubscriptionStep({ state, onBack, onReady, onConnected }: { stat
           {ways.map((one) => (
             <label key={one} className={`rounded-xl border p-3 cursor-pointer transition-colors ${way === one ? "border-primary bg-primary/5" : "border-base-content/10"}`} data-subscription-way={one}>
               <span className="flex items-center gap-2">
-                <input type="radio" className="radio radio-sm radio-primary" name="setup-subscription-way" checked={way === one} onChange={() => setPicked(one)} />
+                <input type="radio" className="radio radio-sm radio-primary" name="setup-subscription-way" checked={way === one} onChange={() => onPick(one)} />
                 {one === "gateway" ? <NougateMark className="size-5 shrink-0" /> : <Terminal size={16} className="text-primary shrink-0" aria-hidden="true" />}
                 <span className="text-sm font-semibold">{rows[one].title}</span>
               </span>

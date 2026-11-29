@@ -7,7 +7,7 @@
 import { describe, expect, test } from "bun:test";
 import type { CliAccountsView } from "@nouride/wire";
 import { accountOf, offeredClis } from "../src/commons/components/agents/CliWay.tsx";
-import { setupStep } from "../src/modules/setup/index.page.tsx";
+import { keptCli, setupStep } from "../src/modules/setup/index.page.tsx";
 import { answer, dom, press, recordPosts, renderPage, useMountHarness } from "./mount-harness.ts";
 import { eventually } from "./wait.ts";
 
@@ -266,6 +266,80 @@ describe("the setup with no API key", () => {
     await renderPage("/setup", async (host) => {
       await eventually(() => host.querySelector("[data-memory-cost]") !== null, 3_000, "the memory step");
       expect(text(host.querySelector<HTMLElement>("[data-memory-cost]")!)).toBe("Uses your model once a night. You can change this any time in Dashboard → Memory.");
+    });
+    // The hosted gateway on with no account in it reads as a provider, and the one agent is on a coding app: the
+    // server says what the nightly look is asked of, and the step said "Uses your model" there.
+    answer({ "/setup/state": ok({ complete: true, hasAdmin: true, hasUser: true, hasProvider: true, hasAgent: true, nightlyOnCli: true }) });
+    await renderPage("/setup", async (host) => {
+      await eventually(() => host.querySelector("[data-memory-cost]") !== null, 3_000, "the memory step");
+      expect(text(host.querySelector<HTMLElement>("[data-memory-cost]")!)).toBe("Uses your coding app once a night, on your subscription. You can change this any time in Dashboard → Memory.");
+    });
+  });
+});
+
+describe("the setup keeps its place over a reload", () => {
+  const SIGNED = cli("codex", "Codex", { maker: "OpenAI", accounts: [{ name: "default", signedIn: true, agents: [] }] });
+
+  test("the coding app the address names is gone on with where the server has it and that account is signed in", () => {
+    expect(keptCli({ app: "codex" }, [SIGNED])).toEqual({ cli: "codex", name: "Codex", account: "default" });
+    expect(keptCli({ app: "codex", account: "work" }, [{ ...SIGNED, accounts: [{ name: "work", signedIn: true, agents: [] }] }])).toEqual({ cli: "codex", name: "Codex", account: "work" });
+    // Signed out, another account, not on the server, not read yet, or no app named: none.
+    const signedOut = { ...SIGNED, accounts: [{ name: "default", signedIn: false, agents: [] }] };
+    expect([keptCli({ app: "codex" }, [signedOut]), keptCli({ app: "codex", account: "work" }, [SIGNED]), keptCli({ app: "codex" }, [{ ...SIGNED, installed: false }]), keptCli({ app: "codex" }, undefined), keptCli({}, [SIGNED])]).toEqual([null, null, null, null, null]);
+  });
+
+  test("a reload on the agent step comes back to it, the coding app still chosen: never the key form", async () => {
+    // A person had installed Codex and signed it in, reloaded on the agent step, and was shown the key form again
+    // with nothing saying Codex was there.
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [SIGNED, CLAUDE] }), ...jobs });
+    const record = recordPosts({ "/setup/agent": ok({ ok: true, id: "nourider", provider: "" }) });
+    try {
+      await renderPage("/setup?app=codex", async (host) => {
+        await eventually(() => host.querySelector("[data-setup-cli-model]") !== null, 3_000, "the agent step");
+        expect(text(host)).toContain("Codex is signed in. Now customize your agent.");
+        expect(host.querySelector("[data-subscription-offer]")).toBeNull();
+        press(host, "Complete Setup & Enter Dashboard");
+        await eventually(() => record.posts.some((post) => post.path === "/setup/agent"), 3_000, "the agent sent");
+      });
+      expect((record.posts.find((post) => post.path === "/setup/agent")?.body as { external: Record<string, unknown> }).external).toEqual({ cli: "codex" });
+    } finally {
+      record.restore();
+    }
+  });
+
+  test("going on with a coding app writes it in the address, and Change leads back to where it was picked", async () => {
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [SIGNED] }), ...jobs });
+    await renderPage("/setup", async (host, app) => {
+      await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
+      host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!.click();
+      await eventually(() => host.querySelector("[data-subscription-step]") !== null, 3_000, "the step");
+      expect(app.search()).toEqual({ via: "subscription" });
+      await eventually(() => [...host.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Continue" && !button.disabled), 3_000, "Continue");
+      press(host, "Continue");
+      await eventually(() => host.querySelector("[data-setup-cli-model]") !== null, 3_000, "the agent step");
+      expect(app.search()).toEqual({ app: "codex" });
+      press(host, "Change");
+      await eventually(() => host.querySelector("[data-subscription-step]") !== null, 3_000, "the step again");
+      expect(app.search()).toEqual({ via: "subscription", way: "cli" });
+      expect(host.querySelector("[data-setup-cli-model]")).toBeNull();
+    });
+  });
+
+  test("an app the address names that is signed out is not gone on with: its step, to sign it in again", async () => {
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CODEX, CLAUDE] }), ...jobs });
+    await renderPage("/setup?app=codex", async (host, app) => {
+      await eventually(() => host.querySelector("[data-subscription-step]") !== null, 3_000, "the subscription step");
+      expect(app.search()).toEqual({ via: "subscription", way: "cli" });
+      expect(host.querySelector("[data-setup-cli-model]")).toBeNull();
+    });
+  });
+
+  test("a reload on the subscription step comes back to it, with the way that was picked", async () => {
+    const ON = { available: true, carried: true, mount: "/llm-gateway", baseUrl: "http://127.0.0.1:18256" };
+    answer({ "/setup/state": { status: 200, body: { complete: false, hasAdmin: true, hasUser: true, hasProvider: false, hasAgent: false, bundledGateway: ON } }, "/cli-accounts": ok({ clis: [CODEX, CLAUDE] }), ...jobs });
+    await renderPage("/setup?via=subscription&way=gateway", async (host) => {
+      await eventually(() => host.querySelector("[data-subscription-step]") !== null, 3_000, "the step");
+      expect([...host.querySelectorAll<HTMLElement>("[data-subscription-way]")].map((row) => [row.dataset.subscriptionWay, row.querySelector("input")!.checked])).toEqual([["cli", false], ["gateway", true]]);
     });
   });
 });

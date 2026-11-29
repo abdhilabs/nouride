@@ -6,11 +6,12 @@
 
 import { SetupImport } from "@/commons/components/transfer/SetupImport";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
 import { useTopOnChange } from "@/commons/hooks/use-top-on-change";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import { api } from "@/commons/lib/api";
-import type { SetupState } from "@nouride/wire";
+import type { CliAccountsView, SetupState } from "@nouride/wire";
 import type { ChosenCli } from "@/commons/components/agents/CliWay";
 import { SubscriptionOffer, SubscriptionStep } from "./SubscriptionStep";
 import { AgentStep } from "./AgentStep";
@@ -49,11 +50,43 @@ export function setupStep(state: Pick<SetupState, "hasProvider" | "hasAgent" | "
   return state?.hasAgent ? 3 : 2;
 }
 
-export default function SetupPage() {
+/**
+ * Where a person is in the setup beyond what the server knows, kept in the page's address so a reload comes back to it:
+ * the subscription step and the way picked there, and the coding app they went on with. It was the page's own state: a
+ * reload on the agent step, by a person who had installed a coding app and signed it in, drew the key form again with
+ * nothing saying the app was there.
+ */
+export interface SetupPlace {
+  via?: "subscription";
+  way?: "cli" | "gateway";
+  app?: string;
+  account?: string;
+}
+
+/** The coding app the address names, where the server has it and that account of it is signed in; null where it is not. */
+export function keptCli(place: SetupPlace, clis: readonly CliAccountsView[] | undefined): ChosenCli | null {
+  const cli = clis?.find((one) => one.id === place.app && one.installed);
+  const account = place.account ?? "default";
+  return cli?.accounts.some((one) => one.name === account && one.signedIn === true) ? { cli: cli.id, name: cli.name, account } : null;
+}
+
+export default function SetupPage({ place = {} }: { place?: SetupPlace }) {
   const { data: state } = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
-  const [cli, setCli] = useState<ChosenCli | null>(null);
-  const [held, setHeld] = useState(false);
+  const navigate = useNavigate();
+  const at = (next: SetupPlace) => void navigate({ to: "/setup", search: next, replace: true });
+  // The coding app gone on with is the address's, read against the server: the same list the step itself reads.
+  const accounts = useQuery({ queryKey: ["cli-accounts"], queryFn: () => api.cliAccounts(), retry: false, enabled: place.app !== undefined });
+  const cli = keptCli(place, accounts.data?.clis);
+  const reading = place.app !== undefined && accounts.isPending;
+  const [held, setHeld] = useState(place.via === "subscription");
   const step = setupStep(state, cli, held);
+  // An app the address names that is not signed in any more: back at its step, where it is signed in again.
+  const gone = place.app !== undefined && !accounts.isPending && cli === null && state?.hasAgent === false;
+  useEffect(() => {
+    if (!gone) return;
+    setHeld(true);
+    void navigate({ to: "/setup", search: { via: "subscription", way: "cli" }, replace: true });
+  }, [gone, navigate]);
   // The setup scrolls the window: a step reached from the foot of the one before it is read from its top.
   useTopOnChange("window", String(step));
 
@@ -90,9 +123,26 @@ export default function SetupPage() {
           </div>
         </div>
 
-        {step === 1 ? <ProviderStep onCli={(chosen) => { setHeld(false); setCli(chosen); }} onHold={setHeld} /> : step === 2 ? <AgentStep cli={cli} onBack={() => setCli(null)} /> : <MemoryStep />}
+        {reading ? (
+          <p className="text-center text-sm text-base-content/65" data-setup-reading>Looking at your coding apps…</p>
+        ) : step === 1 ? (
+          <ProviderStep
+            place={place}
+            onPlace={at}
+            onCli={(chosen) => {
+              setHeld(false);
+              at({ app: chosen.cli, ...(chosen.account === "default" ? {} : { account: chosen.account }) });
+            }}
+            onHold={setHeld}
+          />
+        ) : step === 2 ? (
+          // Change leads back to where the app was picked, not to the key form.
+          <AgentStep cli={cli} onBack={() => { setHeld(true); at({ via: "subscription", way: "cli" }); }} />
+        ) : (
+          <MemoryStep />
+        )}
         {/* For a new install that is a move: the other machine's file, in place of every step here. */}
-        {step === 1 ? <SetupImport /> : null}
+        {step === 1 && !reading ? <SetupImport /> : null}
       </div>
     </div>
   );
@@ -102,17 +152,19 @@ export default function SetupPage() {
  * An API key first, as it always was, and under it one other way in that needs none: a subscription the person already
  * pays for, through a coding CLI or, on a build carrying it, the LLM gateway (`SubscriptionStep.tsx`).
  */
-function ProviderStep({ onCli, onHold }: { onCli: (chosen: ChosenCli) => void; onHold: (held: boolean) => void }) {
+function ProviderStep({ place, onPlace, onCli, onHold }: { place: SetupPlace; onPlace: (next: SetupPlace) => void; onCli: (chosen: ChosenCli) => void; onHold: (held: boolean) => void }) {
   // Its own read of the same query, not a prop: this is cached by key, so it costs nothing, and
   // threading a field through one component to reach one button is how props start meaning nothing.
   const { data: state } = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
-  const [viaSubscription, setViaSubscription] = useState(false);
+  const viaSubscription = place.via === "subscription";
   // The key form and the subscription are two pages of this step: the card that leads to the second is at the foot of the first.
   useTopOnChange("window", viaSubscription ? "subscription" : "key");
   // The step is held from the moment the subscription's is opened until the person goes on: with an account signed
   // in to Nougate, a coding app signed in, or a key saved on the form they came back to.
-  if (viaSubscription) return <SubscriptionStep state={state} onBack={() => setViaSubscription(false)} onReady={onCli} onConnected={() => onHold(false)} />;
-  return <KeyForm state={state} onSaved={() => onHold(false)} onUseSubscription={() => { onHold(true); setViaSubscription(true); }} />;
+  if (viaSubscription) {
+    return <SubscriptionStep state={state} picked={place.way ?? null} onPick={(way) => onPlace({ via: "subscription", way })} onBack={() => onPlace({})} onReady={onCli} onConnected={() => onHold(false)} />;
+  }
+  return <KeyForm state={state} onSaved={() => onHold(false)} onUseSubscription={() => { onHold(true); onPlace({ via: "subscription" }); }} />;
 }
 
 function KeyForm({ state, onSaved, onUseSubscription }: { state: SetupState | undefined; onSaved: () => void; onUseSubscription: () => void }) {

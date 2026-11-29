@@ -43,6 +43,11 @@ export interface SetupState {
   hasAgent: boolean;
   complete: boolean;
   /**
+   * The nightly look at the day's chats is asked of a coding app: every agent there is answers through one and names no
+   * model of Nouride's. Absent where a model answers it, and from a daemon older than the field.
+   */
+  nightlyOnCli?: true;
+  /**
    * Whether this install has an external identity provider, and what to call it on the button.
    *
    * Optional because a daemon older than the field answers without it, and the login page has to

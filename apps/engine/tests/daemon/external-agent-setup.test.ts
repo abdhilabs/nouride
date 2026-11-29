@@ -58,7 +58,7 @@ describe("an install with no model provider", () => {
     expect([pack.includes('[external]\ncli = "claude-code"'), pack.includes("[llm]")]).toEqual([true, false]);
     expect(registry.get("nourider")?.config).toMatchObject({ external: { cli: "claude-code" }, llm: { provider: "", model: "" } });
     expect(config.daemon.orchestrator).toBe("nourider");
-    expect(setup.state()).toEqual({ hasUser: true, hasProvider: false, hasAgent: true, complete: true });
+    expect(setup.state()).toEqual({ hasUser: true, hasProvider: false, hasAgent: true, complete: true, nightlyOnCli: true });
     // It still loads after a reload, and after a provider is added beside it.
     await registry.reload("nourider");
     await setup.saveProvider({ kind: "openai", baseUrl: "https://x/v1", apiKey: "sk-test-not-a-real-key", actor: "t" });
@@ -68,7 +68,7 @@ describe("an install with no model provider", () => {
 
   test("an agent a model answers is still refused there, with nothing written; and an install with only such a pack is not set up", async () => {
     const { registry, setup } = await service({ provider: false });
-    expect(await setup.createAgent({ id: "nouva", displayName: "Nouva", systemPrompt: "", model: "", actor: "t" })).toEqual({ ok: false, error: "A model is required." });
+    expect(await setup.createAgent({ id: "nouva", displayName: "Nouva", systemPrompt: "", model: "", actor: "t" })).toEqual({ ok: false, error: "A model is required.", why: "model" });
     expect(await setup.createAgent({ id: "nouva", displayName: "Nouva", systemPrompt: "", model: "gpt-4o", actor: "t" })).toEqual({ ok: false, error: "No provider profile has a usable credential yet. Configure one first." });
     expect(registry.get("nouva")).toBeUndefined();
     expect(setup.state().complete).toBe(false);
@@ -104,6 +104,8 @@ describe("an external agent from the dashboard", () => {
     expect(await setup.createAgent({ id: "coder", displayName: "Coder", systemPrompt: "", model: "", actor: "t", external: { cli: "claude-code", profile: "work" } })).toMatchObject({ ok: true, id: "coder" });
     expect(registry.get("coder")?.config.external).toEqual({ cli: "claude-code", profile: "work" });
     expect(registry.get("coder")?.config.llm.model).toBe("gpt-4o");
+    // It names a model: the nightly look is asked of that, not of its CLI.
+    expect(setup.state().nightlyOnCli).toBeUndefined();
     // A person with a subscription and no key starts here: a message that names nobody reaches it.
     expect(config.daemon.orchestrator).toBe("coder");
     expect(await readTextFileIfExists(join(root, "config.toml"))).toContain('orchestrator = "coder"');
