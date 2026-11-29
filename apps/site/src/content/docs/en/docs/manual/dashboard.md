@@ -271,6 +271,14 @@ the agents that are active, idle, asleep or unavailable.
 
 ![The agents as rows under the Office, with Wren's row opened: Details, Open chat, Sleep, Workspace, Edit look](/media/dashboard-agents.png)
 
+### Renaming an agent
+
+An agent's name is changed at the top of its **Settings** tab (0.8.50): what it is called in chats and in the
+dashboard, saved on **Save name** and in force from its next message. It is written in its pack and as the `Name:`
+line of its IDENTITY.md, so the agent calls itself by it. Its ID does not change, ever: it is its tag in a room
+(`@id`), the address of its page and the key of everything kept for it, and both forms that make an agent say so
+where the ID is chosen. A bot's name on Telegram or Discord is set there, not here.
+
 ### Deleting an agent
 
 An admin deletes an agent at the foot of its **Settings** tab (0.8.41), or with `nouride agent delete <id>`. It is for
@@ -537,6 +545,10 @@ it is cut short, its last rows fading out, and **Show all** opens it in full. A 
 places only, from a laptop's width up: **Files**, the **Workspace** and **Logs**, where the path or the filters over
 the list have to stay; their card runs to the foot of the window, and the chat button floats over its corner. A chat
 scrolls its own conversation. Before, most pages held a list in a short card that scrolled inside the page.
+
+**A page opens from its top** (0.8.50). Another page, another tab of a page and another step of the setup are each
+shown from the top, wherever the one before was scrolled to. A search, a filter or a row opened on the same tab
+leaves the page where you are.
 
 **Destructive actions ask, and say what will happen.** Which item, how many agents it affects, and
 that nothing undoes it. The button carries the verb, "Delete", never "OK".

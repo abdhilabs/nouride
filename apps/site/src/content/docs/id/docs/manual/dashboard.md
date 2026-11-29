@@ -281,6 +281,14 @@ kerja.
 
 ![Para agent sebagai baris di bawah Office, dengan baris Wren terbuka: Details, Open chat, Sleep, Workspace, Edit look](/media/dashboard-agents.png)
 
+### Mengganti nama agent
+
+Nama agent diganti di bagian atas tab **Settings**-nya (0.8.50): namanya di chat dan di dashboard, disimpan dengan
+**Save name** dan berlaku mulai pesan berikutnya. Nama itu ditulis di pack-nya dan sebagai baris `Name:` di
+IDENTITY.md, jadi agent menyebut dirinya dengan nama itu. ID-nya gak pernah berubah: itu tag-nya di room (`@id`),
+alamat halamannya, dan kunci semua yang disimpan untuknya, dan kedua form pembuat agent bilang begitu di tempat ID
+dipilih. Nama bot di Telegram atau Discord diatur di sana, bukan di sini.
+
 ### Menghapus agent
 
 Admin menghapus agent di bagian bawah tab **Settings**-nya (0.8.41), atau dengan `nouride agent delete <id>`. Ini
@@ -559,6 +567,10 @@ Daftar yang bergulir di dalam kartunya hanya ada di tiga tempat, mulai dari leba
 dan **Logs**, karena path atau filter di atas daftarnya harus tetap terlihat; kartunya memanjang sampai kaki jendela,
 dan tombol chat mengambang di sudutnya. Chat menggulir percakapannya sendiri. Sebelumnya, kebanyakan halaman menahan
 daftarnya di kartu pendek yang bergulir di dalam halaman.
+
+**Halaman terbuka dari atas** (0.8.50). Halaman lain, tab lain dari satu halaman, dan langkah lain di setup
+masing-masing ditampilkan dari atas, di mana pun yang sebelumnya sedang digulir. Pencarian, filter, atau baris yang
+dibuka di tab yang sama gak memindahkan halaman dari tempatmu.
 
 **Aksi destruktif bertanya, dan menyebutkan akibatnya.** Item mana, berapa agent yang terpengaruh, dan
 bahwa gak ada yang bisa membatalkannya. Tombolnya memuat kata kerjanya, "Delete", bukan "OK".
