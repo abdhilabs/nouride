@@ -6,7 +6,7 @@
 
 import { describe, expect, test } from "bun:test";
 import type { ButtonPress, ToolContext } from "@nouride/shared";
-import { doneNotice, needsYouNotice, paged, QUESTION_CHARS, startedNotice } from "@/modules/missions/notices.ts";
+import { asksMeanwhileNotice, doneNotice, finishedWaitsNotice, followUpNotice, needsYouNotice, nowWaitsNotice, outsideReason, paged, QUESTION_CHARS, startedNotice } from "@/modules/missions/notices.ts";
 import { MISSION_GATEWAY_ID } from "@/modules/missions/gateway.ts";
 import { OptionPresses, optionButtons, optionsOf, withOptions } from "@/modules/missions/options.ts";
 import { ProgressLines } from "@/modules/missions/progress-line.ts";
@@ -52,8 +52,42 @@ describe("each part of a notice is its own paragraph (0.8.11)", () => {
   });
 
   test("a question, then how to answer it; started, its goal, then how it is judged and stopped", () => {
-    expect(needsYouNotice(worked, "input", "Which sheet?")).toBe("❓ The audit (msn_012345) asks: Which sheet?\n\nAnswer: reply to this in your own words, or /mission answer msn_012345 <your answer> · or accept it as it is: /mission accept msn_012345");
+    expect(needsYouNotice(worked, "input", "Which sheet?")).toBe("❓ The audit (msn_012345) asks:\n\nWhich sheet?\n\nAnswer: reply to this in your own words, or /mission answer msn_012345 <your answer> · or accept it as it is: /mission accept msn_012345");
     expect(paged(startedNotice({ ...BASE, goal: "Audit KK 1.3a" }), page)).toBe(`▶ The login bug (msn_012345)\n\nAudit KK 1.3a\n\n2 checks + reviewer · stop: /mission stop msn_012345\n\nPage: ${page}`);
+  });
+});
+
+describe("what the daemon says and what somebody wrote are paragraphs of their own", () => {
+  // Seen in the owner's chat: "… has done what it could without your answer, and waits for it now: Satu check di
+  // mission ini …" ran the daemon's sentence into the agent's question, and a mission closed as done outside its
+  // checks carried the whole note of where in the brackets of its first line.
+  const one = { id: BASE.id, title: "The audit", checks: ["x"], workdir: "/w", branch: null, summary: "Lima dokumen sudah diaudit.", reviewed: false, reason: null };
+  const how = "\n\nAnswer: reply to this in your own words, or /mission answer msn_012345 <your answer>";
+
+  test("a question, in each of the notices that carry one", () => {
+    expect(asksMeanwhileNotice(one, "Mermaid?")).toBe(`❓ The audit (msn_012345) asks, and works on meanwhile:\n\nMermaid?${how}`);
+    expect(nowWaitsNotice(one, "Mermaid?")).toBe(`⏸ The audit (msn_012345) has done what it could without your answer, and waits for it now:\n\nMermaid?${how} · or accept it as it is: /mission accept msn_012345`);
+    expect(finishedWaitsNotice(one, "Mermaid?")).toBe(`⏸ The audit (msn_012345) has finished everything else, and waits for your answer before it says it is done:\n\nMermaid?${how} · or accept it as it is: /mission accept msn_012345`);
+    expect(followUpNotice(one, "Mermaid?", "your answer")).toBe("⏰ The audit (msn_012345) is still waiting for you:\n\nMermaid?");
+    // With nothing of anybody's to quote, one sentence.
+    expect(followUpNotice(one, null, "you to accept its result")).toBe("⏰ The audit (msn_012345) is still waiting for you to accept its result.");
+    expect(followUpNotice(one, "  ", "your answer")).toBe("⏰ The audit (msn_012345) is still waiting for your answer.");
+  });
+
+  test("why it is stuck or held up, and what to send next", () => {
+    expect(needsYouNotice(one, "stuck", "the build fails the same way")).toBe("⚠ The audit (msn_012345) is stuck:\n\nthe build fails the same way\n\n/mission continue msn_012345 to try again, /mission accept msn_012345 to accept it as it is, /mission stop msn_012345 to end it.");
+    expect(needsYouNotice(one, "retry", "usage limit reached")).toStartWith("⏳ The audit (msn_012345) is held up because its model could not answer:\n\nusage limit reached\n\nIt tries again by itself,");
+    expect(needsYouNotice(one, "limit", "its time limit (8h of work)")).toBe("⏸ The audit (msn_012345) reached its time limit (8h of work), and waits.\n\n/mission continue msn_012345 lets it go on, /mission accept msn_012345 accepts it as it is, /mission stop msn_012345 ends it.");
+    expect(needsYouNotice(one, "unknown_outcome", "exec: git push")).toBe("⚠ The audit (msn_012345) was cut off by a restart in the middle of exec: git push, and whether it ran is unknown.\n\nCheck, then /mission continue msn_012345 or /mission stop msn_012345.");
+  });
+
+  test("done outside its checks: who closed it in the first line, the note of where under it, then its result", () => {
+    const reason = outsideReason("agent nix", "Work landed: core 0d02136b, CI green. Five of six checks pass.");
+    expect(reason).toBe("accepted by agent nix, done outside its checks: Work landed: core 0d02136b, CI green. Five of six checks pass.");
+    expect(doneNotice({ ...one, reason }, true)).toBe("✓ The audit (msn_012345) done (accepted by agent nix, done outside its checks).\n\nWork landed: core 0d02136b, CI green. Five of six checks pass.\n\nLima dokumen sudah diaudit.");
+    // Any other reason stays whole in its brackets.
+    expect(doneNotice({ ...one, reason: "accepted by Sam, who wrote: fine as it is" }, true)).toStartWith("✓ The audit (msn_012345) done (accepted by Sam, who wrote: fine as it is).");
+    expect(doneNotice({ ...one, reason: "accepted by Gading as it stood, without its checks passing" }, true)).toBe("✓ The audit (msn_012345) done (accepted by Gading as it stood, without its checks passing).\n\nLima dokumen sudah diaudit.");
   });
 });
 

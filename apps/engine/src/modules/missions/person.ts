@@ -8,6 +8,7 @@ import { clip, createLogger, ownerIdentity } from "@nouride/shared";
 import { openQuestion } from "./asking.ts";
 import { carryWait } from "./carry.ts";
 import { limitsNear } from "./decide.ts";
+import { outsideReason } from "./notices.ts";
 import { workedMs } from "./page.ts";
 import type { Missions } from "./missions.ts";
 import type { MissionsDeps } from "./deps.ts";
@@ -299,6 +300,6 @@ export function acceptOutside(missions: Missions, deps: MissionsDeps, id: string
   if (!where) return { refused: "Say where it was done: a note after the id.", why: "empty" };
   log.info("a mission closed as done outside its checks", { mission: mission.id, by });
   deps.stopTurn(mission);
-  missions.end(mission, "done", `accepted by ${by}, done outside its checks: ${where}`, mission.report ? undefined : `Done outside its checks: ${where}`, true);
+  missions.end(mission, "done", outsideReason(by, where), mission.report ? undefined : `Done outside its checks: ${where}`, true);
   return { mission: deps.store.get(mission.id) ?? mission };
 }

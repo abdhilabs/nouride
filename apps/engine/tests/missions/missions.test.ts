@@ -502,7 +502,7 @@ describe("a person", () => {
     const mission = await h.start();
     h.turn(mission, {}, () => h.missions.ask(mission.id, { question: "Keep the old sheet?" }));
     expect(h.store.get(mission.id)!.waitKind).toBe("input");
-    expect(h.told.at(-1)!.text).toContain("asks: Keep the old sheet?");
+    expect(h.told.at(-1)!.text).toContain("asks:\n\nKeep the old sheet?");
     h.missions.answer(mission.id, "yes, rename it", "Gading");
     expect(h.queued.at(-1)!.text).toBe("Gading answered your question: yes, rename it");
     const page = h.missions.shapeFor("nova", h.queued.at(-1)!)!.text;
@@ -644,7 +644,7 @@ describe("limits", () => {
     h.turn(mission, { tokens: 6000 });
     expect(h.store.get(mission.id)!.waitKind).toBe("limit");
     expect(h.told.filter((one) => one.text.includes("used 80%"))).toEqual([]);
-    expect(h.told.at(-1)!.text).toContain(`reached its token limit (5k tokens). It is waiting: /mission continue ${mission.id.slice(0, 10)} gives it 5k more tokens,`);
+    expect(h.told.at(-1)!.text).toContain(`reached its token limit (5k tokens), and waits.\n\n/mission continue ${mission.id.slice(0, 10)} gives it 5k more tokens,`);
   });
 
   test("going on raises a limit at 80% of itself with the one reached — it stopped the mission again a minute on", async () => {
