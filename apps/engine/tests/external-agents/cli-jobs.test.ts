@@ -256,6 +256,21 @@ describe("an install, as a job", () => {
     expect(b.audited.filter((entry) => entry.details?.stage === "failed")).toHaveLength(2);
   });
 
+  test("npm itself not found on the server: said as Node.js missing, in plain words; a maker's script that ends so is not", async () => {
+    // A person with no API key pressed Install on a machine with no Node.js, and read only "did not finish".
+    const b = box(NONE);
+    b.exits = [127, 127, 1];
+    const jobs = new CliJobs(b.host, b.clock);
+    await jobs.install("claude-code", "admin:mira");
+    expect(await ended(jobs, "claude-code")).toMatchObject({ phase: "failed", problem: "Claude Code's installer did not finish (exit 127)", plain: "This server seems to have no Node.js, which Claude Code is installed with. Install Node.js on it, then press Install again." });
+    // A script of its maker's that ended on a command of its own not found says nothing of Node.js.
+    await jobs.install("antigravity", "admin:mira");
+    expect((await ended(jobs, "antigravity")).plain).toBe("The install did not finish. Nothing was set up for the agents.");
+    // Nor any other end of npm's.
+    await jobs.install("claude-code", "admin:mira");
+    expect((await ended(jobs, "claude-code")).plain).toBe("The install did not finish. Nothing was set up for the agents.");
+  });
+
   test("installed already: nothing run, nothing audited; a CLI it cannot install, or does not know, refused", async () => {
     const b = box(THERE);
     const jobs = new CliJobs({ ...b.host, row: (id) => (id === "mine" ? ({ id: "mine", name: "Mine", install: "make install", command: "mine" } as CliRow) : b.host.row(id)) }, b.clock);

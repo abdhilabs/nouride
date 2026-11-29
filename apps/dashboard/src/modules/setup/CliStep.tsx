@@ -16,7 +16,8 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, LogIn, Terminal } from "l
 import type { CliAccountsView } from "@nouride/wire";
 import { api } from "@/commons/lib/api";
 import { AccountSignIn } from "@/commons/components/agents/AccountSignIn";
-import { CliJob } from "@/commons/components/agents/CliJob";
+import { CliJob, CliJobLog, jobHasLog, useCliJob } from "@/commons/components/agents/CliJob";
+import { Details } from "@/commons/components/ui/Details";
 import { ErrorNote } from "@/commons/components/ui/ui";
 
 /** The CLI and the account of it a first agent answers with, handed to the agent step. */
@@ -140,6 +141,7 @@ export function CliStep({ onBack, onReady }: { onBack: () => void; onReady: (cho
             )}
             {/* Its job's line while it runs and how it went, and the button while there is something to install. */}
             <CliJob cli={cli.id} name={cli.name} offer={cli.installed ? null : { kind: "install" }} />
+            <InstallLog cli={cli.id} />
           </li>
           <li className="space-y-2" data-cli-sign-in>
             <p className="text-sm font-semibold">2. Sign in with your account</p>
@@ -167,8 +169,22 @@ export function CliStep({ onBack, onReady }: { onBack: () => void; onReady: (cho
         disabled={!cli || !account?.signedIn}
         onClick={() => cli && account && onReady({ cli: cli.id, name: cli.name, account: account.name })}
       >
-        {cli && account?.signedIn ? "Continue" : "Install and sign in to continue"}
+        {cli && account?.signedIn ? "Continue" : cli?.installed ? "Sign in to continue" : "Install and sign in to continue"}
       </button>
     </div>
+  );
+}
+
+/**
+ * What the installer printed, under one Details: opened by itself where the install did not finish, as the line above
+ * it then says only that. The wizard said "did not finish" and nothing of why, on a machine that had no Node.js.
+ */
+function InstallLog({ cli }: { cli: string }) {
+  const job = useCliJob(cli);
+  if (!jobHasLog(job)) return null;
+  return (
+    <Details open={job?.phase === "failed"}>
+      <CliJobLog job={job} />
+    </Details>
   );
 }

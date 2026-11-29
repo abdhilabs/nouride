@@ -88,7 +88,7 @@ describe("the setup with no API key", () => {
         await eventually(() => host.querySelector("[data-setup-cli-model]") !== null, 3_000, "the agent step");
         expect(text(host)).toContain("Claude Code is signed in. Now customize your agent.");
         expect(text(host.querySelector<HTMLElement>("[data-setup-cli-model]")!)).toBe("It answers through Claude Code, on the model Claude Code picks. You can choose another on its Brain tab once it has answered.");
-        expect(host.querySelector("#setup-model")).toBeNull();
+        expect(host.querySelector("#setup-model") === null).toBe(true);
         press(host, "Complete Setup & Enter Dashboard");
         await eventually(() => record.posts.some((post) => post.path === "/setup/agent"), 3_000, "the agent sent");
       });
@@ -130,6 +130,24 @@ describe("the setup with no API key", () => {
       await eventually(() => button("Install") !== undefined, 3_000, "Install");
       expect([button("Install")?.disabled, button("Sign in")?.disabled, button("Install and sign in to continue")?.disabled]).toEqual([false, true, true]);
       expect(text(host.querySelector<HTMLElement>("[data-cli-install]")!)).toContain("It is not here yet. The server downloads and installs it; this takes a minute or two.");
+      // Nothing was installed yet: no Details with nothing in it.
+      expect(host.querySelector("[data-cli-install] details") === null).toBe(true);
+    });
+  });
+
+  test("an install that did not finish says why in plain words, with what the installer printed under a Details opened by itself", async () => {
+    const failed = { cli: "codex", action: "install", phase: "failed", changed: true, output: ["nice: npm: No such file or directory"], lines: 1, startedAt: 1, plain: "This server seems to have no Node.js, which Codex is installed with. Install Node.js on it, then press Install again.", problem: "Codex's installer did not finish (exit 127)" };
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CODEX] }), "/external-clis/codex/job": ok({ job: failed }), "/external-clis/claude-code/job": NO_JOB });
+    await renderPage("/setup", async (host) => {
+      await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
+      host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+      await eventually(() => host.querySelector("[data-cli-install] details") !== null, 3_000, "the Details");
+      const install = host.querySelector<HTMLElement>("[data-cli-install]")!;
+      expect(text(install)).toContain("This server seems to have no Node.js, which Codex is installed with. Install Node.js on it, then press Install again.");
+      expect(install.querySelector("details")!.hasAttribute("open")).toBe(true);
+      expect(text(install.querySelector<HTMLElement>("details")!)).toContain("nice: npm: No such file or directory");
+      // Install is still there to press once Node.js is.
+      expect([...install.querySelectorAll("button")].map((button) => button.textContent?.trim())).toContain("Install");
     });
   });
 
@@ -145,7 +163,8 @@ describe("the setup with no API key", () => {
         host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
         const button = (label: string) => [...host.querySelectorAll("button")].find((one) => one.textContent?.trim() === label) as HTMLButtonElement | undefined;
         await eventually(() => button("Sign in") !== undefined && !button("Sign in")!.disabled, 3_000, "Sign in");
-        expect(button("Install and sign in to continue")?.disabled).toBe(true);
+        // On the server already: the last button asks only for what is left.
+        expect([button("Sign in to continue")?.disabled, button("Install and sign in to continue") === undefined]).toEqual([true, true]);
         button("Sign in")!.click();
         await eventually(() => record.posts.some((post) => post.path === "/cli-accounts/codex/default/login"), 3_000, "the sign-in started");
       });
@@ -177,7 +196,7 @@ describe("the setup with no API key", () => {
     answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CURSOR] }), ...jobs });
     await renderPage("/setup", async (host) => {
       await eventually(() => text(host).includes("Connect an AI provider"), 3_000, "the key form");
-      expect(host.querySelector("[data-cli-offer]")).toBeNull();
+      expect(host.querySelector("[data-cli-offer]") === null).toBe(true);
     });
   });
 
