@@ -364,7 +364,8 @@ else, a coding CLI's commands are not followed, and what they leave is left. A C
 from one process is not followed either: nothing there is one mission's.
 
 Inside a mission, an agent can hand a separate piece to another agent as a mission of its own (one level, no deeper)
-and is told how it ended.
+and is told how it ended. The mission waits while its piece is open, so it does not count against it: the piece
+starts beside it, also when it is handed to the same agent with `per_agent` at 1.
 
 ## In a repository
 

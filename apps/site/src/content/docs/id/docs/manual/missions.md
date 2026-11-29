@@ -388,7 +388,9 @@ ditinggalkannya dibiarkan. CLI yang melayani semua sesinya dari satu proses juga
 milik satu misi saja.
 
 Di dalam misi, agent bisa menyerahkan satu bagian terpisah ke agent lain sebagai misi tersendiri (satu tingkat, gak
-lebih dalam), dan diberi tahu bagaimana hasilnya.
+lebih dalam), dan diberi tahu bagaimana hasilnya. Misinya menunggu selama bagian itu belum selesai, jadi misi itu gak
+dihitung terhadap bagiannya: bagian itu mulai di sampingnya, juga kalau diserahkan ke agent yang sama dengan
+`per_agent` 1.
 
 ## Di dalam repo
 
