@@ -16,11 +16,11 @@ import type { ExternalAgents } from "@/modules/external-agents/index.ts";
 const TOKEN = "control-token-for-tests-0000000000";
 
 /** `wayBack`: the version its CLI's update check offers back, where a new version failed it (0.8.24). */
-function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: string; moveAt?: number; saysUse?: boolean; permissions?: "folder" | "risky" | "all"; orchestrator?: string }) {
+function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: string; moveAt?: number; saysUse?: boolean; permissions?: "folder" | "risky" | "all"; orchestrator?: string; llm?: { provider: string; model: string } }) {
   const seen: string[] = [];
   const audits: { action: string; actor?: string; details?: Record<string, unknown> }[] = [];
   const agents: Record<string, LoadedAgent> = {
-    coder: { config: { id: "coder", external: { cli: "codex", profile: "work", ...(moved?.accounts ? { accounts: moved.accounts } : {}), ...(moved?.moveAt !== undefined ? { moveAt: moved.moveAt } : {}), ...(moved?.permissions ? { permissions: moved.permissions } : {}) }, llm: { effort: "high" } } } as unknown as LoadedAgent,
+    coder: { config: { id: "coder", external: { cli: "codex", profile: "work", ...(moved?.accounts ? { accounts: moved.accounts } : {}), ...(moved?.moveAt !== undefined ? { moveAt: moved.moveAt } : {}), ...(moved?.permissions ? { permissions: moved.permissions } : {}) }, llm: { effort: "high", provider: "main", model: "m-default", ...moved?.llm } } } as unknown as LoadedAgent,
     nouva: { config: { id: "nouva" } } as unknown as LoadedAgent,
   };
   const login = { running: true, output: "Open https://x.test", links: ["https://x.test"], exitCode: null };
@@ -105,6 +105,14 @@ describe("an external agent's CLI routes", () => {
     expect((await call("POST", "/agents/coder/cli/login", { profile: "../nouva" })).status).toBe(400);
     expect((await call("GET", "/agents/nouva/cli/profiles")).status).toBe(404);
     expect(seen).toEqual(["profiles coder fresh", "start coder on spare"]);
+  });
+
+  test("one whose pack names no model of Nouride's says so, for a page that would promise its own model answers meanwhile", async () => {
+    const noModel = async (llm?: { provider: string; model: string }) => ((await (await app(null, llm ? { llm } : {}).call("GET", "/agents/coder/cli")).json()) as { noModel?: true }).noModel;
+    expect(await noModel()).toBeUndefined();
+    expect(await noModel({ provider: "", model: "" })).toBe(true);
+    // A provider with no model is no model either: nothing could answer.
+    expect(await noModel({ provider: "main", model: "" })).toBe(true);
   });
 
   test("its settings reach the pack's writer as text, the preset only as one of the three", async () => {

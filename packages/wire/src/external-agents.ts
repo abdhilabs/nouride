@@ -106,6 +106,11 @@ export interface AgentCli {
    * answers what it asks. `permissions` is then what it runs in.
    */
   asksAdmin?: true;
+  /**
+   * Its pack names no model of Nouride's (an install on a subscription alone): while its CLI cannot answer, signed out
+   * or at its account's limit, nothing answers in its place.
+   */
+  noModel?: true;
   model: string | null;
   /** The models its CLI offered when its last session opened, suggested in the model field; none before its first. */
   models: { value: string; name?: string }[];

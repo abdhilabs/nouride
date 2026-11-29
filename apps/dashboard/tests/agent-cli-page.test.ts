@@ -261,6 +261,23 @@ describe("the accounts an agent goes on with when its account reaches its limit"
   });
 });
 
+describe("an external agent with no model of Nouride's, on an install on a subscription alone", () => {
+  test("is not said to be answered by its own model meanwhile: signed out, or at its account's limit with none to go on with", async () => {
+    const SHARED = { clis: [{ id: "codex", name: "Codex", installed: true, install: "", shared: true, canLogin: true, accounts: [{ name: "work", signedIn: false, agents: [] }] }] };
+    serve("admin", { ...CLI, noModel: true }, undefined, SHARED);
+    const { host, unmount } = await mount();
+    try {
+      await eventually(() => host.querySelector("[data-no-next-account]") !== null, 3_000, "the accounts to go on with");
+      expect(host.textContent).toContain("Coder cannot answer with Codex until its account work is signed in. Sign it in on the Models page");
+      expect(host.querySelector("[data-no-next-account]")!.textContent).toBe("None yet: at its limit, Coder cannot answer until the limit ends.");
+      expect(host.textContent).not.toContain("own model answers meanwhile");
+      expect(host.textContent).not.toContain("Nouride's own model for Coder answers");
+    } finally {
+      unmount();
+    }
+  });
+});
+
 describe("an external agent's Brain tab", () => {
   test("says the agent cannot answer until the profile it uses is signed in, and walks the sign-in through", async () => {
     const { posted } = serve("admin");

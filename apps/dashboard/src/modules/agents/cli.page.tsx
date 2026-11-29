@@ -148,6 +148,7 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
         canLogin={row?.login ?? true}
         loginNote={row?.loginNote}
         login={data.login}
+        noModel={data.noModel === true}
         answer={profiles.data}
         checking={profiles.isFetching || recheck.isPending}
         error={profiles.error ?? recheck.error}

@@ -29,6 +29,8 @@ export interface CliProfilesProps {
   answer: { profiles: CliProfile[]; separate: boolean } | undefined;
   checking: boolean;
   error: unknown;
+  /** It has no model of Nouride's: nothing answers while its CLI cannot, so the page does not say that one does. */
+  noModel?: boolean;
   /** Ask the CLI again rather than take the last answer. */
   onRecheck: () => void;
   /** A sign-in started, answered or stopped, or the profile in use changed. */
@@ -48,7 +50,7 @@ export function CliProfiles(props: CliProfilesProps) {
           <div className="alert alert-warning bg-warning/10 border border-warning/30 text-warning rounded-xl p-3 text-xs">
             <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
             <span>
-              {agentName} cannot answer with {cliName} until its account {inUse.name} is signed in; its own model answers meanwhile.{" "}
+              {agentName} cannot answer with {cliName} until its account {inUse.name} is signed in{props.noModel ? "." : "; its own model answers meanwhile."}{" "}
               <Link to="/models" search={{ tab: "clis", cli }} className="link font-semibold">Sign it in on the Models page</Link>
             </span>
           </div>
