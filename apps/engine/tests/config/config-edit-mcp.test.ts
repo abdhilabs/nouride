@@ -115,6 +115,57 @@ describe("removing a server", () => {
     expect(removeMcpServer(once, "not-there")).toBe(once);
   });
 
+  /**
+   * Issue #43: `nouride mcp rm` of the last server left an empty file, and its `[servers.identity]` with it. TOML gives a
+   * `[servers.<x>]` table to the `[[servers]]` entry right above it, so that block was the removed server's: it goes with
+   * it, and only it. Another server's identity, comments and anything else in the file stay.
+   */
+  const LIBRARY = `# Our servers: hand-edited, keep this.
+
+[[servers]]
+name = "docs"
+transport = "streamable-http"
+url = "https://docs.example/mcp"
+
+[servers.identity]
+header = "x-docs-actor"
+format = "{account}"
+
+# The CRM resolves the sender itself.
+[[servers]]
+name = "crm"
+transport = "streamable-http"
+url = "https://crm.example/mcp"
+headers = { x-app-tenant = "acme" }
+
+[servers.identity]
+header = "x-actor"
+format = "{accounts}"
+on_unknown = "omit"
+`;
+
+  test("its own [servers.identity] goes with it; another server's identity and every comment stay", () => {
+    const next = removeMcpServer(LIBRARY, "crm");
+    const parsed = parseToml<{ servers: { name: string; identity?: { header: string } }[] }>(next);
+    expect(parsed.servers).toEqual([expect.objectContaining({ name: "docs", identity: { header: "x-docs-actor", format: "{account}" } })]);
+    expect(next).toContain("# Our servers: hand-edited, keep this.");
+    expect(next).toContain("# The CRM resolves the sender itself.");
+    expect(next).not.toContain("x-actor");
+  });
+
+  test("removing the first keeps the second whole, its identity included", () => {
+    const next = removeMcpServer(LIBRARY, "docs");
+    const parsed = parseToml<{ servers: Record<string, unknown>[] }>(next);
+    expect(parsed.servers).toEqual([{ name: "crm", transport: "streamable-http", url: "https://crm.example/mcp", headers: { "x-app-tenant": "acme" }, identity: { header: "x-actor", format: "{accounts}", on_unknown: "omit" } }]);
+    expect(next).toContain("# Our servers: hand-edited, keep this.");
+  });
+
+  test("removing the last one takes only its lines: what is above it stays", () => {
+    const last = removeMcpServer(removeMcpServer(LIBRARY, "docs"), "crm");
+    expect(last).toContain("# Our servers: hand-edited, keep this.");
+    expect(parseToml<{ servers?: unknown }>(last).servers).toBeUndefined();
+  });
+
   test("removing the last one leaves a file that still parses", () => {
     const once = upsertMcpServer(PACK, SERVER);
     const next = removeMcpServer(once, "nouva-mcp");
