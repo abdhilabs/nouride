@@ -65,11 +65,12 @@ test("an unfinished install opened at Overview goes to the setup wizard without 
 async function atTheAgentStep(run: (field: HTMLInputElement, list: () => Element | null, rows: () => string[]) => Promise<void>): Promise<void> {
   answer({
     "/setup/state": { status: 200, body: { complete: false, hasAdmin: true, hasUser: true, hasProvider: false, hasAgent: false } },
-    "/setup/models": { status: 200, body: { ok: true, models: ["model-one", "model-two", "other-three"] } },
+    "/setup/models": { status: 200, body: { ok: true, models: ["text-embedding-3-small", "model-one", "model-two", "other-three"] } },
   });
   await renderPage("/setup", async (host, app) => {
     await eventually(() => (host.textContent ?? "").includes("Set up Nouride"), 2_000, "the wizard drawn");
-    app.queryClient.setQueryData(["models"], ["model-one", "model-two", "other-three"]);
+    // One that only embeds is among what the provider lists, and is no model for an agent to answer on.
+    app.queryClient.setQueryData(["models"], ["text-embedding-3-small", "model-one", "model-two", "other-three"]);
     answer({ "/setup/state": { status: 200, body: { complete: false, hasAdmin: true, hasUser: true, hasProvider: true, hasAgent: false } } });
     await app.queryClient.invalidateQueries({ queryKey: ["setup"] });
     await eventually(() => host.querySelector("#setup-model") !== null, 2_000, "the agent step");
@@ -106,6 +107,7 @@ test("in a wide window the model field, still empty, lists every model as it tak
     await eventually(() => list() !== null, 2_000, "the list on focus");
     expect(rows()).toHaveLength(3);
     expect(["model-one", "model-two", "other-three"].every((model) => rows().some((row) => row.includes(model)))).toBe(true);
+    expect(rows().some((row) => row.includes("embedding"))).toBe(false);
     [...document.body.querySelectorAll<HTMLButtonElement>('[role="listbox"] [role="option"] button')].find((option) => option.textContent?.includes("model-two"))!.click();
     await eventually(() => field.value === "model-two", 2_000, "the model picked");
     // Emptied again, the whole list is back: what there is to pick from is never a keystroke away.

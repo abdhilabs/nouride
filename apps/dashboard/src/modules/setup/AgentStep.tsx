@@ -11,6 +11,7 @@ import { HeadlineField } from "@/commons/components/ui/HeadlineField";
 import { Combobox } from "@/commons/components/ui/Combobox";
 import { useWide } from "@/commons/hooks/use-wide";
 import { api } from "@/commons/lib/api";
+import { chatModels } from "@/commons/lib/model-kind";
 import type { ChosenCli } from "@/commons/components/agents/CliWay";
 
 /**
@@ -32,7 +33,8 @@ function ModelField({ cli, models, loading, value, onChange, wide }: { cli: Chos
       <label htmlFor="setup-model" className="block text-[11px] font-bold uppercase tracking-wider text-base-content/70 font-mono">
         Model Name
       </label>
-      <Combobox id="setup-model" options={models} loading={loading} value={value} onChange={onChange} required listOnFocus={wide} listOnPress={wide} />
+      {/* Chat models only, as every other model field offers: an embedding model headed the first agent's list. */}
+      <Combobox id="setup-model" options={chatModels(models)} loading={loading} value={value} onChange={onChange} required listOnFocus={wide} listOnPress={wide} />
     </div>
   );
 }
