@@ -8,6 +8,7 @@ import { Combobox } from "@/commons/components/ui/Combobox";
 import type { PresetId } from "@nouride/wire";
 import { ToolPicker } from "./ToolPicker";
 import { AccountPicker, AnsweredBy } from "./AnsweredBy";
+import { NougateHidden } from "./NougateStanding";
 import { chatModels } from "@/commons/lib/model-kind";
 import { useWide } from "@/commons/hooks/use-wide";
 
@@ -186,6 +187,7 @@ export function NewAgentForm({
                   </option>
                 ))}
               </select>
+              <NougateHidden providers={providers.data?.providers ?? []} />
             </Field>
 
             <ModelName models={models} loading={modelList.isLoading} value={model} onChange={setModel} />

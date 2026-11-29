@@ -23,12 +23,17 @@ import { Details } from "@/commons/components/ui/Details";
 import { byInstaller, setUpMessage } from "@/commons/lib/set-up";
 import { CliProfiles } from "./components/CliProfiles";
 import { AnsweredByCard } from "./components/AnsweredByCard";
+import { nougateStanding, ProviderWays } from "./components/NougateStanding";
+import { offeredProfiles } from "@/commons/lib/bundled-gateway";
 import AgentModelPage from "./model.page";
 import { CardLoading } from "@/commons/components/ui/Skeleton";
 import { useWide } from "@/commons/hooks/use-wide";
 
+/** Free in its folder on a server where nothing holds an agent to its folder: said as what it is there. */
+const FREE_WITH_NO_WALL = "Works without asking. On this server it is not held to its folder: it can do anything Nouride can.";
+
 const PRESETS: { id: CliPreset; label: string; summary: string }[] = [
-  { id: "folder", label: "Free in its folder", summary: "Works without asking inside its own folder. Where agents are not their own users, this asks as Risky does." },
+  { id: "folder", label: "Free in its folder", summary: "Works without asking inside its own folder." },
   { id: "risky", label: "Ask when risky", summary: "Asks before what changes things outside a read or an edit." },
   { id: "all", label: "Ask for everything", summary: "Asks before every action it takes." },
 ];
@@ -45,6 +50,7 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
   });
   const scan = useQuery({ queryKey: ["external-clis"], queryFn: () => api.externalClis(), staleTime: 60_000 });
   const status = useQuery({ queryKey: ["status"], queryFn: api.status });
+  const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers, retry: false });
   // The daemon asks the CLI on each profile — seconds, a CLI started for it — so the answer is kept a minute here.
   const profiles = useQuery({ queryKey: ["agent-cli-profiles", agentId], queryFn: () => api.agentCliProfiles(agentId), staleTime: 60_000, retry: false });
   const recheck = useMutation({
@@ -69,6 +75,9 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
   const data = cli.data;
   const cliName = row?.name ?? data.cli;
   const agent = status.data?.agents.find((one) => one.id === agentId);
+  // Whether a model of its own can be picked for it: a provider that can answer. And where Nougate stands, if not.
+  const canPick = offeredProfiles(providers.data?.providers ?? []).some((one) => one.hasCredential);
+  const standing = nougateStanding(providers.data?.providers ?? []);
   const agentName = agent?.displayName ?? agentId;
   const changed = async () => {
     await queryClient.invalidateQueries({ queryKey: ["agent-cli", agentId] });
@@ -169,13 +178,23 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
         await queryClient.invalidateQueries({ queryKey: ["cli-accounts"] });
       }} />
 
-      {/* The model of Nouride's own work around it — and of a turn the CLI cannot answer — folded: it is not what answers. */}
-      <details className="rounded-2xl border border-base-content/10 p-4">
-        <summary className="cursor-pointer text-sm font-semibold">Nouride's own model for {agentName}</summary>
-        <div className="mt-4">
-          <AgentModelPage agentId={agentId} />
-        </div>
-      </details>
+      {/* The model of Nouride's own work around it — and of a turn the CLI cannot answer — folded: it is not what answers.
+          With no model of its own and no provider to pick one from, there is nothing to set: said, where an empty
+          form with a guessed reading size, tiers that took any word and a fallback with nothing to choose stood. */}
+      {data.noModel && !canPick ? (
+        <Card title={`Everything ${agentName} does runs through ${cliName}`} description={`Its helpers, its memory and its reviews use the model chosen above. To give that side work a model of its own, ${standing === "off" ? "turn on Nougate and sign in to an account there, or add a model provider" : standing === "no-account" ? "sign in to an account on Nougate, or add a model provider" : "add a model provider"}.`}>
+          <div data-no-own-model={standing ?? "none"}>
+            <ProviderWays standing={standing} />
+          </div>
+        </Card>
+      ) : (
+        <details className="rounded-2xl border border-base-content/10 p-4">
+          <summary className="cursor-pointer text-sm font-semibold">Nouride's own model for {agentName}</summary>
+          <div className="mt-4">
+            <AgentModelPage agentId={agentId} />
+          </div>
+        </details>
+      )}
     </div>
   );
 }
@@ -216,7 +235,7 @@ function Settings({ agentId, data, cliName, models, admin, onSaved }: { agentId:
               <label key={preset.id} className={`cursor-pointer rounded-xl border p-3 transition-colors ${permissions === preset.id ? "border-primary bg-primary/5" : "border-base-content/10"}`}>
                 <input type="radio" className="radio radio-sm radio-primary mr-2" name="preset" checked={permissions === preset.id} onChange={() => setPermissions(preset.id)} disabled={!admin} />
                 <span className="text-sm font-semibold">{preset.label}</span>
-                <p className="text-base-content/65 mt-1 text-xs">{preset.summary}</p>
+                <p className="text-base-content/65 mt-1 text-xs">{preset.id === "folder" && data.sharesUser ? FREE_WITH_NO_WALL : preset.summary}</p>
               </label>
             ))}
           </div>

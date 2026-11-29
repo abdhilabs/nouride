@@ -182,7 +182,7 @@ describe("changing what answers an agent", () => {
       await open(host);
       dialog(host)!.querySelector<HTMLButtonElement>('[data-kind="A model"]')!.click();
       await eventually(() => dialog(host)!.querySelector("[data-no-provider]") !== null, 3_000, "no provider");
-      expect(text(dialog(host)!.querySelector("[data-no-provider] p"))).toBe("This install has no model provider with a key yet, so there is no model to move it to.");
+      expect(text(dialog(host)!.querySelector("[data-no-provider] p"))).toBe("No model provider here has a key yet, so there is no model to move it to.");
       expect(ways(host)).toEqual([["Add a model provider", "/dashboard/models"]]);
       expect(inDialog(host, "Continue")).toBeUndefined();
     });

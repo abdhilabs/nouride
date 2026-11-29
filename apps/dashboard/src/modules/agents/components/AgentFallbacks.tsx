@@ -8,7 +8,7 @@
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ArrowDown, Check, Plus, Trash2 } from "lucide-react";
 import { api } from "@/commons/lib/api";
 import type { AgentSummary, FallbackPair } from "@nouride/wire";
@@ -88,7 +88,7 @@ function PairRow({
   );
 }
 
-export function AgentFallbacks({ agent, profiles, editable }: { agent: AgentSummary; profiles: string[]; editable: boolean }) {
+export function AgentFallbacks({ agent, profiles, editable, note }: { agent: AgentSummary; profiles: string[]; editable: boolean; /** Said under the list where a provider is left out of its pickers. */ note?: ReactNode }) {
   const queryClient = useQueryClient();
   const saved = useSaved();
   const own = agent.fallbacks ?? [];
@@ -145,6 +145,7 @@ export function AgentFallbacks({ agent, profiles, editable }: { agent: AgentSumm
             <ArrowDown size={12} aria-hidden="true" /> Tried from the top; each once.
           </p>
         )}
+        {list.length > 0 ? note : null}
         <ErrorNote error={save.error} />
         <div className="flex flex-wrap items-center gap-3">
           <button

@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Cpu, Terminal, X } from "lucide-react";
 import type { AgentSummary } from "@nouride/wire";
 import { api } from "@/commons/lib/api";
@@ -23,6 +23,7 @@ import { ErrorNote, Field } from "@/commons/components/ui/ui";
 import { useSaved } from "@/commons/hooks/use-saved";
 import { useTopOnChange } from "@/commons/hooks/use-top-on-change";
 import { useWide } from "@/commons/hooks/use-wide";
+import { nougateStanding, ProviderWays } from "./NougateStanding";
 
 type Step = "kind" | "cli" | "model" | "check";
 type To = { kind: "cli"; cli: ChosenCli } | { kind: "model"; provider: string; model: string };
@@ -177,22 +178,17 @@ function ModelStep({ agent, onReady }: { agent: AgentSummary; onReady: (provider
 
   if (providers.isPending) return <p className="text-base-content/65 text-sm">Looking at your model providers…</p>;
   if (profiles.length === 0) {
-    // Nougate's own profiles are listed on the Models page from an install's first day, so "no provider" was read as
-    // wrong by someone who could see two: said as where Nougate stands, with the way on from there.
-    const nougate = (providers.data?.providers ?? []).find((one) => one.bundled === "off" || one.bundled === "no-account")?.bundled;
+    const standing = nougateStanding(providers.data?.providers ?? []);
     return (
-      <div className="space-y-3" data-no-provider={nougate ?? "none"}>
+      <div className="space-y-3" data-no-provider={standing ?? "none"}>
         <p className="text-sm">
-          {nougate === "off"
+          {standing === "off"
             ? "Nougate is on this server but turned off, and no other model provider has a key yet. Turn it on and sign in to an account there, or add another provider."
-            : nougate === "no-account"
+            : standing === "no-account"
               ? "Nougate is on, with no account signed in to it yet, and no other model provider has a key. Sign in to an account there, or add another provider."
-              : "This install has no model provider with a key yet, so there is no model to move it to."}
+              : "No model provider here has a key yet, so there is no model to move it to."}
         </p>
-        <div className="flex flex-wrap gap-2">
-          {nougate ? <Link to="/llm-gateway" className="btn btn-primary btn-sm rounded-xl">{nougate === "off" ? "Turn on Nougate" : "Sign in to Nougate"}</Link> : null}
-          <Link to="/models" className={`btn btn-sm rounded-xl ${nougate ? "" : "btn-primary"}`}>{nougate ? "Add another provider" : "Add a model provider"}</Link>
-        </div>
+        <ProviderWays standing={standing} />
       </div>
     );
   }
