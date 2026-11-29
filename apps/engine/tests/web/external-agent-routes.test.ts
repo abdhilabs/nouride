@@ -58,8 +58,15 @@ function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: 
   } as unknown as ExternalAgents;
   const setup = {
     setExternal: async (input: { agentId: string; settings: Record<string, unknown> }) => (seen.push(`set ${input.agentId} ${JSON.stringify(input.settings)}`), { ok: true as const }),
-    setAnsweredBy: async (input: { agentId: string; cli: string | null; profile?: string }) =>
-      input.profile === "refused" ? { ok: false as const, field: "cli" as const, error: "it has no model of its own to answer with" } : (seen.push(`answered ${input.agentId} ${input.cli} ${input.profile ?? ""}`.trim()), { ok: true as const }),
+    setAnsweredBy: async (input: { agentId: string; cli: string | null; profile?: string }) => {
+      if (input.profile === "refused") return { ok: false as const, field: "cli" as const, error: "it has no model of its own to answer with" };
+      seen.push(`answered ${input.agentId} ${input.cli} ${input.profile ?? ""}`.trim());
+      // As the pack's reload leaves the agent: on that CLI, or on none.
+      const config = agents[input.agentId]!.config as { external?: { cli: string; profile?: string } };
+      if (input.cli === null) delete config.external;
+      else config.external = { cli: input.cli, ...(input.profile ? { profile: input.profile } : {}) };
+      return { ok: true as const };
+    },
     setEffort: async (input: { agentId: string; effort: string }) => (seen.push(`effort ${input.agentId} ${input.effort}`), { ok: true as const }),
   };
   const scoped = new Hono();
@@ -290,6 +297,14 @@ describe("which CLI answers an agent that exists (0.8.1)", () => {
     // And what the one before offered, and what the agent's chats picked of it, are let go with the change: its page
     // and its chats went on naming Gemini's models after the agent was moved from Antigravity to Claude Code.
     expect(seen).toEqual(["answered coder null", "let go coder", "chats of coder back on its own"]);
+  });
+
+  test("moved to a coding CLI, that CLI is asked at once for what it offers: its page lists its models before its first message", async () => {
+    // The list of the one before was let go and nothing asked the new one: the Brain tab said "lists its models here
+    // once a profile is signed in" under a signed-in account, until the agent had answered a message.
+    const { call, seen } = app();
+    expect((await call("POST", "/agents/nouva/answered-by", { cli: "claude-code", profile: "team" })).status).toBe(200);
+    expect(seen).toEqual(["answered nouva claude-code team", "let go nouva", "chats of nouva back on its own", "profiles nouva"]);
   });
 
   test("a change the daemon refuses lets nothing go: the agent is answered as before", async () => {

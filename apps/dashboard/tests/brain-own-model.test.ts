@@ -60,6 +60,33 @@ describe("Free in its folder, as the server it runs on makes it", () => {
   });
 });
 
+describe("its coding app's models, on the Brain tab", () => {
+  test("while the app is being asked the field says so, where it said to sign in a profile that was signed in; then it lists them", async () => {
+    // An agent just moved to another coding app has no list yet, and its app is asked at once: a few seconds.
+    answer({ "/status": status({ ...ON_CLAUDE }), ...page(brain()), "/agents/nouva/cli/profiles": { status: 200, body: {}, hold: true } });
+    await renderPage("/agents/nouva/cli", async (host) => {
+      await eventually(() => text(host).includes("Asking Claude Code for its models…"), 3_000, "the field, while its app is asked");
+      expect(text(host)).not.toContain("lists its models here once a profile is signed in");
+    });
+    answer({ "/status": status({ ...ON_CLAUDE }), ...page(brain()), "/agents/nouva/cli/profiles": ok({ profiles: [{ name: "default", inUse: true, signedIn: true, reason: null }], separate: false, models: [{ value: "sonnet", name: "Sonnet 5.5" }] }) });
+    await renderPage("/agents/nouva/cli", async (host) => {
+      await eventually(() => text(host).includes("One Claude Code offers, or another name it takes."), 3_000, "its models listed");
+      expect(text(host)).not.toContain("Asking Claude Code for its models");
+    });
+    // A list it already has is shown while its app is asked again: the field does not go back to "asking".
+    answer({ "/status": status({ ...ON_CLAUDE }), ...page(brain({ models: [{ value: "sonnet" }] } as Partial<AgentCli>)), "/agents/nouva/cli/profiles": { status: 200, body: {}, hold: true } });
+    await renderPage("/agents/nouva/cli", async (host) => {
+      await eventually(() => text(host).includes("One Claude Code offers, or another name it takes."), 3_000, "the list it has");
+      expect(text(host)).not.toContain("Asking Claude Code for its models");
+    });
+    // Asked and with none to list (signed out): what it needs is said, as before.
+    answer({ "/status": status({ ...ON_CLAUDE }), ...page(brain()) });
+    await renderPage("/agents/nouva/cli", async (host) => {
+      await eventually(() => text(host).includes("Claude Code lists its models here once a profile is signed in."), 3_000, "what it needs");
+    });
+  });
+});
+
 describe("an agent on a coding app with no model of its own", () => {
   const card = (host: HTMLElement) => host.querySelector<HTMLElement>("[data-no-own-model]");
   const drawn = async (list: unknown[], more: Partial<AgentCli> = { noModel: true } as Partial<AgentCli>) => {

@@ -73,6 +73,10 @@ describe("changing what answers an agent", () => {
       await renderPage("/agents/nouva/model", async (host, app) => {
         await eventually(() => host.querySelector("[data-answered-by]") !== null, 3_000, "the card");
         expect(card(host)).toEqual(["test-model on test", ["Change"]]);
+        // What a chat of its read of what answers it, a moment ago: still held by the page.
+        const chat = ["chat-choices", "agent:nouva"];
+        app.queryClient.setQueryData(chat, { model: { own: "test-model" }, effort: {}, efforts: [] });
+        expect(app.queryClient.getQueryState(chat)?.isInvalidated).toBe(false);
         await open(host);
         expect(stepSaid(host)).toBe("Step 1 of 3 · What should answer?");
         // The kind it is on now is marked, and nothing is sent by looking.
@@ -101,6 +105,8 @@ describe("changing what answers an agent", () => {
         inDialog(host, "Switch")!.click();
         await eventually(() => sent(record).length > 0 && app.location() === "/agents/nouva/cli", 3_000, "switched, and on its Brain tab");
         await eventually(() => dialog(host) === null || dialog(host)!.closest("[data-leaving]") !== null, 2_000, "the dialog closed");
+        // And its chats read again what answers it: their head named the one before until the page was loaded again.
+        expect(app.queryClient.getQueryState(chat)?.isInvalidated).toBe(true);
       });
       expect(sent(record)).toEqual([["/agents/nouva/answered-by", { cli: "claude-code", profile: "default" }]]);
     } finally {

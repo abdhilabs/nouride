@@ -59,9 +59,11 @@ export function ChangeAnsweredBy({ agent, onClose }: { agent: AgentSummary; onCl
     },
     onSuccess: async (answer, next) => {
       await queryClient.invalidateQueries({ queryKey: ["status"] });
-      // Its Brain tab's own reads are asked again and not waited for: an agent no longer on a coding app is refused
-      // them, and the page asks a refused read three more times before it gives up, with the dialog still open.
-      for (const queryKey of [["agent-cli", agent.id], ["agent-cli-profiles", agent.id]]) void queryClient.invalidateQueries({ queryKey });
+      // Everything else read about it is read again, and not waited for: its Brain tab, and its chats, which named
+      // the one before in their head until the page was loaded again. Not waited for, because an agent no longer on a
+      // coding app is refused its Brain tab's reads, and the page asks a refused read three more times before it
+      // gives up, with the dialog still open.
+      void queryClient.invalidateQueries();
       saved(answer, `${name} is answered by ${toWords(next)}`, "From its next message.");
       onClose();
       // Its page for what answers it now: a coding app's is Brain, a model's is Model.

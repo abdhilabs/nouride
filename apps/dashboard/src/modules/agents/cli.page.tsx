@@ -57,6 +57,12 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
     mutationFn: () => api.agentCliProfiles(agentId, true),
     onSuccess: (answer) => queryClient.setQueryData(["agent-cli-profiles", agentId], answer),
   });
+  // What its CLI said of itself when it was asked (its models, the one it is on) is what the page's head and its
+  // chats name it by: read again once the CLI has answered, where they said "its default model" until a reload.
+  const asked = profiles.dataUpdatedAt;
+  useEffect(() => {
+    if (asked > 0) void queryClient.invalidateQueries({ queryKey: ["status"] });
+  }, [asked, queryClient]);
   const row = scan.data?.clis.find((entry) => entry.id === cli.data?.cli);
   // Its CLI's install or update, for an admin: the lines it printed go in this card's Details.
   const job = useCliJob(row?.id ?? "", admin && row !== undefined);
@@ -168,7 +174,7 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
         onChanged={changed}
       />
 
-      <Settings agentId={agentId} data={data} cliName={cliName} models={profiles.data?.models ?? data.models ?? []} admin={admin} onSaved={async () => {
+      <Settings agentId={agentId} data={data} cliName={cliName} models={profiles.data?.models ?? data.models ?? []} asking={profiles.isFetching} admin={admin} onSaved={async () => {
         await queryClient.invalidateQueries({ queryKey: ["agent-cli", agentId] });
         await queryClient.invalidateQueries({ queryKey: ["status"] });
       }} />
@@ -199,7 +205,7 @@ export default function AgentCliPage({ agentId }: { agentId: string }) {
   );
 }
 
-function Settings({ agentId, data, cliName, models, admin, onSaved }: { agentId: string; data: AgentCli; cliName: string; models: { value: string; name?: string }[]; admin: boolean; onSaved: () => Promise<void> }) {
+function Settings({ agentId, data, cliName, models, asking, admin, onSaved }: { agentId: string; data: AgentCli; cliName: string; models: { value: string; name?: string }[]; /** Its CLI is being asked for what it offers. */ asking: boolean; admin: boolean; onSaved: () => Promise<void> }) {
   const [permissions, setPermissions] = useState<CliPreset>(data.permissions);
   const [model, setModel] = useState(data.model ?? "");
   // The CLI's whole list on a press, in a wide window: a person who has not picked one knows no name to type. On a
@@ -217,7 +223,7 @@ function Settings({ agentId, data, cliName, models, admin, onSaved }: { agentId:
   return (
     <Card title="How it runs">
       <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
-        <Field label="Model" hint={models.length > 0 ? `One ${cliName} offers, or another name it takes. Empty: ${cliName}'s own default.` : `${cliName} lists its models here once a profile is signed in. Empty: its own default.`}>
+        <Field label="Model" hint={models.length > 0 ? `One ${cliName} offers, or another name it takes. Empty: ${cliName}'s own default.` : asking ? `Asking ${cliName} for its models…` : `${cliName} lists its models here once a profile is signed in. Empty: its own default.`}>
           <Combobox
             options={models.map((entry) => entry.value)}
             describe={(value) => models.find((entry) => entry.value === value)?.name}

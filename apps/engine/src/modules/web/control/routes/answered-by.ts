@@ -33,6 +33,11 @@ export function registerAnsweredByRoutes(control: ControlApp, deps: ControlDeps)
     // What the one before offered, and what its chats picked of it, are let go: neither is the new one's.
     deps.externalAgents?.letGoOffered(c.req.param("id"));
     deps.pipeline.forgetChoicesOf(c.req.param("id"));
+    // And the new CLI is asked now for what it offers, not at its first message: its page lists its models as soon as
+    // it has answered that, which opens a session and calls no model. Not waited for, and a CLI that cannot say is
+    // one whose page says why.
+    const now = deps.registry.get(c.req.param("id"));
+    if (now?.config.external && deps.externalAgents) void deps.externalAgents.profiles(now).catch(() => undefined);
     return c.json({ ok: true } satisfies { ok: true });
   });
 }

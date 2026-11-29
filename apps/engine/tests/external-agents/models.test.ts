@@ -208,5 +208,13 @@ describe("the CLIs' service, when a CLI's new version passes its check", () => {
     expect([service.models.of("nix"), service.efforts.of("nix").length]).toEqual([gemini, 1]);
     // Where they are kept too: a restart does not bring them back.
     expect([Object.keys(models.read()), Object.keys(efforts.read())]).toEqual([["nix"], ["nix"]]);
+    // And what was last found of its sign-in, which was the CLI before's on a profile of the same name: kept, the new
+    // CLI was not asked for minutes, and its list stayed empty.
+    const checks = (service as unknown as { checks: Map<string, unknown> }).checks;
+    checks.set("nourider|default", {});
+    checks.set("nourider|work", {});
+    checks.set("nix|default", {});
+    service.letGoOffered("nourider");
+    expect([...checks.keys()]).toEqual(["nix|default"]);
   });
 });

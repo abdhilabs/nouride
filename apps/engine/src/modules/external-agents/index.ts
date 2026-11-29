@@ -394,11 +394,14 @@ export class ExternalAgents implements RunnerHost {
 
   /**
    * What an agent's CLI offered, let go: another answers it now, or none. Kept, the agent's page and its chats went on
-   * naming the models and the efforts of the CLI before, until the new one had answered once.
+   * naming the models and the efforts of the CLI before, until the new one had answered once. And what was last found
+   * of its sign-in, which was the CLI before's on a profile of the same name: kept, the new CLI was not asked again
+   * for some minutes, and its list of models stayed empty until its first message.
    */
   letGoOffered(agentId: string): void {
     this.models.forget(agentId);
     this.efforts.forget(agentId);
+    for (const key of this.checks.keys()) if (key.startsWith(`${agentId}|`)) this.checks.delete(key);
   }
 
   preset(chosen?: ExternalPermissions): ExternalPermissions {
