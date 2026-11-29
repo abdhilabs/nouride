@@ -62,10 +62,12 @@ function service(version: string | null, answers: Record<string, Answer>, row: C
 const HOUR = 60 * 60_000;
 
 describe("where a CLI's version stands", () => {
-  test("against the tested range and what is out: too old, an update, up to date, newer than tested", () => {
+  test("against the oldest supported and what is out: too old, an update, up to date, and past the newest tried is up to date too", () => {
     expect(cliStanding("0.97.0", TESTED, { version: "0.100.0" })).toEqual({ standing: "update", offer: "0.100.0" });
     expect(cliStanding("0.100.0", TESTED, { version: "0.100.0" })).toEqual({ standing: "current" });
-    expect(cliStanding("0.101.0", TESTED, { version: "0.101.0" })).toEqual({ standing: "newer" });
+    // Past the newest tried here: up to date, and never a warning. It was "newer than tested", in yellow, on an
+    // install that had just taken the newest out.
+    expect(cliStanding("0.101.0", TESTED, { version: "0.101.0" })).toEqual({ standing: "current" });
     // No registry: what is out is said of the tested versions alone, which are out already.
     expect(cliStanding("0.95.0", TESTED)).toEqual({ standing: "update", offer: "0.100.0" });
     expect(cliStanding("0.100.0", TESTED)).toEqual({ standing: "current" });
@@ -73,23 +75,23 @@ describe("where a CLI's version stands", () => {
     expect(cliStanding("0.95.0", TESTED, { version: "0.95.0" })).toEqual({ standing: "current" });
     // And behind what is installed: an older version is never offered as an update.
     expect(cliStanding("0.99.0", TESTED, { version: "0.98.0" })).toEqual({ standing: "current" });
-    expect(cliStanding("0.101.0", TESTED, { version: "0.100.0" })).toEqual({ standing: "newer" });
+    expect(cliStanding("0.101.0", TESTED, { version: "0.100.0" })).toEqual({ standing: "current" });
   });
 
-  test("the newest out is what an update installs, past the tested versions or not, and that is said", () => {
+  test("the newest out is what an update installs, past the versions tried here or not", () => {
     // 0.101.0 out and the box on the newest tested read "up to date" with nothing offered: a newer model in the CLI
     // then reached it only with a Nouride release.
-    expect(cliStanding("0.100.0", TESTED, { version: "0.101.0" })).toEqual({ standing: "update", offer: "0.101.0", offerUntested: true });
-    expect(cliStanding("0.90.0", TESTED, { version: "0.101.0" })).toEqual({ standing: "older", offer: "0.101.0", offerUntested: true });
+    expect(cliStanding("0.100.0", TESTED, { version: "0.101.0" })).toEqual({ standing: "update", offer: "0.101.0" });
+    expect(cliStanding("0.90.0", TESTED, { version: "0.101.0" })).toEqual({ standing: "older", offer: "0.101.0" });
     // Already past the tested ones, and a newer one out still: offered again.
-    expect(cliStanding("0.101.0", TESTED, { version: "0.102.0" })).toEqual({ standing: "update", offer: "0.102.0", offerUntested: true });
+    expect(cliStanding("0.101.0", TESTED, { version: "0.102.0" })).toEqual({ standing: "update", offer: "0.102.0" });
     // Too old with nothing newer said: the standing stays, and the words name the newest tested.
     expect(cliStanding("0.90.0", TESTED, { version: "0.90.0" })).toEqual({ standing: "older" });
   });
 
   test("the CLI's own version an update brings, and a newer CLI nothing carries yet", () => {
     const out = { version: "0.107.0", carries: "2.1.323", own: "2.1.325" };
-    expect(cliStanding("0.100.0", TESTED, out, "2.1.316")).toEqual({ standing: "update", offer: "0.107.0", offerUntested: true, brings: "2.1.323", ahead: "2.1.325" });
+    expect(cliStanding("0.100.0", TESTED, out, "2.1.316")).toEqual({ standing: "update", offer: "0.107.0", brings: "2.1.323", ahead: "2.1.325" });
     // On the newest connector: nothing to update, and the CLI's own newest is out all the same.
     expect(cliStanding("0.107.0", { lowest: "0.95.0", highest: "0.107.0" }, out, "2.1.323")).toEqual({ standing: "current", ahead: "2.1.325" });
     // A newer connector with the same CLI inside brings no newer CLI, and none is claimed.
@@ -100,7 +102,7 @@ describe("where a CLI's version stands", () => {
 
   test("a pre-release sorts below its release, numbers compare as numbers, and another shape is no verdict", () => {
     expect(cliStanding("0.101.1-preview.7", { lowest: "0.95.0", highest: "0.101.1" })).toEqual({ standing: "update", offer: "0.101.1" });
-    expect(cliStanding("0.100.0", { lowest: "0.99.9", highest: "0.99.9" })).toEqual({ standing: "newer" });
+    expect(cliStanding("0.100.0", { lowest: "0.99.9", highest: "0.99.9" })).toEqual({ standing: "current" });
     expect(cliStanding("0.100.0-preview.3", TESTED)).toEqual({ standing: "update", offer: "0.100.0" });
     expect(cliStanding("latest", TESTED)).toBeNull();
   });
@@ -116,11 +118,11 @@ describe("where a CLI's version stands", () => {
 });
 
 describe("the scan, on fake registry answers", () => {
-  test("a newer version out, past the tested ones: an update, offered and said as untested", async () => {
+  test("a newer version out, past the ones tried here: an update, offered as any other", async () => {
     const { agents } = service("0.100.0", { [ROW.package!]: "0.101.0" });
     const [cli] = await agents.scan();
     expect(cli).toMatchObject({ package: ROW.package, tested: TESTED, newest: "0.101.0" });
-    expect(cli!.standing).toEqual({ standing: "update", offer: "0.101.0", offerUntested: true });
+    expect(cli!.standing).toEqual({ standing: "update", offer: "0.101.0" });
   });
 
   test("where the row names the CLI it carries: what the newest connector carries, and the CLI's own newest", async () => {
@@ -133,10 +135,10 @@ describe("the scan, on fake registry answers", () => {
     };
     const box = service("0.100.0", answers, carrying, "2.1.316");
     const [cli] = await box.agents.scan();
-    expect(cli!.standing).toEqual({ standing: "update", offer: "0.107.0", offerUntested: true, brings: "2.1.323", ahead: "2.1.325" });
+    expect(cli!.standing).toEqual({ standing: "update", offer: "0.107.0", brings: "2.1.323", ahead: "2.1.325" });
     expect(box.asked.sort()).toEqual([ROW.package!, "@fake/sdk", "@fake/sdk@0.3.323"]);
     // The CLI installed is the one the newest connector carries: the update brings no newer CLI, and none is claimed.
-    expect((await service("0.100.0", answers, carrying, "2.1.323").agents.scan())[0]!.standing).toEqual({ standing: "update", offer: "0.107.0", offerUntested: true, ahead: "2.1.325" });
+    expect((await service("0.100.0", answers, carrying, "2.1.323").agents.scan())[0]!.standing).toEqual({ standing: "update", offer: "0.107.0", ahead: "2.1.325" });
     // Kept with the read: a restart within the day asks nothing and says the same.
     const again = new NewestVersions({ fetch: registry({}).fetchImpl, kept: { load: () => box.kept.read, save: () => {} }, now: () => box.kept.read!.at + HOUR });
     expect(await again.of([{ package: ROW.package!, carries: carrying.carries! }])).toEqual({ [ROW.package!]: { version: "0.107.0", carries: "2.1.323", own: "2.1.325" } });
@@ -146,7 +148,7 @@ describe("the scan, on fake registry answers", () => {
     const carrying = { ...ROW, carries: { name: "Codex", package: "@fake/codex", field: "version" } } as CliRow;
     const box = service("0.100.0", { [ROW.package!]: { version: "0.107.0", dependencies: { "@fake/codex": "^0.165.0" } }, "@fake/codex": "0.166.0" }, carrying, "0.165.2");
     // The CLI's own newest is read, and with nothing said of what an update carries, nothing is claimed of it.
-    expect((await box.agents.scan())[0]!.standing).toEqual({ standing: "update", offer: "0.107.0", offerUntested: true });
+    expect((await box.agents.scan())[0]!.standing).toEqual({ standing: "update", offer: "0.107.0" });
     expect(box.asked.sort()).toEqual([ROW.package!, "@fake/codex"]);
   });
 
@@ -163,7 +165,7 @@ describe("the scan, on fake registry answers", () => {
   test("the same as installed, below the lowest, above the highest", async () => {
     expect((await service("0.100.0", { [ROW.package!]: "0.100.0" }).agents.scan())[0]).toMatchObject({ newest: "0.100.0", standing: { standing: "current" } });
     expect((await service("0.90.0", { [ROW.package!]: "0.100.0" }).agents.scan())[0]).toMatchObject({ standing: { standing: "older", offer: "0.100.0" } });
-    expect((await service("0.102.0", { [ROW.package!]: "0.102.0" }).agents.scan())[0]).toMatchObject({ standing: { standing: "newer" } });
+    expect((await service("0.102.0", { [ROW.package!]: "0.102.0" }).agents.scan())[0]).toMatchObject({ standing: { standing: "current" } });
   });
 
   test("unreachable, or an answer that is not a version: nothing said of the newest", async () => {
@@ -235,10 +237,11 @@ describe("`nouride agents scan` and `nouride doctor` say the same", () => {
   test("each standing in a line, a warning where the version is one to look at", async () => {
     const said = [cli("0.100.0", "0.101.0"), cli("0.97.0", "0.100.0"), cli("0.90.0"), cli("0.102.0")];
     expect(cliVersionChecks(said)).toEqual([
-      { level: "ok", message: "coding CLI claude-code: 0.101.0 is out; this is 0.100.0. It is past the versions this Nouride was tested with (0.95.0 to 0.100.0), and offered all the same" },
+      { level: "ok", message: "coding CLI claude-code: 0.101.0 is out; this is 0.100.0" },
       { level: "ok", message: "coding CLI claude-code: 0.100.0 is out; this is 0.97.0" },
-      { level: "warn", message: "coding CLI claude-code: 0.90.0 is older than this Nouride supports (tested with 0.95.0 to 0.100.0): update it to 0.100.0" },
-      { level: "warn", message: "coding CLI claude-code: 0.102.0 is newer than this Nouride was tested with (0.95.0 to 0.100.0): it runs, untested" },
+      { level: "warn", message: "coding CLI claude-code: 0.90.0 is older than this Nouride supports (0.95.0 and later): update it to 0.100.0" },
+      // Past the newest tried here: a line like any other, and no warning.
+      { level: "ok", message: "coding CLI claude-code: 0.102.0; what is out was not read" },
     ]);
     const client = { get: async () => ({ room: { enough: true, bytes: 0, needs: 0 }, clis: said }) } as unknown as Client;
     await scanClis(client);
@@ -247,15 +250,15 @@ describe("`nouride agents scan` and `nouride doctor` say the same", () => {
 
   test("up to date says whether the registry said so, and names what an update brings and what nothing carries yet", () => {
     expect(cliVersionChecks([cli("0.100.0", "0.100.0")])[0]!.message).toBe("coding CLI claude-code: 0.100.0, the newest out");
-    // The registry not reached: the newest tested, said as that, never as the newest out.
-    expect(cliVersionChecks([cli("0.100.0")])[0]!.message).toBe("coding CLI claude-code: 0.100.0, the newest this Nouride was tested with (0.95.0 to 0.100.0); what is out was not read");
+    // The registry not reached: never said as the newest out.
+    expect(cliVersionChecks([cli("0.100.0")])[0]!.message).toBe("coding CLI claude-code: 0.100.0; what is out was not read");
     const parts = [{ kind: "cli" as const, name: "Claude Code", version: "2.1.316" }];
     const update: ScannedCli = { ...cli("0.100.0", "0.107.0"), parts, standing: cliStanding("0.100.0", TESTED, { version: "0.107.0", carries: "2.1.323", own: "2.1.325" }, "2.1.316")! };
-    expect(cliVersionChecks([update])[0]!.message).toBe("coding CLI claude-code: 0.107.0 is out, with Claude Code 2.1.323; this is 0.100.0. It is past the versions this Nouride was tested with (0.95.0 to 0.100.0), and offered all the same");
+    expect(cliVersionChecks([update])[0]!.message).toBe("coding CLI claude-code: 0.107.0 is out, with Claude Code 2.1.323; this is 0.100.0");
     const ahead: ScannedCli = { ...cli("0.100.0", "0.100.0"), parts, standing: cliStanding("0.100.0", TESTED, { version: "0.100.0", carries: "2.1.316", own: "2.1.325" }, "2.1.316")! };
     expect(cliVersionChecks([ahead])[0]!.message).toBe("coding CLI claude-code: 0.100.0, the newest out; Claude Code 2.1.325 is out, and nothing that carries it yet");
-    // Too old, and the newest out is past the tested ones: that one is named, not the newest tested.
-    expect(cliVersionChecks([cli("0.90.0", "0.101.0")])[0]).toEqual({ level: "warn", message: "coding CLI claude-code: 0.90.0 is older than this Nouride supports (tested with 0.95.0 to 0.100.0): update it to 0.101.0. It is past the versions this Nouride was tested with (0.95.0 to 0.100.0), and offered all the same" });
+    // Too old, and the newest out is past the ones tried here: that one is named, not the newest tried.
+    expect(cliVersionChecks([cli("0.90.0", "0.101.0")])[0]).toEqual({ level: "warn", message: "coding CLI claude-code: 0.90.0 is older than this Nouride supports (0.95.0 and later): update it to 0.101.0" });
   });
 
   test("a person's own CLI, with no tested range, gets no line", () => {

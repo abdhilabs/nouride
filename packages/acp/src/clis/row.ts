@@ -25,8 +25,14 @@ export interface CliRow {
    * `opt/<id>` and links it into its `bin` as `command`, where every agent's user runs it: the installers put it in
    * their own user's HOME, which no agent's user reads, and the card had no Set it up for it. Absent: a package, or a
    * person's own CLI.
+   *
+   * `leaves`: what else the maker's installer puts under that HOME, each a path under it, taken off with the CLI by an
+   * uninstall: a second name it links the CLI by, the folder its versions are kept in, its own cache. Seen on a real
+   * install of each; without them an uninstall left a link to nothing and the maker's folder behind. A folder or a
+   * file named here must be the CLI's alone; a link is taken only once it points at nothing, so a name two makers
+   * both use (`agent`) may be listed.
    */
-  script?: { url: string; binary: string; folder?: true };
+  script?: { url: string; binary: string; folder?: true; leaves?: readonly string[] };
   /**
    * The npm package that carries it (0.8.24): its newest version is read from the registry, and an update installs it.
    * Absent: a person's own CLI, updated the way it was installed.
@@ -34,8 +40,9 @@ export interface CliRow {
   package?: string;
   /**
    * The versions of `package` this release of Nouride was tried with, lowest and highest (0.8.24): below the lowest it is
-   * older than Nouride supports, above the highest newer than it was tested with (`versions.ts`). Each is a version that
-   * ran Nouride's turns, named where it ran; a version is added here only after that.
+   * older than Nouride supports; the highest is what an update installs where the registry cannot be read
+   * (`versions.ts`). A version above it is up to date like any other. Each is a version that ran Nouride's turns, named
+   * where it ran.
    */
   tested?: { lowest: string; highest: string };
   /**
@@ -80,6 +87,11 @@ export interface CliRow {
   /** Who makes it, said beside its name where CLIs are listed: "Anthropic: Claude Code". */
   maker?: string;
   /**
+   * Its maker's terms for the account it signs in with, a page of the maker's own: linked where the dashboard says that
+   * one person's subscription answers everyone who reaches an orchestrator on it. Absent: no link is offered.
+   */
+  terms?: string;
+  /**
    * Where it reads its own skills, whatever folder it works in, in its profile folder (`<dir>/<name>/SKILL.md`): the
    * agent's Nouride skills are copied there. Not a project's skills folder: the agent's folder is its HOME, and Claude
    * Code reads no project skills where it works in HOME (its own log, on the box: `project=[]`). Absent: they do not
@@ -92,6 +104,12 @@ export interface CliRow {
    * reach its command line — where any user on the box read one agent's token and could call Nouride as it (0.8.1).
    */
   mcpEnvHeaders?: boolean;
+  /**
+   * It takes an MCP server over HTTP when a session opens, though its handshake does not say so (Antigravity, seen on
+   * 1.5.17: it reaches the server with the headers given, lists its tools and calls them). Nouride's tools are then
+   * lent on the row's word. Absent: on the handshake's word alone, and a CLI that says nothing works without them.
+   */
+  mcpHttp?: boolean;
   /** Run in a terminal on the box to sign in: it prints a link, and a code where the flow has one. Absent: none works. */
   login?: readonly string[];
   /**
@@ -164,8 +182,9 @@ export interface CliRow {
   authenticate?: readonly string[];
   /**
    * How its account's use is asked for at any time, not only as it works: an address its maker answers with the
-   * account's token, or a method of its own over the protocol while it runs. Read into one shape for every CLI
-   * (`CliUse`), by the parse beside it. Absent: what it says while it works (`use`) is all there is.
+   * account's token, a method of its own over the protocol while it runs, or words of its own that print it. Read into
+   * one shape for every CLI (`CliUse`), by the parse beside it. Absent: what it says while it works (`use`) is all
+   * there is.
    */
   readUse?: UseReader;
 }
@@ -221,4 +240,14 @@ export type UseReader =
       /** A method of the CLI's own, asked on a connection that is open. */
       method: string;
       parse: (answer: unknown, now: number) => CliUse | null;
+    }
+  | {
+      kind: "command";
+      /**
+       * Words of the CLI's own that print the account's use and make no call to a model: run with the account's
+       * sign-in, in its own folder, never an agent's turn.
+       */
+      args: readonly string[];
+      /** What it printed, parsed. */
+      parse: (printed: string, now: number) => CliUse | null;
     };

@@ -238,11 +238,40 @@ describe("the accounts an agent goes on with when its account reaches its limit"
     });
   });
 
-  test("not offered for a CLI that signs in once per agent: it has no other account to start with", async () => {
+  test("not offered for a CLI that tells nothing of a limit: nothing would ever move its agent to the next account", async () => {
     serve("admin", QUIET, SIGNED_IN, { clis: [{ ...SHARED.clis[0], shared: false }] });
     const { host, unmount } = await mount();
     try {
-      expect(card(host)).toBeNull();
+      expect(card(host) === null).toBe(true);
+    } finally {
+      unmount();
+    }
+  });
+
+  test("offered for a CLI whose sign-in is files once it tells a limit: Codex, Antigravity, Cursor CLI and Grok Build, as Claude Code", async () => {
+    // Signed in on the Models page as Claude Code's are, and left on a spent account: the card was drawn for a shared token alone.
+    serve("admin", QUIET, SIGNED_IN, { clis: [{ ...SHARED.clis[0], shared: false, moves: true }] });
+    const { host, unmount } = await mount();
+    try {
+      await eventually(() => card(host) !== null, 2_000, "the card");
+      expect(card(host)!.closest("section")!.querySelector("h2")!.textContent).toBe("When its account reaches its limit");
+    } finally {
+      unmount();
+    }
+  });
+});
+
+describe("an external agent with no model of Nouride's, on an install on a subscription alone", () => {
+  test("is not said to be answered by its own model meanwhile: signed out, or at its account's limit with none to go on with", async () => {
+    const SHARED = { clis: [{ id: "codex", name: "Codex", installed: true, install: "", shared: true, canLogin: true, accounts: [{ name: "work", signedIn: false, agents: [] }] }] };
+    serve("admin", { ...CLI, noModel: true }, undefined, SHARED);
+    const { host, unmount } = await mount();
+    try {
+      await eventually(() => host.querySelector("[data-no-next-account]") !== null, 3_000, "the accounts to go on with");
+      expect(host.textContent).toContain("Coder cannot answer with Codex until its account work is signed in. Sign it in on the Models page");
+      expect(host.querySelector("[data-no-next-account]")!.textContent).toBe("None yet: at its limit, Coder cannot answer until the limit ends.");
+      expect(host.textContent).not.toContain("own model answers meanwhile");
+      expect(host.textContent).not.toContain("Nouride's own model for Coder answers");
     } finally {
       unmount();
     }
@@ -318,7 +347,7 @@ describe("an external agent's Brain tab", () => {
       await eventually(() => posted.length === 1, 2_000, "the profile used");
       expect(posted[0]).toEqual({ path: "/api/control/agents/coder/cli", body: { profile: "home" } });
       // Added and signed in on the Models page, not here.
-      expect(host.querySelector('a[href$="/models?tab=clis"]')?.textContent?.trim()).toBe("Add or sign in an account");
+      expect(host.querySelector('a[href$="/models?tab=clis&cli=codex"]')?.textContent?.trim()).toBe("Add or sign in an account");
     } finally {
       unmount();
     }
@@ -357,7 +386,7 @@ describe("an external agent's Brain tab", () => {
     try {
       expect(host.textContent).toContain("The sign-in for the account work ended without signing in (exit 1).");
       expect([...host.querySelectorAll("details")].find((details) => details.querySelector("summary")?.textContent === "What the sign-in printed")?.hasAttribute("open")).toBe(true);
-      expect(host.querySelector('a[href$="/models?tab=clis"]')?.textContent?.trim()).toBe("Sign it in on the Models page");
+      expect(host.querySelector('a[href$="/models?tab=clis&cli=codex"]')?.textContent?.trim()).toBe("Sign it in on the Models page");
       expect(host.textContent).not.toContain("The account work is signed in.");
     } finally {
       unmount();
@@ -393,6 +422,26 @@ describe("an external agent's Brain tab", () => {
       expect(host.querySelector("pre")?.textContent).toContain("Nouride found no token in what it printed, so nothing was kept.");
     } finally {
       unmount();
+    }
+  });
+
+  test("the orchestrator's says an admin answers what it asks, and every preset can be picked for it; any other agent's says nothing", async () => {
+    const presets = (host: HTMLElement) => [...host.querySelectorAll<HTMLInputElement>('input[name="preset"]')].map((input) => [input.parentElement?.querySelector("span")?.textContent, input.checked, input.disabled]);
+    serve("admin", { ...CLI, permissions: "folder", asksAdmin: true });
+    const orchestrator = await mount();
+    try {
+      expect(presets(orchestrator.host)).toEqual([["Free in its folder", true, false], ["Ask when risky", false, false], ["Ask for everything", false, false]]);
+      expect(orchestrator.host.querySelector("[data-asks-admin]")?.textContent?.trim()).toBe("This agent is the orchestrator, the one anyone in a room reaches. What it asks, only an admin can answer.");
+    } finally {
+      orchestrator.unmount();
+    }
+    serve("admin", { ...CLI, permissions: "folder" });
+    const other = await mount();
+    try {
+      expect(presets(other.host)).toEqual([["Free in its folder", true, false], ["Ask when risky", false, false], ["Ask for everything", false, false]]);
+      expect(other.host.querySelector("[data-asks-admin]")).toBeNull();
+    } finally {
+      other.unmount();
     }
   });
 

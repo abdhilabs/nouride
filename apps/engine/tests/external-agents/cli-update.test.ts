@@ -9,12 +9,9 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { BUILT_IN_CLIS, handshakeProblem } from "@nouride/acp";
 import type { LoadedAgent } from "@nouride/shared";
 import type { Client } from "@nouride/cli-kit";
-import { updateCli, type UpdateSteps } from "../../../cli/src/commands/agents-update.ts";
+import type { CliJobView } from "@nouride/wire";
+import { updateCli } from "../../../cli/src/commands/agents-update.ts";
 import { CliUpdates, type UpdateHost } from "@/modules/external-agents/cli-update.ts";
-import { mountControlRoutes } from "@/modules/web/control/index.ts";
-import type { ControlDeps } from "@/modules/web/control/types.ts";
-import type { DaemonContext } from "@/commons/context.ts";
-import { Hono } from "hono";
 import type { CliConnection } from "@/modules/external-agents/connection.ts";
 import { plain } from "../cli-harness.ts";
 
@@ -89,6 +86,16 @@ describe("the update, held, installed, checked", () => {
     (busy as { busy: boolean }).busy = false;
     expect(await updates.hold("claude-code")).toBe(0);
     // Only that CLI's: Codex's agent goes on.
+    expect(box.stopped).toEqual(["nix"]);
+    updates.release("claude-code");
+    expect(updates.heldFor(CLAUDE)).toBeNull();
+  });
+
+  test("held for an uninstall, a turn refused meanwhile is not told its agents answer again", async () => {
+    const box = host([["nix", running("claude-code")]], async () => running("claude-code"));
+    const updates = new CliUpdates(box.h);
+    expect(await updates.hold("claude-code", true)).toBe(0);
+    expect(updates.heldFor(CLAUDE)).toBe("Claude Code is being uninstalled from this server: its agents cannot answer until it is installed again");
     expect(box.stopped).toEqual(["nix"]);
     updates.release("claude-code");
     expect(updates.heldFor(CLAUDE)).toBeNull();
@@ -179,7 +186,7 @@ describe("the update, held, installed, checked", () => {
   });
 });
 
-describe("`nouride agents update`", () => {
+describe("`nouride agents update`, following the daemon's job", () => {
   let lines: string[] = [];
   let spies: ReturnType<typeof spyOn>[] = [];
   class Exit extends Error {
@@ -201,168 +208,90 @@ describe("`nouride agents update`", () => {
     for (const spy of spies) spy.mockRestore();
   });
 
-  const SCANNED = { id: "claude-code", name: "Claude Code", command: "claude-agent-acp", install: "", login: true, installed: true, version: "0.95.0", package: "@agentclientprotocol/claude-agent-acp", tested: { lowest: "0.95.0", highest: "0.100.0" }, standing: { standing: "update", offer: "0.100.0" } };
+  const SCANNED = { id: "claude-code", name: "Claude Code", command: "claude-agent-acp", install: "", login: true, installed: true, version: "0.95.0", package: "@agentclientprotocol/claude-agent-acp" };
+  const job = (over: Partial<CliJobView>): CliJobView => ({ cli: "claude-code", action: "update", phase: "waiting", to: "0.100.0", from: "0.95.0", changed: true, output: [], lines: 0, startedAt: 0, ...over });
 
-  /** A daemon that is busy for `busyFor` holds, and checks as `checked` says; every step written down in order. */
-  function daemon(busyFor: number, checked: Record<string, unknown> = { cli: "claude-code", passed: true, version: "0.100.0", before: "0.95.0" }, after: Record<string, unknown> = {}) {
+  /** A daemon whose job reads as `reads` say, one per poll; every request written down in order. */
+  function daemon(reads: CliJobView[], after: Record<string, unknown> = {}) {
     const order: string[] = [];
-    let holds = 0;
     const client = {
-      // After the check the scan reads the new install: the CLI's own version and its connector's.
-      get: async (path: string) => (order.push(`get ${path}`), { room: { enough: true, bytes: 0, needs: 0 }, clis: [order.some((step) => step.endsWith("/check")) ? { ...SCANNED, ...after } : SCANNED] }),
-      post: async (path: string) => {
-        order.push(`post ${path}`);
-        if (path.endsWith("/hold")) return { busy: holds++ < busyFor ? 1 : 0 };
-        if (path.endsWith("/check")) return checked;
-        return { ok: true };
+      get: async (path: string) => {
+        order.push(`get ${path}`);
+        if (path.endsWith("/job")) return { job: reads.shift() ?? null };
+        return { room: { enough: true, bytes: 0, needs: 0 }, clis: [order.some((step) => step.startsWith("post")) && reads.length === 0 ? { ...SCANNED, ...after } : SCANNED] };
       },
+      post: async (path: string, body?: unknown) => (order.push(`post ${path} ${JSON.stringify(body ?? null)}`), { job: reads.shift() ?? null }),
     } as unknown as Client;
     return { client, order };
   }
+  const pause = async () => {};
 
-  function steps(order: string[], exitCode: number | null = 0): UpdateSteps {
-    let now = 0;
-    return {
-      install: async (command) => (order.push(`install ${command.join(" ")}`), exitCode === 0 ? { exitCode, shared: { ok: true } } : { exitCode, shared: null }),
-      pause: async (ms) => void (order.push(`wait ${ms}`), (now += ms)),
-      now: () => now,
-    };
-  }
-
-  test("waits until no turn runs, installs the newest tested, then has the daemon check it: in that order", async () => {
-    const { client, order } = daemon(2);
-    await updateCli(client, ["claude-code"], steps(order));
+  test("starts the daemon's update and prints its steps and the installer's lines once each, as they come", async () => {
+    const { client, order } = daemon([
+      job({ phase: "waiting" }),
+      job({ phase: "waiting" }),
+      job({ phase: "installing", output: ["added 3 packages"], lines: 1 }),
+      job({ phase: "installing", output: ["added 3 packages", "in 2s"], lines: 2 }),
+      job({ phase: "done", output: ["added 3 packages", "in 2s"], lines: 2, version: "0.100.0" }),
+    ], { version: "0.100.0" });
+    await updateCli(client, ["claude-code"], pause);
     expect(order).toEqual([
       "get /external-clis?fresh=1",
-      "post /external-clis/claude-code/hold",
-      "wait 2000",
-      "post /external-clis/claude-code/hold",
-      "wait 2000",
-      "post /external-clis/claude-code/hold",
-      "install npm install -g @agentclientprotocol/claude-agent-acp@0.100.0",
-      "post /external-clis/claude-code/check",
+      'post /external-clis/claude-code/update {}',
+      "get /external-clis/claude-code/job",
+      "get /external-clis/claude-code/job",
+      "get /external-clis/claude-code/job",
+      "get /external-clis/claude-code/job",
       "get /external-clis?fresh=1",
     ]);
-    // Nothing read of what it runs on: the package and the version installed, never called the CLI's own.
-    expect(lines.join("\n")).toContain("Claude Code is updated to @agentclientprotocol/claude-agent-acp 0.100.0, from 0.95.0. Its handshake has what Nouride uses");
+    expect(lines).toEqual([
+      "waiting until no turn runs in Claude Code; no new one starts in it meanwhile",
+      "installing Claude Code 0.100.0",
+      "added 3 packages",
+      "in 2s",
+      "✓ Claude Code is updated to @agentclientprotocol/claude-agent-acp 0.100.0, from 0.95.0. Its handshake has what Nouride uses",
+    ]);
   });
 
   test("its last line names the CLI's own version and its connector's, before and after", async () => {
-    // \"Claude Code is at 0.107.0\" was the connector's number under the CLI's name (seen on a live box).
+    // "Claude Code is at 0.107.0" was the connector's number under the CLI's name (seen on a live box).
     const parts = (own: string, connector: string) => [
       { kind: "cli", name: "Claude Code", package: "@anthropic-ai/claude-agent-sdk", version: own },
       { kind: "connector", name: "@agentclientprotocol/claude-agent-acp", package: "@agentclientprotocol/claude-agent-acp", version: connector },
     ];
-    const { client, order } = daemon(0, undefined, { version: "0.100.0", parts: parts("2.1.323", "0.100.0") });
+    const { client } = daemon([job({ phase: "done" })], { version: "0.100.0", parts: parts("2.1.323", "0.100.0") });
     Object.assign(SCANNED, { parts: parts("2.1.316", "0.95.0") });
     try {
-      await updateCli(client, ["claude-code"], steps(order));
+      await updateCli(client, ["claude-code"], pause);
     } finally {
       delete (SCANNED as { parts?: unknown }).parts;
     }
     expect(lines.join("\n")).toContain("Claude Code is updated to Claude Code 2.1.323, in claude-agent-acp 0.100.0, from Claude Code 2.1.316, in claude-agent-acp 0.95.0. Its handshake has what Nouride uses");
   });
 
-  test("at the version already: nothing installed, and a hold a cut-off run left is let go (live box, 2026-11-08)", async () => {
-    const { client, order } = daemon(0);
-    SCANNED.version = "0.100.0";
-    try {
-      await updateCli(client, ["claude-code"], steps(order));
-    } finally {
-      SCANNED.version = "0.95.0";
-    }
-    expect(order).toEqual(["get /external-clis?fresh=1", "post /external-clis/claude-code/release"]);
-    expect(lines.join("\n")).toContain("Claude Code is at 0.100.0 already");
-  });
-
-  test("with no version named it installs what is on offer, the newest out, past the tested ones or not", async () => {
-    const { client, order } = daemon(0, { cli: "claude-code", passed: true, version: "0.107.0", before: "0.95.0" });
-    Object.assign(SCANNED, { standing: { standing: "update", offer: "0.107.0", offerUntested: true } });
-    try {
-      await updateCli(client, ["claude-code"], steps(order));
-    } finally {
-      Object.assign(SCANNED, { standing: { standing: "update", offer: "0.100.0" } });
-    }
-    expect(order).toContain("install npm install -g @agentclientprotocol/claude-agent-acp@0.107.0");
-  });
-
-  test("with nothing on offer, a version past the tested ones is left where it is: never put back to the newest tested", async () => {
-    // A box on 0.107.0, the tested versions ending at 0.100.0: the command with no version named would have installed 0.100.0.
-    const { client, order } = daemon(0);
-    Object.assign(SCANNED, { version: "0.107.0", standing: { standing: "newer" } });
-    try {
-      await updateCli(client, ["claude-code"], steps(order));
-    } finally {
-      Object.assign(SCANNED, { version: "0.95.0", standing: { standing: "update", offer: "0.100.0" } });
-    }
-    expect(order).toEqual(["get /external-clis?fresh=1", "post /external-clis/claude-code/release"]);
-    expect(lines.join("\n")).toContain("Claude Code is at 0.107.0 already");
-  });
-
-  test("the way back is the same with the version named", async () => {
-    const { client, order } = daemon(0);
-    await updateCli(client, ["claude-code", "0.95.1"], steps(order));
-    expect(order).toContain("install npm install -g @agentclientprotocol/claude-agent-acp@0.95.1");
+  test("the version named is sent; at that version already, it says so and prints no steps", async () => {
+    const { client, order } = daemon([job({ phase: "done", changed: false, to: "0.95.1" })]);
+    await updateCli(client, ["claude-code", "0.95.1"], pause);
+    expect(order).toEqual(["get /external-clis?fresh=1", 'post /external-clis/claude-code/update {"version":"0.95.1"}']);
+    expect(lines).toEqual(["✓ Claude Code is at 0.95.1 already"]);
   });
 
   test("a failed check exits 1 and names the version to go back to", async () => {
-    const { client, order } = daemon(0, { cli: "claude-code", passed: false, problem: "Claude Code 0.100.0 did not pass Nouride's check: it no longer offers steering", before: "0.95.0" });
-    await expect(updateCli(client, ["claude-code"], steps(order))).rejects.toThrow("exit 1");
+    const { client } = daemon([job({ phase: "failed", problem: "Claude Code 0.100.0 did not pass Nouride's check: it no longer offers steering", wayBack: "0.95.0" })]);
+    await expect(updateCli(client, ["claude-code"], pause)).rejects.toThrow("exit 1");
     expect(lines).toContain("  Go back: nouride agents update claude-code 0.95.0");
   });
 
-  test("an install that does not finish lets the CLI go as it was, and nothing is checked", async () => {
-    const { client, order } = daemon(0);
-    await expect(updateCli(client, ["claude-code"], steps(order, 1))).rejects.toThrow("exit 1");
-    expect(order.slice(-2)).toEqual(["install npm install -g @agentclientprotocol/claude-agent-acp@0.100.0", "post /external-clis/claude-code/release"]);
+  test("a daemon that forgot the job (it restarted) fails, rather than waiting for ever", async () => {
+    const { client } = daemon([job({ phase: "installing" })]);
+    await expect(updateCli(client, ["claude-code"], pause)).rejects.toThrow("exit 1");
+    expect(lines.join("\n")).toContain("the daemon no longer knows this Claude Code job");
   });
 
-  test("a turn that keeps running ten minutes: let go, nothing installed", async () => {
-    const { client, order } = daemon(Number.POSITIVE_INFINITY);
-    await expect(updateCli(client, ["claude-code"], steps(order))).rejects.toThrow("exit 1");
-    expect(order.some((step) => step.startsWith("install"))).toBe(false);
-    expect(order.at(-1)).toBe("post /external-clis/claude-code/release");
-  });
-});
-
-describe("the update's routes", () => {
-  const TOKEN = "control-token-for-tests-0000000000";
-  /** The control API as the CLI reaches it, with the control token: an admin's. */
-  function app() {
-    const audited: { action: string; details?: unknown }[] = [];
-    const steps: string[] = [];
-    const scoped = new Hono();
-    mountControlRoutes(scoped, {
-      ctx: { config: { daemon: {}, llm: { defaults: {} }, security: {} }, gateways: new Map(), startedAt: Date.now(), status: "ready", providerErrors: new Map() } as unknown as DaemonContext,
-      token: TOKEN,
-      registry: { all: () => [agent("nix", "claude-code")], get: () => undefined } as never,
-      audit: { record: (entry: { action: string; details?: unknown }) => void audited.push(entry) },
-      externalAgents: {
-        row: (id: string) => (id === "claude-code" ? CLAUDE : undefined),
-        updates: {
-          hold: async (cli: string) => (steps.push(`hold ${cli}`), 0),
-          release: (cli: string) => void steps.push(`release ${cli}`),
-          check: async (cli: string, agents: LoadedAgent[]) => (steps.push(`check ${cli} ${agents.map((one) => one.config.id).join(",")}`), { cli, passed: true, version: "0.100.0", before: "0.95.0" }),
-        },
-      },
-    } as unknown as ControlDeps);
-    const call = (path: string) => scoped.request(`/api/control${path}`, { method: "POST", headers: { "x-nouride-token": TOKEN } }, { clientAddress: "203.0.113.10" });
-    return { call, audited, steps };
-  }
-
-  test("held, released and checked by an admin, the check audited with what it came to", async () => {
-    const { call, audited, steps } = app();
-    expect(await (await call("/external-clis/claude-code/hold")).json()).toEqual({ busy: 0 });
-    expect((await call("/external-clis/claude-code/release")).status).toBe(200);
-    expect(await (await call("/external-clis/claude-code/check")).json()).toEqual({ cli: "claude-code", passed: true, version: "0.100.0", before: "0.95.0" });
-    expect(steps).toEqual(["hold claude-code", "release claude-code", "check claude-code nix"]);
-    expect(audited).toEqual([{ action: "cli_updated", actor: "cli", details: { cli: "claude-code", passed: true, version: "0.100.0", before: "0.95.0" } } as never]);
-  });
-
-  test("a CLI it does not know: 404, nothing held", async () => {
-    const { call, steps } = app();
-    expect((await call("/external-clis/nope/hold")).status).toBe(404);
-    expect((await call("/external-clis/nope/check")).status).toBe(404);
-    expect(steps).toEqual([]);
+  test("a CLI it does not know, or none named: a usage error, nothing started", async () => {
+    const { client, order } = daemon([]);
+    await expect(updateCli(client, ["vim"], pause)).rejects.toThrow("exit 2");
+    await expect(updateCli(client, [], pause)).rejects.toThrow("exit 2");
+    expect(order.some((step) => step.startsWith("post"))).toBe(false);
   });
 });

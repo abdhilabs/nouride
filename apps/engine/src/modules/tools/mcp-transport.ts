@@ -86,7 +86,11 @@ function httpHeaders(config: McpServerConfig, reach: Reach): Record<string, stri
     if (!reach.secrets) throw new Error(`header_secrets "${name}" needs a secret store`);
     headers[header] = reach.secrets.require(name, `MCP server "${config.name}" header ${header}`);
   }
-  if (!config.authSecret) return headers;
+  if (!config.authSecret) {
+    // Where a key goes, and no key: a 401 from the server would say less than this.
+    if (config.authHeader) throw new Error(`auth_header "${config.authHeader}" names where its key is sent, and no key is stored for it: give it one (nouride mcp add ${config.name} --url <url> --header ${config.authHeader} --stdin, or nouride mcp enable ${config.name} --agent <id> --stdin for one agent's own)`);
+    return headers;
+  }
 
   const secrets = reach.secrets;
   if (!secrets) throw new Error(`auth_secret "${config.authSecret}" needs a secret store`);

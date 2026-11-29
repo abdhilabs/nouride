@@ -16,7 +16,7 @@ import { isLlmEffort, sessionIdFor, type LlmEffort, type SessionKey } from "@nou
 import type { SessionsPort } from "@/modules/sessions/sessions.store.ts";
 
 /** Where the choices are kept: the conversation's row (`SessionStore`). */
-type ChoiceStore = Pick<SessionsPort, "choices" | "keepModel" | "keepEffort" | "dropModel" | "dropEffort">;
+type ChoiceStore = Pick<SessionsPort, "choices" | "keepModel" | "keepEffort" | "dropModel" | "dropEffort" | "dropChoicesOf">;
 
 export class ModelOverrides {
   constructor(private readonly store: ChoiceStore) {}
@@ -34,6 +34,12 @@ export class ModelOverrides {
   clear(sessionId: string): void {
     this.store.dropModel(sessionId);
     this.refusals.delete(sessionId);
+  }
+
+  /** Every chat of an agent back on its agent's own: what answers the agent was changed (`SessionStore.dropChoicesOf`). */
+  clearAgent(agentId: string): void {
+    this.store.dropChoicesOf(agentId);
+    this.refusals.clear();
   }
 
   /**

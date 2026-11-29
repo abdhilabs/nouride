@@ -12,6 +12,10 @@
  *   unless the file changed. Stale `index.html` is how a browser runs last week's build against today's
  *   API.
  *
+ * The shell's service worker, `sw.js`, is one of the second kind, and must be: a browser asks for it again
+ * at each opening to learn of a new build, and a worker kept `immutable` would keep its build for a year. It is at the
+ * top of the build, so its scope can be the whole of `/dashboard/`, and a missing one is a 404 like a missing chunk.
+ *
  * And a script or stylesheet is sent compressed when the browser accepts it (0.7.10). The build
  * writes `.br` and `.gz` beside each one (`apps/dashboard/scripts/precompress.ts`), because brotli at its
  * best is too slow to run per request on a Pi; until then the 958 KB script went over the wire raw. A
@@ -28,6 +32,9 @@ import { resolveWithin, serveStaticFile, statFile } from "@nouride/runtime";
 const IMMUTABLE = "public, max-age=31536000, immutable";
 /** Keep it, but ask first: a 304 costs headers, a changed file costs what it always did. */
 const REVALIDATE = "no-cache";
+
+/** The shell's service worker (`apps/dashboard/src/shell-worker/worker.ts`): revalidated, never the app shell. */
+const WORKER = "sw.js";
 
 /** The copies the build writes, in the order this server prefers them: brotli is smaller. */
 const ENCODINGS = [
@@ -59,6 +66,9 @@ export async function dashboardFile(dist: string, path: string, ifNoneMatch: str
    * build that moved on and reloads into, once (`apps/dashboard/src/commons/lib/new-build.ts`).
    */
   if (relative.startsWith("assets/")) return notFound();
+  // A build with no worker answers its update check with a 404, never with `index.html`, which a browser refuses as a
+  // worker's script with a type error and nothing else said.
+  if (relative === WORKER) return notFound();
 
   // Client-side routes have no file on disk, so anything else unmatched falls back to index.html and
   // lets TanStack Router decide whether it is a real route.

@@ -50,7 +50,7 @@ describe("a turn its model could not answer", () => {
     expect(h.store.get(mission.id)!.reason).toBe(LIMIT);
     expect(h.queued.length).toBe(queued);
     const notice = h.told.at(-1)!;
-    expect(notice.text).toContain(`is held up because its model could not answer: ${LIMIT}`);
+    expect(notice.text).toContain(`is held up because its model could not answer:\n\n${LIMIT}`);
     // When, in the words of the numbers kept: "further apart each time" left a person asking whether it tried at all.
     expect(notice.text).toContain("It tries again by itself, after 2, 10 and 30 minutes, then every hour, for about a day.");
     expect(notice.buttons?.map((button) => button.label)).toEqual(["Retry now", "Stop"]);
@@ -152,7 +152,7 @@ describe("a turn that worked before its model stopped answering", () => {
     h.turn(mission, { failed: true, worked: 40, toolCalls: 0, error: "limit again" });
     expect(state(h, mission)).toEqual({ status: "waiting", waitKind: "retry" });
     expect(h.told.length).toBe(told + 1);
-    expect(h.told.at(-1)!.text).toContain("is held up because its model could not answer: limit again");
+    expect(h.told.at(-1)!.text).toContain("is held up because its model could not answer:\n\nlimit again");
     const held = h.store.get(mission.id)!;
     expect(triesAt(h, held)).toBe(held.waitingSince! + RETRY_AFTER_MS[0]);
     after(h, RETRY_AFTER_MS[0]);

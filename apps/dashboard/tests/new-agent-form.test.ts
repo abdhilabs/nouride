@@ -67,6 +67,8 @@ describe("the New Agent form", () => {
       const text = host.textContent ?? "";
       expect(text.indexOf("Headline")).toBeLessThan(text.indexOf("What it can do"));
       expect(text.indexOf("Personality and instructions")).toBeLessThan(text.indexOf("What it can do"));
+      // Said where the id is chosen: nothing changes it afterwards, and the name beside it can be changed.
+      expect(text).toContain("Its short name for links and folders: lowercase letters, digits and dashes. It cannot be changed later; the name can.");
       const model = host.querySelector('input[role="combobox"]') as HTMLInputElement;
       model.focus();
       // A model's list waits for typing, or the arrow keys, which show it whole once the models are in (`Combobox`).
@@ -148,7 +150,8 @@ describe("the New Agent form", () => {
       await eventually(() => (host.textContent ?? "").includes("team (signed in)"), 2_000, "the accounts");
       expect(host.textContent).not.toContain("Model Name");
       // Accounts are added on the Models page, not here.
-      expect(host.querySelector('a[href$="/models?tab=clis"]')?.textContent).toBe("Add or sign in an account");
+      // And the link names the CLI picked, so its row is the one open there.
+      expect(host.querySelector('a[href$="/models?tab=clis&cli=claude-code"]')?.textContent).toBe("Add or sign in an account");
       expect(host.querySelector('input[aria-label="The new account\'s name"]')).toBeNull();
       (host.querySelector("select.select-sm") as HTMLSelectElement).value = "team";
       host.querySelector("select.select-sm")!.dispatchEvent(new (dom as unknown as typeof globalThis).Event("change", { bubbles: true }));

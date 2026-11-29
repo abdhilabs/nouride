@@ -399,6 +399,18 @@ describe("an open agent beside the others", () => {
     expect(closed).toEqual({ make: true, badge: false });
   });
 
+  test("an agent on a coding CLI is offered Make orchestrator, as any agent that is not open", async () => {
+    // Hidden for every agent on a coding CLI until the orchestrator could be one: a person with a subscription and no
+    // key had no way to make their one agent answer a message that names nobody.
+    answer(house(NOUVA, { ...NIX, external: { cli: "claude-code", name: "Claude Code" } } as AgentSummary, NORA));
+    let offered = false;
+    await renderPage("/agents/nix/access", async (host) => {
+      await eventually(() => host.querySelector("h1")?.textContent?.trim() === "Nix", 3_000, "the header");
+      offered = text(host).includes("Make orchestrator");
+    });
+    expect(offered).toBe(true);
+  });
+
   test("the Agents list marks it Open beside its name, which gives way in a narrow row while the word stays whole", async () => {
     answer(house(NOUVA, NIX, NORA));
     let seen = { marked: [] as string[], title: "", name: "" };

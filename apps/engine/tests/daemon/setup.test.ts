@@ -13,7 +13,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { SecretStore } from "@nouride/secrets";
-import { parseToml, readTextFile, readTextFileIfExists, writeTextFileAtomic } from "@nouride/runtime";
+import { parseToml, readTextFile, readTextFileIfExists, removePath, writeTextFileAtomic } from "@nouride/runtime";
 import { AgentRegistry } from "@nouride/persona";
 import { resolveApprovalLevel } from "@nouride/policy";
 import { ProviderRegistry } from "@/modules/llm/providers.ts";
@@ -482,6 +482,30 @@ describe("createAgent", () => {
     for (const file of ["IDENTITY.md", "SOUL.md", "AGENTS.md", "MEMORY.md", "config.toml"]) {
       expect(await readTextFileIfExists(join(dir, file))).toBeTruthy();
     }
+  });
+
+  test("refuses an id an agent already has, however it is cased or spaced, and leaves that agent's pack as it was", async () => {
+    // An id cannot be changed later, so the one way to two agents on one id is making it twice: the second would have
+    // written its persona and its settings over the first's.
+    const { setup, registry } = await service();
+    await setup.saveProvider({ kind: "openai", baseUrl: "https://x/v1", apiKey: LIVE_KEY, actor: "t" });
+    expect(await setup.createAgent({ ...agentInput, displayName: "The first" })).toMatchObject({ ok: true, id: "nouva" });
+    const files = ["IDENTITY.md", "SOUL.md", "AGENTS.md", "MEMORY.md", "config.toml"];
+    const read = () => Promise.all(files.map((file) => readTextFile(join(agentsDir, "nouva", file))));
+    const before = await read();
+    for (const id of ["nouva", "Nouva", "  nouva "]) {
+      const again = await setup.createAgent({ ...agentInput, id, displayName: "The second", systemPrompt: "Somebody else entirely." });
+      expect(again).toMatchObject({ ok: false, error: expect.stringContaining("already exists") });
+    }
+    expect(await read()).toEqual(before);
+    expect(before[0]).toContain("The first");
+    // An agent the daemon runs is refused by its id alone, whatever is on disk: its folder gone from under it, the
+    // check of the disk would let a second one be made beside the one still answering.
+    expect(await setup.createAgent({ ...agentInput, id: "kept" })).toMatchObject({ ok: true });
+    expect(registry.get("kept")).toBeDefined();
+    await removePath(join(agentsDir, "kept"));
+    expect(await setup.createAgent({ ...agentInput, id: "kept" })).toEqual({ ok: false, error: 'An agent called "kept" already exists.', why: "taken" });
+    expect(await readTextFileIfExists(join(agentsDir, "kept", "IDENTITY.md"))).toBeNull();
   });
 
   test.each(["skills", "shared"])("refuses to create an agent called %s", async (id) => {

@@ -47,6 +47,28 @@ async function boot(previous: Bench | null) {
   return { bench, carried, say };
 }
 
+describe("what answers an agent is changed", () => {
+  test("every chat of that agent is back on the agent's own model and effort, and another agent's chats keep theirs", async () => {
+    // A chat on a model the coding CLI before offered asked the new one for it: an agent moved from Antigravity to
+    // Claude Code had chats on Gemini.
+    const { bench, carried, say } = await boot(null);
+    expect(await say("/model other-model")).toBe("Model for this chat is now `other-model`.");
+    expect(await say("/effort high")).toBe("Effort for this chat is now `high`, from the next message.");
+    expect(await say("/model second-model", { chatId: "chat-2" })).toBe("Model for this chat is now `second-model`.");
+    const elsewhere = { agentId: "nix", gatewayId: "telegram:main", chatId: "chat-9" };
+    const overrides = new ModelOverrides(bench.sessions);
+    overrides.set(elsewhere, "nix-model");
+    bench.pipeline.forgetChoicesOf("nouva");
+    expect(bench.pipeline.chatChoice(ID)).toEqual({});
+    expect(bench.pipeline.chatChoice(sessionIdFor({ ...KEY, chatId: "chat-2" }))).toEqual({});
+    expect(bench.pipeline.chatChoice(sessionIdFor(elsewhere))).toEqual({ model: "nix-model" });
+    // And the next message goes on the agent's own.
+    expect(await say("hello")).toBe("one");
+    expect(carried.at(-1)).toEqual({ model: "test-model", effort: "low" });
+    expect(await say("/status")).not.toContain("overridden for this chat");
+  });
+});
+
 describe("a chat's /model and /effort, across a restart", () => {
   test("are still in force after it: the next message goes on the chat's model, at its level, and another chat on the agent's", async () => {
     const first = await boot(null);

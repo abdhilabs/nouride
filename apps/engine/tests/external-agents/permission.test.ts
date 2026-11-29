@@ -5,7 +5,7 @@
 
 import { describe, expect, test } from "bun:test";
 import type { PermissionOption, RequestPermissionParams } from "@nouride/acp";
-import { askPermission, chosen } from "@/modules/external-agents/permission.ts";
+import { askPermission, chosen, lentToolNamed } from "@/modules/external-agents/permission.ts";
 import type { ApprovalAsk, ApprovalGate, ApprovalOutcome } from "@/modules/tools/approval.ts";
 
 const OPTIONS: PermissionOption[] = [
@@ -97,6 +97,26 @@ describe("an agent on Free in its folder", () => {
     // No yes offered at all: the person, as before.
     await askPermission({ cli: "antigravity", cliName: "Antigravity", request: request(OPTIONS.slice(2)), asked: ASKED, approvals, waiting: () => {}, free: true });
     expect(asks).toHaveLength(1);
+  });
+});
+
+describe("a call to one of Nouride's own tools, lent for the turn", () => {
+  test("is named by each CLI its own way, and no other tool reads as one", () => {
+    expect([lentToolNamed("mcp__nouride__notes"), lentToolNamed("mcp_nouride_nouride"), lentToolNamed("mcp.nouride.memory_search"), lentToolNamed(" mcp__nouride_schedule ")]).toEqual(["notes", "nouride", "memory_search", "schedule"]);
+    // The CLI's own tools, another server's, and a name with nothing after the server.
+    expect([lentToolNamed("Bash"), lentToolNamed("mcp__github__list_issues"), lentToolNamed("mcp_nouride_"), lentToolNamed("nouride"), lentToolNamed(undefined)]).toEqual([null, null, null, null, null]);
+  });
+
+  test("is allowed once, without the person: Nouride's own gate decides the call when it arrives", async () => {
+    // On Ask when risky, Antigravity asked before reading the agents' list with Nouride's tool: the question waited
+    // five minutes for a person, expired, and the turn ended with nothing said.
+    const { approvals, asks } = gate({ status: "expired" });
+    const call: RequestPermissionParams = { sessionId: "s1", toolCall: { toolCallId: "t9", name: "mcp_nouride_nouride", kind: "other", title: "mcp_nouride_nouride", rawInput: { argv: ["agents"] } }, options: OPTIONS };
+    expect(await askPermission({ cli: "antigravity", cliName: "Antigravity", request: call, asked: ASKED, approvals, waiting: () => {}, lent: true })).toEqual({ outcome: "selected", optionId: "a1" });
+    expect(asks).toEqual([]);
+    // Not said to be one (Ask for everything, or a tool the turn is not lent): the person is asked, as for any tool.
+    expect(await askPermission({ cli: "antigravity", cliName: "Antigravity", request: call, asked: ASKED, approvals, waiting: () => {} })).toEqual({ outcome: "selected", optionId: "r1" });
+    expect(asks.map((ask) => ask.tool)).toEqual(["antigravity:mcp_nouride_nouride"]);
   });
 });
 

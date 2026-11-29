@@ -35,12 +35,12 @@ export const BUDGET: Record<string, Budget> = {
     why: "the dashboard chat's routes together: upload, send with its page and a first message's model and effort, live, transcripts, files, delete, each answer held to the wire's type and to whose it is",
   },
   "apps/engine/src/modules/external-agents/index.ts": {
-    lines: 652,
-    why: "the service the agents' CLIs run under: connections, sessions, sign-ins (an account's, of token or files), models, lent tools, parts, versions, a turn's account, use per sign-in, leftovers",
+    lines: 684,
+    why: "the service the agents' CLIs run under: connections, sessions (a chat's, a helper's by key), sign-ins, models and letting them go, lent tools and which are lent, parts, versions, installs, use",
   },
   "apps/engine/src/modules/external-agents/runner.ts": {
-    lines: 430,
-    why: "one turn of a CLI from its session to its answer: each prompt, its steering, usage, lent calls, helpers, a limit's end, the message kept as sent, its sign-in kept, its preset answering its asks",
+    lines: 459,
+    why: "one turn of a CLI from its session (the chat's, or a helper's own) to its answer: each prompt, steering, usage, lent calls and its question on one, a limit, its sign-in kept, the orchestrator's asks",
   },
   "apps/engine/src/modules/cron/cron.store.ts": {
     lines: 498,
@@ -51,8 +51,8 @@ export const BUDGET: Record<string, Budget> = {
     why: "the ticker: claim, catch up, run now, each kind's dispatch (+4: a mission drafted, its notice waited for), a step run's hands. Step runs are `step-runs.ts`, a job's end `ending.ts`, quiet `quiet.ts`",
   },
   "packages/persona/src/config.ts": {
-    lines: 469,
-    why: "a pack's `config.toml` mapped field by field, so each refusal names its file and field: one list, the pack's schema. Its MCP server readers are the seam if it grows by more than a field",
+    lines: 470,
+    why: "a pack's `config.toml` mapped field by field, so each refusal names its file and field: one list, the pack's schema (a line: a CLI's pack needs no provider). Its MCP readers are the seam past a field",
   },
   "apps/engine/src/modules/jobs/jobs.store.ts": {
     lines: 527,
@@ -123,8 +123,8 @@ export const BUDGET: Record<string, Budget> = {
 /** Test files over `MAX_TEST_CODE_LINES`; new cases go in a file of their own. */
 export const TEST_BUDGET: Record<string, Budget> = {
   "apps/engine/tests/external-agents/runner.test.ts": {
-    lines: 1_067,
-    why: "a CLI's turns against the fake CLI, every case on the one `setup` that starts it: its accounts, their limits and use, its sign-in kept, its preset's answers, through the same service and session",
+    lines: 1_161,
+    why: "a CLI's turns against the fake CLI, every case on the one `setup` that starts it: accounts, limits by refusal or use, sign-in kept, preset with or without its own user, the orchestrator, skills",
   },
   "apps/engine/tests/pipeline/pipeline.test.ts": {
     lines: 3_849,

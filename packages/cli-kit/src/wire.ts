@@ -4,6 +4,8 @@ import type {
   CatalogDraft,
   AgentDeleted,
   AgentDeletion,
+  CliAccountsView,
+  CliJobView,
   CliLoginView,
   CliRoom,
   MissionView as WireMissionView,
@@ -311,6 +313,8 @@ export interface McpResponse {
     tools: number;
     schemaBytes?: number;
     needsLogin?: boolean;
+    /** Why its last start failed, while it is not connected and a login would not fix it. */
+    error?: string;
     /** Set when the agent chose the server's tools (0.7.21): every tool it offers, and what the ones left out cost. */
     toolsTotal?: number;
     withheldBytes?: number;
@@ -479,6 +483,16 @@ export interface MissionDeletedResponse {
 export interface ExternalClisResponse {
   room: CliRoom;
   clis: ScannedCli[];
+}
+
+/** `POST /external-clis/:cli/install|update|uninstall` and `GET /external-clis/:cli/job`: a coding CLI's install, update or uninstall. */
+export interface CliJobResponse {
+  job: CliJobView | null;
+}
+
+/** `GET /cli-accounts`: each coding CLI with its accounts, and the agents on each. */
+export interface CliAccountsResponse {
+  clis: CliAccountsView[];
 }
 
 /** `POST /agents/:id/cli/login`, and `…/answer` — the sign-in as the terminal shows it. */

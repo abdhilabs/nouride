@@ -406,6 +406,30 @@ describe("an agent's preset, tools and default, from the dashboard", () => {
     expect((seen[1]!.create as Record<string, unknown>).tools).toEqual(["read"]);
   });
 
+  test("a refusal a person corrects on the form is said in its own words; any other in the general ones", async () => {
+    // "The agent was not made. Check what you entered, and try again." was all a mistyped id was told.
+    const scoped = new Hono();
+    const refusals: Record<string, { ok: false; error: string; why?: string }> = {
+      "bad id": { ok: false, error: "An agent id is 2–32 characters: lowercase letters, digits and hyphens, starting with a letter.", why: "id" },
+      nouride: { ok: false, error: '"nouride" is reserved.', why: "reserved" },
+      nouva: { ok: false, error: 'An agent called "nouva" already exists.', why: "taken" },
+      unnamed: { ok: false, error: "A model is required.", why: "model" },
+      long: { ok: false, error: "A headline is one short line, 150 characters at most.", why: "headline" },
+      broken: { ok: false, error: "agents/broken/ did not load, so nothing was kept: bad toml" },
+    };
+    mountControlRoutes(scoped, { ...deps(), setup: { createAgent: async (input: { id: string }) => refusals[input.id]! } } as unknown as ControlDeps);
+    const said = async (id: string) => {
+      const answer = await post(scoped, "/setup/agent", { id, display_name: "X", model: "gpt-4o" });
+      return [answer.status, ((await answer.json()) as { plain: string }).plain];
+    };
+    expect(await said("bad id")).toEqual([400, "An agent's id is 2 to 32 characters: small letters, numbers and hyphens, starting with a letter."]);
+    expect(await said("nouride")).toEqual([400, "That id is kept for Nouride itself. Pick another one."]);
+    expect(await said("nouva")).toEqual([400, "An agent with that id is already there. Pick another id."]);
+    expect(await said("unnamed")).toEqual([400, "Pick a model for this agent."]);
+    expect(await said("long")).toEqual([400, "The headline is one short line, 150 characters at most."]);
+    expect(await said("broken")).toEqual([400, "The agent was not made. Check what you entered, and try again."]);
+  });
+
   test("tools and orchestrator reach their own routes, not the agent module's /agents/:id/:action", async () => {
     // Registered after them, `/agents/:id/:action` would read `tools` and `orchestrator` as actions and
     // answer "no agent" or an unknown action instead.
@@ -472,15 +496,23 @@ describe("an agent's preset, tools and default, from the dashboard", () => {
   });
 
   test("an orchestrator refused for an agent that is there is a conflict; one that is not there, not found (0.8.10)", async () => {
-    // An external agent's refusal came back 404 on the live box: "not found" for an agent the daemon had.
+    // A refusal came back 404 on the live box: "not found" for an agent the daemon had. One for its coding CLI, which
+    // cannot be set to ask, is said as that; any other gets the page's general line.
     const scoped = new Hono();
     mountControlRoutes(scoped, {
       ...deps(),
-      registry: { get: (id: string) => (id === "nix" ? { config: { id: "nix", external: { cli: "claude-code" } } } : undefined), reload: async () => {} } as unknown as AgentRegistry,
-      setup: { setOrchestrator: async (input: { agentId: string }) => ({ ok: false as const, error: input.agentId === "nix" ? "nix is an external agent: …" : `no agent "${input.agentId}"` }) },
+      registry: { get: (id: string) => (id === "nix" || id === "nox" ? { config: { id, external: { cli: "claude-code" } } } : undefined), reload: async () => {} } as unknown as AgentRegistry,
+      setup: {
+        setOrchestrator: async (input: { agentId: string }) =>
+          input.agentId === "nix"
+            ? { ok: false as const, error: "nix works through Cursor CLI, which …", field: "cli" as const }
+            : { ok: false as const, error: input.agentId === "nox" ? "nox is open to everyone, …" : `no agent "${input.agentId}"` },
+      },
     } as unknown as ControlDeps);
     const refused = await post(scoped, "/agents/nix/orchestrator", {});
-    expect({ status: refused.status, body: await refused.json() }).toEqual({ status: 409, body: { error: "nix is an external agent: …", plain: "This agent cannot be the main agent. Nothing was changed." } });
+    expect({ status: refused.status, body: await refused.json() }).toEqual({ status: 409, body: { error: "nix works through Cursor CLI, which …", plain: "This agent works through a coding CLI that Nouride cannot set to ask first, so it cannot be the main agent. Nothing was changed." } });
+    const other = await post(scoped, "/agents/nox/orchestrator", {});
+    expect({ status: other.status, body: await other.json() }).toEqual({ status: 409, body: { error: "nox is open to everyone, …", plain: "This agent cannot be the main agent. Nothing was changed." } });
     expect((await post(scoped, "/agents/ghost/orchestrator", {})).status).toBe(404);
   });
 

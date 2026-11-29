@@ -6,14 +6,19 @@
  */
 
 import { Link } from "@tanstack/react-router";
-import { ChevronLeft, LogOut, Moon, PanelLeftClose, Sun } from "lucide-react";
+import { ChevronLeft, LogOut, Moon, PanelLeftClose, RotateCw, Sun } from "lucide-react";
 import type { Principal } from "@nouride/wire";
 import { Mascot } from "@/commons/components/brand/Mascot";
 import { BoxCard } from "@/commons/components/layout/BoxCard";
 import { SidebarNav } from "@/commons/components/layout/nav";
 import { SidebarVersion } from "@/commons/components/layout/SidebarVersion";
 import { HOME_APP_BACK, inHomeApp } from "@/commons/lib/home-app";
+import { reloadPage } from "@/commons/lib/reload";
 import type { Theme } from "@/commons/lib/theme";
+import { cn } from "@/commons/lib/utils";
+
+/** A button at the menu's foot: 40px to a finger in More's sheet, 36px beside the name on a laptop. */
+const FOOT = "btn btn-ghost btn-square size-10 text-base-content/70 hover:text-base-content lg:size-9";
 
 /** Nouride's name, its head and its version: the sidebar's head, and the head of More's sheet. */
 export function SidebarBrand() {
@@ -35,6 +40,7 @@ export function Sidebar({
   theme,
   toggleTheme,
   signOut,
+  reload = reloadPage,
   inSheet = false,
   onFold,
 }: {
@@ -45,6 +51,8 @@ export function Sidebar({
   toggleTheme: () => void;
   /** Absent in a device's session (`Principal.device`): no Sign out is drawn, and nothing in its place. */
   signOut?: (() => void) | undefined;
+  /** The dashboard loaded again; a test hands in its own. */
+  reload?: () => void;
   /** Drawn in More's sheet on a phone, under the sheet's head. */
   inSheet?: boolean;
   /** Folds the menu to its icons: offered on Chats only. */
@@ -76,14 +84,21 @@ export function Sidebar({
             <p className="truncate text-xs font-semibold text-base-content">{label || principal?.actor}</p>
             <p className="text-xs font-medium capitalize text-base-content/65">{principal?.role}</p>
           </div>
-          <button type="button" className="btn btn-ghost btn-square size-10 text-base-content/70 hover:text-base-content" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to the day look" : "Switch to the night look"} title={theme === "dark" ? "Day look" : "Night look"}>
-            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-          {signOut ? (
-            <button type="button" className="btn btn-ghost btn-square size-10 text-base-content/70 hover:bg-error/10 hover:text-error" onClick={signOut} aria-label="Sign out" title="Sign out">
-              <LogOut size={16} />
+          {/* Three beside the name: 36px each on a laptop's menu, where a third at 40px left a name four letters. */}
+          <div className="flex shrink-0 items-center">
+            <button type="button" className={FOOT} onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to the day look" : "Switch to the night look"} title={theme === "dark" ? "Day look" : "Night look"}>
+              {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
             </button>
-          ) : null}
+            {/* A browser's reload, for where there is none: Nouride Home's window, an installed dashboard, a phone. */}
+            <button type="button" className={FOOT} onClick={reload} aria-label="Reload the dashboard" title="Reload" data-reload>
+              <RotateCw size={16} />
+            </button>
+            {signOut ? (
+              <button type="button" className={cn(FOOT, "hover:bg-error/10 hover:text-error")} onClick={signOut} aria-label="Sign out" title="Sign out">
+                <LogOut size={16} />
+              </button>
+            ) : null}
+          </div>
         </div>
         {inHomeApp() && (
           <a href={HOME_APP_BACK} className="btn btn-ghost h-10 min-h-10 w-full justify-start gap-2 px-2 text-sm font-medium text-base-content/70 hover:text-base-content">

@@ -37,14 +37,14 @@ const procedure = (n: number) => Array.from({ length: n }, (_, i) => `${i + 1}. 
  * `rewritten`, or as a list one rewrite after another, its last from then on. `watchedSince`: when the skills' reads
  * began to be kept — long ago unless a test says otherwise.
  */
-async function library(options: { merge?: unknown; rewritten?: string | string[]; read?: Record<string, number>; watchedSince?: number } = {}) {
+async function library(options: { merge?: unknown; rewritten?: string | string[]; read?: Record<string, number>; watchedSince?: number; agent?: Record<string, unknown> } = {}) {
   const db: SqliteDb = openDatabase(join(tempDir(), "nouride.db"));
   migrate(db);
   const agentsDir = tempDir();
   const drafts = new DraftStore(db, () => NOW);
   const reviews = new ReviewStore(db, () => clock.now);
   const clock = { now: NOW };
-  const asked = { merge: 0, rewrite: 0, instructions: [] as string[] };
+  const asked = { merge: 0, rewrite: 0, throughCli: 0, instructions: [] as string[] };
   const rewrites = Array.isArray(options.rewritten) ? options.rewritten : [options.rewritten ?? "## Procedure\n1. Check the service.\n2. Restart it when it is stuck."];
   const provider = {
     async chat(request: { messages: { content: string }[] }) {
@@ -60,6 +60,8 @@ async function library(options: { merge?: unknown; rewritten?: string | string[]
     },
   } as unknown as LLMProvider;
   const agent = fakeAgent();
+  // `agent`: what a test's agent differs in, a coding CLI and no model among them.
+  Object.assign(agent.config, options.agent);
   const config = { ...LEARNING };
   const audited: AuditEntry[] = [];
   const engine = new ReflectionEngine({
@@ -75,7 +77,7 @@ async function library(options: { merge?: unknown; rewritten?: string | string[]
         }),
       ),
     registry: { get: (id: string) => (id === agent.config.id ? agent : undefined), enabled: () => [agent], reloadAll: async () => {} } as unknown as AgentRegistry,
-    providers: { get: () => provider } as unknown as ProviderRegistry,
+    providers: { get: () => provider, throughCli: () => ({ ...provider, chat: async (request: never) => ((asked.throughCli += 1), provider.chat(request)) }) } as unknown as ProviderRegistry,
     agentsDir,
     audit: { record: (entry: AuditEntry) => void audited.push(entry) } as unknown as AuditPort,
     now: () => clock.now,
@@ -84,6 +86,24 @@ async function library(options: { merge?: unknown; rewritten?: string | string[]
     writeNewSkill(agentsDir, { name, description: extra.description ?? `Use when ${name} is needed.`, body, ...(extra.author === undefined ? { author: "nouva" } : extra.author ? { author: extra.author } : {}), created: extra.created ?? "2026-10-20" });
   return { engine, config, drafts, reviews, agentsDir, asked, clock, audited, skill, path: (name: string) => join(skillsDirFor(agentsDir), name, "SKILL.md") };
 }
+
+describe("the review on an install with no model of Nouride's, every agent on a coding CLI", () => {
+  const ON_CLI = { external: { cli: "claude-code" }, llm: { ...fakeAgent().config.llm, provider: "" } };
+
+  test("asks the agent's coding CLI: a long skill is tightened as on any install", async () => {
+    const h = await library({ agent: ON_CLI });
+    await h.skill("home-pc-ops", procedure(300));
+    expect(await h.engine.library.run()).toMatchObject({ tighten: ["home-pc-ops"] });
+    expect(h.asked).toMatchObject({ rewrite: 1, throughCli: 1 });
+  });
+
+  test("an agent on a coding CLI that has a model is asked of that model, not of its CLI", async () => {
+    const h = await library({ agent: { external: { cli: "claude-code" } } });
+    await h.skill("home-pc-ops", procedure(300));
+    expect(await h.engine.library.run()).toMatchObject({ tighten: ["home-pc-ops"] });
+    expect(h.asked).toMatchObject({ rewrite: 1, throughCli: 0 });
+  });
+});
 
 describe("what the review proposes", () => {
   test("a body past the limit is tightened — shorter, and waiting for a person", async () => {

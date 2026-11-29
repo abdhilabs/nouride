@@ -195,6 +195,15 @@ describe("agent_create, an external agent or a look (0.8.1)", () => {
     expect(config().external).toEqual({ cli: "claude-code", profile: "work", model: "sonnet" });
   });
 
+  test("one a coding CLI answers is made with no model where none is named and the install has none to give it", async () => {
+    // An install on a subscription alone: no provider, no default, and an orchestrator with no model of Nouride's.
+    const none = { defaults: () => ({ provider: "", model: "" }), orchestrator: () => undefined };
+    const result = await make(none).execute({ ...args, external: { cli: "claude-code" } }, ctx);
+    expect(result.isError).toBe(false);
+    expect(config().llm).toBeUndefined();
+    expect(config().external).toEqual({ cli: "claude-code" });
+  });
+
   test("a model with no provider where the install has none, or no model at all, is said before anything is written", async () => {
     const none = { defaults: () => ({ provider: "", model: "" }), orchestrator: () => undefined };
     const unnamed = await make(none).execute({ ...args, model: "gpt-5.6-luna", external: { cli: "claude-code" } }, ctx);

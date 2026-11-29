@@ -10,9 +10,10 @@
 import type { ReactNode } from "react";
 import { cn } from "@/commons/lib/utils";
 
-export function Details({ children, className }: { children: ReactNode; className?: string }) {
+/** `open`: opened by the page, where a sentence above it points here (a failure "whoever runs this server can see why under Details"). */
+export function Details({ children, className, open }: { children: ReactNode; className?: string; open?: boolean }) {
   return (
-    <details className={cn("text-xs", className)}>
+    <details className={cn("text-xs", className)} open={open || undefined}>
       <summary className="text-base-content/65 hover:text-base-content cursor-pointer select-none max-sm:py-2">Details</summary>
       <div className="text-base-content/70 mt-1.5 space-y-1.5 break-words">{children}</div>
     </details>

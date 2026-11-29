@@ -13,6 +13,7 @@
 
 import { describeToolCall } from "@/commons/activity.ts";
 import { withoutReminders } from "@/modules/llm/executor/reminders.ts";
+import { withoutFileNotice } from "@/modules/pipeline/messages.ts";
 import { SYSTEM_SENDER } from "@/modules/pipeline/deps.ts";
 import type { ChatMessage } from "@nouride/shared";
 import type { TurnCause } from "@nouride/wire";
@@ -196,7 +197,8 @@ export function messagesToTranscript(
     // Stored as it was sent, with the turn's clock note and reminders at the end
     // (`llm/executor/reminders.ts`). A person reads what was written — and the cut below matches the
     // record's prompt at the end of the message, where those notes now are.
-    const text = textOf(message.role === "user" ? withoutReminders(message) : message);
+    // And without the note of its files, which follows the person's words (`withoutFileNotice`).
+    const text = message.role === "user" ? withoutFileNotice(textOf(withoutReminders(message))) : textOf(message);
     if (message.role === "user") {
       steps = [];
       if (text.trim()) out.push({ role: "user", content: text, timestamp: at });

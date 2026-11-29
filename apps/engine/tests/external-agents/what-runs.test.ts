@@ -11,7 +11,7 @@ import { join } from "node:path";
 import { partsNamed, type CliPart, type CliRow } from "@nouride/acp";
 import type { runCommand } from "@nouride/runtime";
 import type { CliConnection } from "@/modules/external-agents/connection.ts";
-import { whatRuns, writeInstruction } from "@/modules/external-agents/instruction.ts";
+import { ORCHESTRATORS_TOOL, whatRuns, writeInstruction } from "@/modules/external-agents/instruction.ts";
 import { KeptParts } from "@/modules/external-agents/parts.ts";
 import { fakeAgent } from "../helpers.ts";
 
@@ -27,10 +27,10 @@ const parts = (own: string, connector: string): CliPart[] => [
 ];
 const connection = (read?: CliPart[]) => ({ row: { id: "claude-code", name: "Claude Code", instructionFile: "CLAUDE.md" }, launch: {}, ...(read ? { parts: Promise.resolve(read) } : { parts: Promise.resolve([]) }) }) as unknown as CliConnection;
 
-async function written(read?: CliPart[]): Promise<{ text: string; fingerprint: string }> {
+async function written(read?: CliPart[], can: { admin?: boolean } = {}): Promise<{ text: string; fingerprint: string }> {
   const folder = mkdtempSync(join(tmpdir(), "what-runs-"));
   dirs.push(folder);
-  const fingerprint = await writeInstruction(fakeAgent(), connection(read), folder);
+  const fingerprint = await writeInstruction(fakeAgent(), connection(read), folder, can);
   return { text: readFileSync(join(folder, "CLAUDE.md"), "utf8"), fingerprint };
 }
 
@@ -57,6 +57,29 @@ describe("what an agent is told runs it", () => {
     expect((await written([{ kind: "connector", name: "x-acp", package: "x-acp", version: "1.2.3" }])).text).toContain("What runs you: x-acp 1.2.3, read from the files installed.");
     // The CLI's own version not read: said as that, with the connector's still its connector's.
     expect((await written([{ kind: "cli", name: "Claude Code" }, { kind: "connector", name: "x-acp", package: "x-acp", version: "1.2.3" }])).text).toContain("What runs you: Claude Code (version not read), in x-acp 1.2.3,");
+  });
+
+  test("the orchestrator, which holds the `nouride` tool, is told the update is its own to start and waits for its turn to end; and of the tool itself", async () => {
+    const mine = whatRuns("Claude Code 2.1.323, in claude-agent-acp 0.107.0", "claude-code", true);
+    expect(mine).toBe(
+      "What runs you: Claude Code 2.1.323, in claude-agent-acp 0.107.0, read from the files installed. It is updated for every agent on it at once with `nouride agents update claude-code`, " +
+        "which is yours to start on a person's word, with the `nouride` tool: it stops this CLI too, so it waits for your turn to end, and you are told how it went. " +
+        "Its own updater, and any other copy of it on your PATH, change nothing that runs you. Whether a newer version is out is `nouride agents scan`'s to say.",
+    );
+    // The words that carry the rules: what the tool is for, that changes ask an admin, and that a restart waits for the turn.
+    expect(ORCHESTRATORS_TOOL).toBe(
+      "You are the orchestrator, and hold the `nouride` tool: Nouride's own command line, for what a person asks you to do to this install " +
+        "(its agents, connections, people, access, skills, secrets, the coding CLIs every agent runs: `agents install|update <cli>`). `help` lists every command. " +
+        "The other agents come to you for a program they all run: `tools run -- <the install command>`. What changes the install asks an admin first. " +
+        "A restart or an update of Nouride waits for your turn to end: say with `--then` what to check when it is back.",
+    );
+    const orchestrator = await written(parts("2.1.323", "0.107.0"), { admin: true });
+    expect([orchestrator.text.includes(mine), orchestrator.text.includes(ORCHESTRATORS_TOOL), orchestrator.text.includes("ask it with `ask_agent`")]).toEqual([true, true, false]);
+    expect(orchestrator.text.indexOf(ORCHESTRATORS_TOOL)).toBeGreaterThan(orchestrator.text.indexOf(mine));
+    // Any other agent is told neither, and a session is not let go for the difference: a job's turn holds other tools.
+    const other = await written(parts("2.1.323", "0.107.0"));
+    expect([other.text.includes(LINE), other.text.includes("You are the orchestrator")]).toEqual([true, false]);
+    expect(orchestrator.fingerprint).toBe(other.fingerprint);
   });
 
   test("an update changes the file and not what a session is compared by: no conversation loses its session to it", async () => {

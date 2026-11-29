@@ -28,7 +28,7 @@
  * - `usage.ts` — what it says it spent, and of its context, as Nouride records and shows them.
  */
 
-import { BUILT_IN_CLIS, helpersUpdate, type CliRow, type McpServer } from "@nouride/acp";
+import { BUILT_IN_CLIS, helpersUpdate, type CliRow, type CliUse, type McpServer } from "@nouride/acp";
 import { contained, createLogger, NourideError, type ExternalPermissions, type LoadedAgent, type Skill } from "@nouride/shared";
 import { agentCommandsHaveOwnUsers, commandsRunningUnder, join, removePath, renamePath, runCommand, sha256Text, spawnInteractive, spawnLongLived, statFile } from "@nouride/runtime";
 import { privateWorkspace } from "@nouride/persona";
@@ -39,6 +39,7 @@ import type { AuditPort } from "@/commons/audit.store.ts";
 import { CliConnection, signedOut, unavailableReason, type ChildrenOf, type Spawn } from "./connection.ts";
 import { OfferedModels, offeredModels, renewLists } from "./models.ts";
 import { accountLaunch, launchFor, ownFolder, profileDirOf } from "./launch.ts";
+import { useSources } from "./use-sources.ts";
 import { AccountSignIns, signInFiles, signInRoot } from "./account-sign-in.ts";
 import { FRESH_POLL_MS, FRESH_WAIT_MS, hashedEach, notStartedWith, pause } from "./fresh-secrets.ts";
 import { CliAccounts, type AccountsDeps, type CliAccountsView } from "./accounts.ts";
@@ -55,6 +56,7 @@ import { Instructed, type InstructedFile } from "./instructed.ts";
 import { promptTakes, type PromptTakes } from "./prompt.ts";
 import { scanCli, withStanding, type ScannedCli } from "./scan.ts";
 import { CliUpdates } from "./cli-update.ts";
+import { CliJobs, type InstallShared } from "./cli-jobs.ts";
 import type { NewestVersions } from "./newest.ts";
 import type { Situation } from "./situation.ts";
 import { OwnWords, ownKey, type OwnChat } from "./own-words.ts";
@@ -134,6 +136,8 @@ export interface ExternalAgentsDeps {
   accounts?: AccountsDeps;
   /** Where a shared account's sign-in that kept a token is written down, with who started it. */
   audit?: Pick<AuditPort, "record">;
+  /** A program installed for every agent, as `nouride tools run` does: a CLI's install and update run it (`cli-jobs.ts`). */
+  installShared?: InstallShared;
   /** Opens the page a sign-in sent the browser to, on this box. */
   openOnBox?: (url: URL) => Promise<string>;
   /** Runs a CLI's status words as the agent. */
@@ -145,6 +149,8 @@ export interface ExternalAgentsDeps {
   scan?: (row: CliRow) => Promise<ScannedCli>;
   /** The newest version of each CLI's package, as the npm registry says (0.8.24). Absent: nothing is said of it. */
   newest?: Pick<NewestVersions, "of">;
+  /** The orchestrator's id, where this install names one: what its CLI asks is an admin's alone to answer (`asksAdmin`). */
+  orchestrator?: () => string | undefined;
   now?: () => number;
   idleMs?: number;
   /** How many commands a CLI's process still runs (`commandsRunningUnder`). */
@@ -186,7 +192,7 @@ export class ExternalAgents implements RunnerHost {
   /** The efforts each agent's CLI offered for the model its last session was on, the one it is set to marked. */
   readonly efforts: OfferedModels;
   /** Nouride's tools as the CLIs reach them, for `/mcp/agent`. */
-  readonly lent = new LentTools();
+  readonly lent = new LentTools(() => this.deps.orchestrator?.());
   /** What each CLI session was last told of who is here (`situation.ts`). */
   readonly told = new Map<string, Situation>();
   /** What the CLIs say between turns, by themselves, and the chat each wakes for it. */
@@ -206,6 +212,8 @@ export class ExternalAgents implements RunnerHost {
   private readonly groups: SessionGroups;
   /** A CLI being updated, held while its new version installs, and checked after (`cli-update.ts`, 0.8.24). */
   readonly updates: CliUpdates;
+  /** A CLI installed or updated from its card or the command, a job at a time (`cli-jobs.ts`). */
+  readonly jobs: CliJobs;
   /** What each conversation's CLI session last said of its context (`usage.ts`). */
   readonly contexts = new CliContexts();
   /** What each conversation's running CLI turn has spent so far, estimated (`usage.ts` `PromptSpend`). */
@@ -248,6 +256,7 @@ export class ExternalAgents implements RunnerHost {
         const out = await (deps.run ?? runCommand)(["cat", "--", path], { cwd: "/", env: { PATH: "/usr/bin:/bin" }, timeoutMs: 10_000, maxOutputBytes: 256 * 1024, agent: agentId });
         return out.exitCode === 0 ? out.stdout : undefined;
       },
+      ...useSources({ signIns: this.signIns, privateDir: (agentId) => this.privateDir(agentId), secretsFor: deps.secretsFor, ...(deps.run ? { run: deps.run } : {}) }),
       running: (cli, account, agent) =>
         [...this.running].filter(([agentId, connection]) => !connection.closed && connection.row.id === cli && this.rotation.accountOf(agentId) === account && (agent === undefined || agentId === agent)).map(([, connection]) => connection),
       ...(deps.fetch ? { fetch: deps.fetch } : {}),
@@ -266,10 +275,12 @@ export class ExternalAgents implements RunnerHost {
       },
       connection: (agent) => this.connection(agent),
       setUnavailable: (agentId, reason) => this.setUnavailable(agentId, reason),
+      unavailable: (agentId) => this.unavailable(agentId),
       forgetScan: () => void ((this.scanned = null), this.parts.clear()),
       newVersion: (cliId, agentId, opened) => renewLists(this, agentId, opened, deps.agentsOn?.(cliId) ?? []),
       ...(deps.versions ? { versions: deps.versions } : {}),
     });
+    this.jobs = new CliJobs({ row: (id) => this.row(id), scan: (fresh) => this.scan(fresh), updates: this.updates, there: (cliId, there) => this.updates.there(this.row(cliId), there, deps.agentsOn?.(cliId) ?? []), ...(deps.installShared ? { install: deps.installShared } : {}), ...(deps.audit ? { audit: deps.audit } : {}) });
   }
 
   /** Every CLI this install knows, built-in first. */
@@ -287,10 +298,10 @@ export class ExternalAgents implements RunnerHost {
   }
 
   /**
-   * An account's use as last read or said (`account-use.ts`), as it is signed in. Signed in once for all its agents:
-   * read with that sign-in, and a window of it used up is marked, so no agent sends a message there to be refused
-   * until it starts again (`rotation.ts`). Where each agent signs in by itself: each agent's own, marking nothing, as
-   * an agent on its own sign-in has no other account to move to.
+   * An account's use as last read or said (`account-use.ts`), as it is signed in. Signed in once for all its agents,
+   * by a kept token or by the files its sign-in wrote: read with that sign-in, and a window of it used up is marked,
+   * so no agent sends a message there to be refused until it starts again (`rotation.ts`). Where each agent signs in
+   * by itself: each agent's own, marking nothing, as an agent on its own sign-in has no other account to move to.
    */
   async useOf(row: CliRow, account: string, agents: readonly LoadedAgent[]): Promise<{ seen: UseSeen | null; agents?: { id: string; seen: UseSeen | null }[] }> {
     if (this.sharedSignIn(row, account)) {
@@ -302,8 +313,18 @@ export class ExternalAgents implements RunnerHost {
     return { seen: null, agents: await Promise.all(own.map(async (agent) => ({ id: agent.config.id, seen: await this.uses.of(row, account, agent.config.id) }))) };
   }
 
+  /**
+   * The use of the account an agent is on, asked of its maker now: a message of its was refused (`rotation.refusedAt`).
+   * Only of an account signed in once for its agents: an agent on its own sign-in has no other to move to.
+   */
+  async useNow(row: CliRow, agentId: string): Promise<CliUse | null> {
+    const account = this.rotation.accountOf(agentId);
+    if (account === undefined || !row.readUse || !this.sharedSignIn(row, account)) return null;
+    return (await this.uses.of(row, account, undefined, true))?.use ?? null;
+  }
+
   private sharedSignIn(row: CliRow, account: string): boolean {
-    return Boolean(row.sharedLogin) && this.accounts.token(row, account) !== undefined;
+    return row.sharedLogin ? this.accounts.token(row, account) !== undefined : this.signIns.signedIn(row, account);
   }
 
   /**
@@ -371,11 +392,41 @@ export class ExternalAgents implements RunnerHost {
     } else this.reasons.delete(agentId);
   }
 
+  /**
+   * What an agent's CLI offered, let go: another answers it now, or none. Kept, the agent's page and its chats went on
+   * naming the models and the efforts of the CLI before, until the new one had answered once. And what was last found
+   * of its sign-in, which was the CLI before's on a profile of the same name: kept, the new CLI was not asked again
+   * for some minutes, and its list of models stayed empty until its first message.
+   */
+  letGoOffered(agentId: string): void {
+    this.models.forget(agentId);
+    this.efforts.forget(agentId);
+    for (const key of this.checks.keys()) if (key.startsWith(`${agentId}|`)) this.checks.delete(key);
+  }
+
   preset(chosen?: ExternalPermissions): ExternalPermissions {
-    // Free in its folder is a wall only where the CLI is the agent's own user: elsewhere it is the daemon's, which reads
-    // the database and the secret store, and a pack's "folder" asks as "risky" does — as the Brain tab says.
-    if (!agentCommandsHaveOwnUsers()) return chosen === "all" ? "all" : "risky";
-    return chosen ?? "folder";
+    // Where the CLI is the agent's own user, Free in its folder is the default: the user's rights are the wall. Where
+    // the agents share the daemon's user (a Mac, a container without theirs) there is no wall, the CLI reads the
+    // database and the secret store, and the default is to ask before what is risky. A person who picks Free there
+    // gets it: it asked as Risky did whatever was picked, a choice the page showed as taken and did not keep. The
+    // page says what it means on such a server (`sharesUser`).
+    // The orchestrator's is its pack's too, Free in its folder by default as any agent's on a coding CLI: a person who
+    // set theirs up on a subscription was asked before every command of their own orchestrator and could not turn
+    // that off. What it does ask is still an admin's alone to answer (`asksAdmin`).
+    return chosen ?? (agentCommandsHaveOwnUsers() ? "folder" : "risky");
+  }
+
+  /** Whether the agents' CLIs run as the daemon's own user here: nothing holds one to its folder then. */
+  sharesUser(): boolean {
+    return !agentCommandsHaveOwnUsers();
+  }
+
+  /**
+   * Whether an agent is the orchestrator: what its CLI asks is then an admin's alone to answer (`permission.ts`), and
+   * it is lent Nouride's own command line and the skills that need it (`lent-tools.ts`, `skills.ts`).
+   */
+  asksAdmin(agentId: string | undefined): boolean {
+    return agentId !== undefined && this.deps.orchestrator?.() === agentId;
   }
 
   /**
@@ -422,7 +473,11 @@ export class ExternalAgents implements RunnerHost {
 
   /** A conversation ended — `/new`, `/reset`, a rollover, a delete — and its CLI session with it, kept or open. */
   forgetSession(agentId: string, gatewayId: string, chatId: string): void {
-    const key = cliSessionKey(gatewayId, chatId);
+    this.forgetKey(agentId, cliSessionKey(gatewayId, chatId));
+  }
+
+  /** The same by the session's key: a chat's, or a helper's own (`TurnRequest.cliSession`). */
+  forgetKey(agentId: string, key: string): void {
     this.contexts.forget(agentId, key);
     const open = this.running.get(agentId);
     const sessionId = open?.sessionOf(key);
@@ -453,13 +508,18 @@ export class ExternalAgents implements RunnerHost {
     return this.lent.takeMade(agentId, key);
   }
 
+  lends(agentId: string, key: string, tool: string): boolean {
+    return this.lent.definitions({ agentId, key }).some((definition) => definition.name === tool);
+  }
+
   /**
-   * Nouride's MCP server, as a session of this conversation is given it: only to a CLI that speaks MCP over HTTP, and
-   * only where this box serves HTTP — without either, the CLI works without Nouride's tools.
+   * Nouride's MCP server, as a session of this conversation is given it: only to a CLI that speaks MCP over HTTP, by
+   * its handshake's word or its row's (`mcpHttp`), and only where this box serves HTTP — without either, the CLI works
+   * without Nouride's tools.
    */
   mcpServers(agentId: string, key: string, connection: CliConnection): McpServer[] {
     const url = this.deps.mcpUrl?.();
-    if (!url || !connection.info?.agentCapabilities?.mcpCapabilities?.http) return [];
+    if (!url || !(connection.row.mcpHttp || connection.info?.agentCapabilities?.mcpCapabilities?.http)) return [];
     return [{ type: "http", name: "nouride", url, headers: this.lent.headers(agentId, key, connection.row.mcpEnvHeaders === true) }];
   }
 
@@ -472,7 +532,7 @@ export class ExternalAgents implements RunnerHost {
     return this.skillCopies.run(agent.config.id, async () => {
       // Read at each copy, as the prompt reads them at each turn: a SKILL.md added to the repository reaches the next one.
       const project = await (this.deps.projectSkills?.(agent) ?? Promise.resolve([])).catch(() => [] as Skill[]);
-      return syncSkills(agent, row, this.skillsHome(agent, row), undefined, project);
+      return syncSkills(agent, row, this.skillsHome(agent, row), undefined, project, this.asksAdmin(agent.config.id));
     });
   }
 
@@ -542,7 +602,7 @@ export class ExternalAgents implements RunnerHost {
       const target = row.profileEnv ? profileDirOf(ownFolder(this.privateDir(agentId)), row.id, profile) : ownFolder(this.privateDir(agentId));
       const given = row.sharedLogin ? [] : await this.signIns.copyIn(row, account, agentId, target);
       const lent = row.mcpEnvHeaders && this.deps.mcpUrl?.() ? this.lent.env(agentId) : {};
-      const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...secrets, ...this.tokenEnv(row, account), ...lent } });
+      const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...secrets, ...this.tokenEnv(row, account), ...lent }, given: given.length > 0 });
       const connection = new CliConnection(row, launch, agentId, this.deps.spawn ?? spawnLongLived, this.deps.now, this.deps.childrenOf ?? ownChildren);
       if (this.deps.authenticateMs !== undefined) connection.authenticateMs = this.deps.authenticateMs;
       connection.onOwnWords = (sessionId, update) => {
@@ -694,6 +754,12 @@ export class ExternalAgents implements RunnerHost {
     this.logins.get(agentId)?.login.stop();
   }
 
+  /** Whether the account an agent's CLI runs on has had its sign-in renewed by another agent's since that CLI started. */
+  signInRenewed(agentId: string): boolean {
+    const given = this.given.get(agentId);
+    return given !== undefined && this.signIns.renewedSince(given.row, given.account, agentId);
+  }
+
   /**
    * After a turn: what the agent's CLI changed of its account's sign-in in its folder (a token it refreshed), kept as the
    * account's, so the next CLI to start on it takes the newest. This CLI's own start moves with it: it is not started
@@ -717,7 +783,9 @@ export class ExternalAgents implements RunnerHost {
 
   /** Every CLI with its accounts and the agents on each, for the Models page; `fresh` (Check again) asks the registry too. */
   async accountList(agents: readonly LoadedAgent[], fresh = false): Promise<CliAccountsView[]> {
-    return this.accounts.list(this.rows(), await this.scan(fresh, fresh), agents, (agent) => this.profiles(agent, fresh), this.rotation);
+    const views = await this.accounts.list(this.rows(), await this.scan(fresh, fresh), agents, (agent) => this.profiles(agent, fresh), this.rotation);
+    // A version that failed its check, with the one before offered back on its card.
+    return views.map((view) => ({ ...view, ...(this.updates.wayBack(view.id) ? { wayBack: this.updates.wayBack(view.id)! } : {}) }));
   }
 
   /**
@@ -868,7 +936,7 @@ export class ExternalAgents implements RunnerHost {
 
   /** The row's status words, run as the agent on the profile: exit 0 signed in, a missing program not installed. */
   private async status(row: CliRow, agentId: string, profile: string): Promise<Pick<CliProfile, "signedIn" | "reason">> {
-    const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...this.deps.secretsFor(agentId, [row.command, ...(row.status ?? [])]), ...this.tokenEnv(row, profile) }, args: row.status ?? [] });
+    const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...this.deps.secretsFor(agentId, [row.command, ...(row.status ?? [])]), ...this.tokenEnv(row, profile) }, args: row.status ?? [] , given: this.signIns.signedIn(row, profile) });
     try {
       // What it prints may name the account: only the exit is read.
       const out = await (this.deps.run ?? runCommand)(launch.cmd, { cwd: launch.cwd, env: launch.env, timeoutMs: PROBE_MS, maxOutputBytes: 4096, agent: agentId });
@@ -882,7 +950,7 @@ export class ExternalAgents implements RunnerHost {
 
   /** The CLI on a profile the agent does not answer with, started for a check. */
   private async started(row: CliRow, agentId: string, profile: string): Promise<CliConnection> {
-    const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...this.deps.secretsFor(agentId, [row.command, ...row.args]), ...this.tokenEnv(row, profile) } });
+    const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...this.deps.secretsFor(agentId, [row.command, ...row.args]), ...this.tokenEnv(row, profile) } , given: this.signIns.signedIn(row, profile) });
     const connection = new CliConnection(row, launch, agentId, this.deps.spawn ?? spawnLongLived, this.deps.now);
     try {
       await connection.open();

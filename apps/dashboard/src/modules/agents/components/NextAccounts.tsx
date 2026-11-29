@@ -1,7 +1,9 @@
 /**
  * Where an agent goes on when its account reaches its limit: the accounts after its first, in the order it moves
  * through them. A turn failed on an account's limit and the person moved the chat back by hand, with another account
- * signed in beside it. Only for a coding CLI whose accounts are signed in once for every agent.
+ * signed in beside it. For a coding CLI that tells a limit of its accounts: by how its connector marks a message refused
+ * for one, or by a read of the account's use. Claude Code alone had it before; Codex, Antigravity, Cursor CLI and Grok
+ * Build were signed in on the Models page and stayed on a spent account.
  *
  * And whether it moves on before the limit: where its CLI says how much of an account is used, a switch and the share
  * at which it goes on with the next account, once the message it is answering is done. Off unless switched on.
@@ -31,8 +33,8 @@ export function NextAccounts({ agentId, agentName, data, admin, onSaved }: { age
     mutationFn: () => api.setAgentCli(agentId, { profile: accountList(data.profile, next), ...(earlyChanged ? { move_at: moveAt } : {}) }),
     onSuccess: onSaved,
   });
-  // A CLI whose sign-in is files: nothing yet tells it is at a limit, so nothing would move it to the next.
-  if (!cli?.shared) return null;
+  // A CLI that tells nothing of a limit: nothing would move it to the next. `shared` is a daemon from before `moves` was said.
+  if (!cli || !(cli.moves ?? cli.shared)) return null;
   const more = addable(cli.accounts, [data.profile, ...next]);
   // A figure that is not a percent from 1 to 99 is not saved: Save waits for one.
   const typedWrong = early !== null && moveAt === null;
@@ -55,7 +57,9 @@ export function NextAccounts({ agentId, agentName, data, admin, onSaved }: { age
             ))}
           </ol>
         ) : (
-          <p className="text-base-content/65 text-xs">None yet: at its limit, Nouride's own model for {agentName} answers until the limit ends.</p>
+          <p className="text-base-content/65 text-xs" data-no-next-account>
+            {data.noModel ? `None yet: at its limit, ${agentName} cannot answer until the limit ends.` : `None yet: at its limit, Nouride's own model for ${agentName} answers until the limit ends.`}
+          </p>
         )}
         {more.length > 0 ? (
           <div className="flex flex-wrap items-center gap-2">

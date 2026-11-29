@@ -67,6 +67,8 @@ export function launchFor(input: {
   secrets: Record<string, string>;
   /** What follows the command — its sign-in's words. Absent: its ACP mode. */
   args?: readonly string[];
+  /** The agent's folder holds a sign-in its account gave it (`AccountSignIns.copyIn`). */
+  given?: boolean;
 }): Launch {
   const { row } = input;
   const argv = [row.command, ...(input.args ?? row.args)];
@@ -83,6 +85,11 @@ export function launchFor(input: {
     }),
     // Its own HOME over the daemon's, after the allowlist, which would put the daemon's back (`commandEnv`).
     ...ownHomeEnv(input.privateDir),
+    // A CLI whose sign-in is under its HOME reads the one it was given, which is in the agent's folder: its HOME is
+    // that folder then, where the agents share the daemon's too (a Mac, a container without their own users). Left on
+    // the daemon's there, Antigravity found no sign-in, said the agent was signed out and opened a browser to sign in.
+    // One given nothing keeps the daemon's, where a sign-in made from its Brain tab is.
+    ...(!row.profileEnv && input.given ? { HOME: input.privateDir } : {}),
   };
   return {
     cmd: profileDir ? ["sh", "-c", prepareScript(row.profileFiles), "nouride-cli", profileDir, ...argv] : argv,

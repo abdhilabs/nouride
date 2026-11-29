@@ -54,6 +54,7 @@ import { summarizerFor } from "@/modules/llm/summarizer.ts";
 import { alertOnFallback } from "@/modules/pipeline/fallback-alert.ts";
 import { fallbacksFor } from "@/modules/llm/fallbacks.ts";
 import { recordSaid } from "@/modules/pipeline/send-message.ts";
+import { providerOf } from "@/modules/llm/providers.ts";
 
 const log = createLogger("pipeline.job-turns");
 
@@ -257,7 +258,7 @@ export class JobTurns {
         agent: agent.config,
         install: () => this.ctx.deps.config,
         level: () => (unattendedAuto ? "balanced" : "careful"),
-        provider: () => this.ctx.deps.providers.get(agent.config.llm.provider),
+        provider: () => providerOf(this.ctx.deps.providers, agent),
         onUsage: (usage, model) =>
           meter(this.ctx.deps.usage, { agentId: agent.config.id, provider: agent.config.llm.provider, purpose: "second_look", sessionId: session.id, ...(record ? { turnId: record.id } : {}) })(usage, model),
       }),
@@ -311,7 +312,7 @@ export class JobTurns {
       const result = await executor.run({
         signal: controller.signal,
         agent,
-        provider: this.ctx.deps.providers.get(agent.config.llm.provider),
+        provider: providerOf(this.ctx.deps.providers, agent),
         ...fallbacksFor(agent, this.ctx.deps.providers),
         // No helpers in the background (0.7.15): a scheduled turn has nobody to stay free for, and an isolated one's chat
         // is `cron:<job>`, which no helper's report could reach. Its `delegate` waits for its helpers.

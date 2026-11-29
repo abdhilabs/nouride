@@ -432,7 +432,14 @@ export type HardlineClass =
    * People holding an admin's dashboard account, so a chat id linked to their entry answers what only an admin may.
    * Asked at every level, `trusted` too, and answered in a chat by an admin only.
    */
-  | "people";
+  | "people"
+  /**
+   * What the orchestrator's coding CLI asks before it does it: its own shell, its own edits outside its
+   * folder. An orchestrator on a coding CLI is the agent anyone in a room reaches, and Nouride's fixed list does not read
+   * its CLI's own commands, so its CLI always runs in a mode that asks and an admin answers, in a one-to-one chat too.
+   * No command is classified under it: it is what a question of that CLI is asked as (`external-agents/permission.ts`).
+   */
+  | "orchestrator-cli";
 
 /** A tool's `gate` asking a human. */
 export interface GateAsk {

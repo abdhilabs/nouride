@@ -8,7 +8,7 @@ import { profilesBehind } from "@/modules/config/known-endpoints.ts";
 import { commandSecretLookup } from "@/boot/secret-store.ts";
 import { assertUpgradeFloor, loadConfigPastTheFloor } from "@/boot/upgrade-floor.ts";
 import { configJsonSchema, describeConfig, fieldsIn, findField, lintConfig } from "@/modules/config/schema.ts";
-import { AgentRegistry } from "@nouride/persona";
+import { AgentRegistry, readMcpLibrary } from "@nouride/persona";
 import { BOLD, DIM, GREEN, RED, RESET, YELLOW, emit, fail, say, usageError, helpFor, unknownAction } from "@nouride/cli-kit";
 import { unreadableConfig } from "@/cli/load-config.ts";
 import { atOnceBy, atOnceWords, backgroundInForce, machineAtBoot, machineWords, type AtOnce } from "@/commons/machine.ts";
@@ -57,7 +57,10 @@ async function loadForCheck(target: string | undefined) {
     knownProviders: Object.keys(config.providers),
     knownGateways: config.gateways.map((g) => g.id),
   });
-  return { config, source, notes, registry };
+  // The MCP library, by the reader the packs load it with: a file that does not load leaves every agent without its
+  // servers, said otherwise only in the log of the next reload.
+  const mcpLibrary = (await readMcpLibrary(config.daemon.agentsDir)).error ?? null;
+  return { config, source, notes, registry, mcpLibrary };
 }
 
 /**
@@ -123,7 +126,7 @@ async function configCheck(target: string | undefined): Promise<void> {
     // Non-zero, so a script — or an agent — can branch on it rather than parsing this text.
     fail(unreadableConfig(err) ?? `this configuration would NOT start:\n${err instanceof Error ? err.message : String(err)}`);
   }
-  const { config, source, notes, registry } = loaded;
+  const { config, source, notes, registry, mcpLibrary } = loaded;
   // How many helpers and missions would run at once, and whether the file or the machine decides it. Read by this
   // command, with no daemon to ask: where the daemon's unit gives the agents' commands a cgroup of their own, `doctor`
   // says the daemon's figure.
@@ -136,13 +139,15 @@ async function configCheck(target: string | undefined): Promise<void> {
     missions: { limit: missions.maxRunning, auto: missions.auto === true },
   };
   // The registry's own line for each pack that did not load is said below, with its pack; what else was logged is a note.
-  const held = release().filter((line) => line.message !== "agent pack failed to load");
+  const held = release().filter((line) => line.message !== "agent pack failed to load" && !line.message.startsWith("agents/mcp.toml does not load"));
 
   const failures: { id: string; error: string; enabled: boolean }[] = [];
   for (const failure of registry.loadFailures()) failures.push({ ...failure, enabled: await packEnabled(join(config.daemon.agentsDir, failure.id)) });
   const failed = failures.filter((failure) => failure.enabled);
   const parked = failures.filter((failure) => !failure.enabled);
-  const verdict = failed.length > 0 ? `this configuration would start, but ${failed.length} ${plural(failed.length, "agent")} will not load` : null;
+  const verdict = failed.length > 0
+    ? `this configuration would start, but ${failed.length} ${plural(failed.length, "agent")} will not load${mcpLibrary ? ", and agents/mcp.toml does not load" : ""}`
+    : mcpLibrary ? "this configuration would start, but agents/mcp.toml does not load: no agent would have its MCP servers" : null;
 
   if (verdict) {
     say(`${RED}✗${RESET} ${verdict}`);
@@ -172,7 +177,11 @@ async function configCheck(target: string | undefined): Promise<void> {
     packTools: agent.config.tools.enabled,
   }));
   const opened = openAgentChecks(open);
-  if (failures.length > 0 || lints.length > 0 || said.length > 0 || opened.length > 0) say("");
+  if (failures.length > 0 || lints.length > 0 || said.length > 0 || opened.length > 0 || mcpLibrary) say("");
+  if (mcpLibrary) {
+    say(`${RED}✗${RESET} agents/mcp.toml does not load: ${mcpLibrary}`);
+    process.exitCode = 1;
+  }
   for (const check of opened) {
     say(`${check.level === "ok" ? `${DIM}·${RESET}` : `${YELLOW}!${RESET}`} ${check.message}`);
     if (check.hint) say(`${DIM}  ${check.hint}${RESET}`);
@@ -202,6 +211,7 @@ async function configCheck(target: string | undefined): Promise<void> {
       ...(profile.cacheMinutes !== undefined ? { cacheMinutes: profile.cacheMinutes } : {}),
     })),
     failed: failed.map(({ id, error }) => ({ id, error })),
+    mcpLibrary: mcpLibrary ? { error: mcpLibrary } : null,
     disabledFailed: parked.map(({ id, error }) => ({ id, error })),
     lints,
     notes: said,

@@ -15,7 +15,12 @@
  * And the other agents (0.8.11, RFC Part C §C.3): the OTHER AGENTS lines a model's prompt has, by the same two functions.
  * A CLI had their names alone, after `ask_agent:` in its first line: in a room it did not know the token that tags one —
  * on Discord the id, not the name — so it handed work over through `ask_agent`, which nobody in the room saw, and it was
- * not told the hop limit. Never the front desk's lines: a CLI is never the orchestrator.
+ * not told the hop limit.
+ *
+ * And the front desk's lines, where the agent is the orchestrator: a room's untagged message is its, as it is a model
+ * orchestrator's, in the same words. With one more for a coding CLI (`frontDeskOnCli`): left to itself it takes
+ * every request as work for its own shell, and the room's front desk then sits in one long turn while the agent whose
+ * work it was is never asked.
  */
 
 import { renderRecall } from "@/modules/llm/prompt/recall.ts";
@@ -36,6 +41,23 @@ export interface Situation {
 }
 
 /**
+ * What a front desk on a coding CLI is told beside the orchestrator's own lines: which requests are its to answer, and
+ * that handing one over by a tag ends its turn. Said as what the role is, after the lines that name the other agents.
+ *
+ * The two ways to hand over are told apart, where the turn holds `ask_agent`: told only that "their answer comes from
+ * them", an orchestrator on Codex asked the other agent with `ask_agent`, took the answer, and ended its turn with not
+ * a word in the room (the e2e VM). A tag's answer is said by the agent tagged; `ask_agent`'s comes back to the asker.
+ */
+export function frontDeskOnCli(hasAskAgent: boolean): string[] {
+  return [
+    "- As the front desk you route more than you work: a short request you answer yourself. Work that is another",
+    "  agent's goes to that one agent by its tag, in one line that says who has it, and your turn ends with that",
+    "  line: its answer comes from it, in this chat.",
+    ...(hasAskAgent ? ["- What you ask an agent with `ask_agent` instead comes back to you alone, and nobody here sees it: say it here."] : []),
+  ];
+}
+
+/**
  * The other agents as a model's OTHER AGENTS section has them, from what the turn carries (`TurnRequest.otherAgents`):
  * in a room each one's tag and the hop limit, in a DM `ask_agent` — and, where the agent's switches leave it out, that
  * nothing reaches them. Both tools are lent (`lent-tools.ts`), so what the turn holds is what the CLI can call.
@@ -47,7 +69,10 @@ function agentsOf(req: TurnRequest): string {
   const lines =
     others.channel === "bus"
       ? busConventionLines({ others: others.names, ...(others.about ? { about: others.about } : {}), ...(others.orchestrator ? { orchestrator: others.orchestrator } : {}), hasTool: has("ask_agent"), hasDelegate: has("delegate") })
-      : mentionConventionLines({ others: others.names, ...(others.about ? { about: others.about } : {}), ...(others.orchestrator ? { orchestrator: others.orchestrator } : {}), ...(others.mentions ? { mentions: others.mentions } : {}), maxHops: others.maxHops });
+      : [
+          ...mentionConventionLines({ others: others.names, ...(others.about ? { about: others.about } : {}), ...(others.orchestrator ? { orchestrator: others.orchestrator } : {}), ...(others.mentions ? { mentions: others.mentions } : {}), ...(others.frontDesk ? { frontDesk: true } : {}), maxHops: others.maxHops }).filter(Boolean),
+          ...(others.frontDesk ? frontDeskOnCli(has("ask_agent")) : []),
+        ];
   return lines.join("\n").trim();
 }
 

@@ -8,8 +8,7 @@
  */
 
 import type { AgentSkill } from "@nouride/wire";
-import { join, readTextFileIfExists, writeTextFileAtomic } from "@nouride/runtime";
-import { cleanHeadline, HEADLINE_MAX, withHeadline } from "@/modules/setup/identity-headline.ts";
+import { join } from "@nouride/runtime";
 import { agentSkillPool, skillsDirFor } from "@nouride/persona";
 import { missingFor } from "@nouride/persona";
 import { approvalLevelRefusal, isAgentApprovalLevel, type FallbackPair } from "@nouride/shared";
@@ -272,27 +271,6 @@ export function registerAgentRoutes(control: ControlApp, deps: ControlDeps): voi
     });
     if (!result.ok) return c.json({ error: result.error, plain: NOT_SAVED }, 400);
     return c.json({ ok: true } satisfies { ok: true });
-  });
-
-  /**
-   * What this agent is for, said to its peers and shown on the Agents pages: the `Headline:` line of its IDENTITY.md
-   * (`setup/identity-headline.ts`). One line, written into the file as it is now, and the agent reloaded — the next turn of
-   * every agent reads it.
-   */
-  control.post("/agents/:id/headline", async (c) => {
-    const principal = c.get("principal");
-    if (!atLeast(principal, "operator")) return c.json({ error: "operator only" }, 403);
-    const id = c.req.param("id");
-    const agent = deps.registry.get(id);
-    if (!agent) return c.json({ error: `no agent "${id}"` }, 404);
-    const body = ((await jsonBody(c)) ?? {}) as Record<string, unknown>;
-    const headline = typeof body.headline === "string" ? cleanHeadline(body.headline) : null;
-    if (!headline) return c.json({ error: `A headline is one short line, 1–${HEADLINE_MAX} characters.` }, 400);
-    const path = join(agent.dir, "IDENTITY.md");
-    await writeTextFileAtomic(path, withHeadline((await readTextFileIfExists(path)) ?? "# IDENTITY\n", headline));
-    await deps.registry.reload(id);
-    deps.audit.record({ action: "agent_headline_changed", actor: principal.actor, agentId: id, details: { headline } });
-    return c.json({ ok: true, headline } satisfies { ok: true; headline: string });
   });
 
   control.post("/agents/:id/:action", async (c) => {

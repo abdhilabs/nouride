@@ -82,13 +82,72 @@ describe("Use Nougate LLM Gateway", () => {
   });
 
   test("a gateway turned on after the wizard opened is the one it connects to", async () => {
-    // Off at boot, on from the wizard's "Use Nougate": the service was built before it ran, and asks for it at each use.
+    // Off at boot, on from the wizard's "Through Nougate": the service was built before it ran, and asks for it at each use.
     const fake = fakeGateway(["codex:gpt-5.1"]);
     let running: typeof fake.gateway | null = null;
     const { setup } = await service(() => running);
     expect(await setup.useBundledGateway({ actor: "owner" })).toEqual({ ok: false, error: "This build has no LLM gateway running." });
     running = fake.gateway;
     expect(await setup.useBundledGateway({ actor: "owner" })).toEqual({ ok: true, models: ["codex:gpt-5.1"] });
+  });
+
+  test("turned on with no account signed in, its profiles are no provider yet: the wizard stays at the sign-in, at a reload too", async () => {
+    // A new install has the two profiles from its first start, and their key resolves the moment the gateway runs.
+    const models: string[] = [];
+    const fake = fakeGateway(models);
+    const { setup, secrets, config } = await service(fake.gateway);
+    await secrets.set("nougate_local_key", "sk-nou-minted-0");
+    config.providers["nougate-openai"] = { kind: "openai", baseUrl: "http://127.0.0.1:18256/openai/v1", apiKeySecret: "nougate_local_key" };
+    expect(setup.state()).toMatchObject({ hasProvider: false, hasAgent: false, complete: false });
+    // An account in: a provider.
+    models.push("codex:gpt-5.1");
+    expect(setup.state().hasProvider).toBe(true);
+    // Another provider beside it counts whatever the gateway holds.
+    models.length = 0;
+    await secrets.set("own_key", "sk-own");
+    config.providers.openai = { kind: "openai", baseUrl: "https://api.openai.com/v1", apiKeySecret: "own_key" };
+    expect(setup.state().hasProvider).toBe(true);
+  });
+
+  test("an agent on a coding CLI is made with no model asked of it, whatever the install's providers and its gateway are doing", async () => {
+    // A new install with the gateway on and no account in it: its key resolves, so the install read as one that had a
+    // provider to name a model on, and the agent step of the setup, on Codex with no model, was refused.
+    const models: string[] = [];
+    const fake = fakeGateway(models);
+    const { setup, secrets, config } = await service(fake.gateway);
+    await secrets.set("nougate_local_key", "sk-nou-minted-0");
+    config.providers["nougate-openai"] = { kind: "openai", baseUrl: "http://127.0.0.1:18256/openai/v1", apiKeySecret: "nougate_local_key" };
+    const made = await setup.createAgent({ id: "nourider", displayName: "Nourider", systemPrompt: "", model: "", actor: "admin", external: { cli: "codex", profile: "default" } });
+    expect(made).toEqual({ ok: true, id: "nourider", provider: "" });
+    // The gateway's key resolves, so a provider is there by the count; what the nightly look is asked of is said by the agent.
+    expect(setup.state()).toMatchObject({ hasProvider: true, hasAgent: true, complete: true, nightlyOnCli: true });
+    const pack = (await readTextFileIfExists(join(agentsDir, "nourider", "config.toml"))) ?? "";
+    expect(pack).toContain('cli = "codex"');
+    expect(pack).not.toContain("[llm]");
+    // The same with an account in the gateway, and with a provider of the person's own beside it: no model is asked.
+    models.push("codex:gpt-5.1");
+    await secrets.set("own_key", "sk-own");
+    config.providers.openai = { kind: "openai", baseUrl: "https://api.openai.com/v1", apiKeySecret: "own_key" };
+    expect(await setup.createAgent({ id: "second", displayName: "Second", systemPrompt: "", model: "", actor: "admin", external: { cli: "codex" } })).toEqual({ ok: true, id: "second", provider: "" });
+    // An agent on a model is still asked for one.
+    expect(await setup.createAgent({ id: "third", displayName: "Third", systemPrompt: "", model: "", actor: "admin" })).toEqual({ ok: false, error: "A model is required.", why: "model" });
+  });
+
+  test("an install that has an agent is set up, whatever its gateway's accounts: a day with none signed in sends nobody back to setup", async () => {
+    const fake = fakeGateway([]);
+    mkdirSync(join(agentsDir, "nouva"), { recursive: true });
+    writeFileSync(join(agentsDir, "nouva", "IDENTITY.md"), "# IDENTITY\n- Name: Nouva\n");
+    writeFileSync(join(agentsDir, "nouva", "config.toml"), '[llm]\nprovider = "nougate-openai"\nmodel = "codex:gpt-5.1"\n');
+    const config = structuredClone(DEFAULT_CONFIG);
+    config.daemon.dataDir = dataDir;
+    config.daemon.agentsDir = agentsDir;
+    config.providers = { "nougate-openai": { kind: "openai", baseUrl: "http://127.0.0.1:18256/openai/v1", apiKeySecret: "nougate_local_key" } } as never;
+    const secrets = await SecretStore.open(dataDir, {});
+    await secrets.set("nougate_local_key", "sk-nou-minted-0");
+    const providers = new ProviderRegistry(config.providers, secrets);
+    const registry = await AgentRegistry.create({ agentsDir, llmDefaults: config.llm.defaults, knownProviders: () => providers.names() });
+    const setup = new SetupService({ config, configPath, dataDir, agentsDir, secrets, providers, registry, userCount: () => 1, fetchImpl: noNetwork, bundledGateway: () => fake.gateway });
+    expect(setup.state()).toMatchObject({ hasProvider: true, hasAgent: true, complete: true });
   });
 
   test("refused until an account is signed in, and nothing is written", async () => {

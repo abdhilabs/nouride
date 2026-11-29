@@ -193,7 +193,7 @@ An install older than 0.7.28 updates in two steps:
 <br>
 
 Every install carries the Nougate LLM gateway in the same process: model calls answered from inside the daemon, with
-no second container and no network hop. It stays off until you choose **Use Nougate** in setup, or turn it on from the
+no second container and no network hop. It stays off until you choose **Use a subscription you already have → Through Nougate** in setup, or turn it on from the
 dashboard's **LLM Gateway** page; then setup signs in to a Claude, ChatGPT, Copilot, Gemini or Kiro account you
 already have instead of asking for an API key. Off, it costs about 1.3 MB of memory.
 

@@ -18,6 +18,8 @@ export interface CliProfilesProps {
   agentId: string;
   agentName: string;
   cliName: string;
+  /** Its CLI's id: the links to the Models page open that CLI's row. */
+  cli: string;
   admin: boolean;
   /** Whether Nouride can run this CLI's sign-in here, and why not. */
   canLogin: boolean;
@@ -27,6 +29,8 @@ export interface CliProfilesProps {
   answer: { profiles: CliProfile[]; separate: boolean } | undefined;
   checking: boolean;
   error: unknown;
+  /** It has no model of Nouride's: nothing answers while its CLI cannot, so the page does not say that one does. */
+  noModel?: boolean;
   /** Ask the CLI again rather than take the last answer. */
   onRecheck: () => void;
   /** A sign-in started, answered or stopped, or the profile in use changed. */
@@ -34,7 +38,7 @@ export interface CliProfilesProps {
 }
 
 export function CliProfiles(props: CliProfilesProps) {
-  const { agentId, agentName, cliName, admin, canLogin, login, answer } = props;
+  const { agentId, agentName, cliName, cli, admin, canLogin, login, answer } = props;
   const use = useMutation({ mutationFn: (profile: string) => api.setAgentCli(agentId, { profile }), onSuccess: props.onChanged });
   const profiles = answer?.profiles ?? [];
   const inUse = profiles.find((profile) => profile.inUse);
@@ -46,8 +50,8 @@ export function CliProfiles(props: CliProfilesProps) {
           <div className="alert alert-warning bg-warning/10 border border-warning/30 text-warning rounded-xl p-3 text-xs">
             <AlertTriangle size={16} className="shrink-0" aria-hidden="true" />
             <span>
-              {agentName} cannot answer with {cliName} until its account {inUse.name} is signed in; its own model answers meanwhile.{" "}
-              <Link to="/models" search={{ tab: "clis" }} className="link font-semibold">Sign it in on the Models page</Link>
+              {agentName} cannot answer with {cliName} until its account {inUse.name} is signed in{props.noModel ? "." : "; its own model answers meanwhile."}{" "}
+              <Link to="/models" search={{ tab: "clis", cli }} className="link font-semibold">Sign it in on the Models page</Link>
             </span>
           </div>
         ) : null}
@@ -77,7 +81,7 @@ export function CliProfiles(props: CliProfilesProps) {
         )}
 
         <div className="flex flex-wrap items-center gap-2">
-          <Link to="/models" search={{ tab: "clis" }} className="btn btn-ghost btn-sm gap-1">
+          <Link to="/models" search={{ tab: "clis", cli }} className="btn btn-ghost btn-sm gap-1">
             <Plus size={14} aria-hidden="true" /> Add or sign in an account
           </Link>
           <button type="button" className="btn btn-ghost btn-sm gap-1" disabled={props.checking} onClick={props.onRecheck}>

@@ -35,7 +35,7 @@ import { rollback } from "@/cli/commands/rollback.ts";
 import { decryptSecrets } from "@/cli/commands/secret-decrypt.ts";
 import { restoreSecrets } from "@/cli/commands/secret-restore.ts";
 import { service } from "@/cli/commands/service.ts";
-import { runShared, tools } from "@/cli/commands/tools.ts";
+import { tools } from "@/cli/commands/tools.ts";
 import { users } from "@/cli/commands/users.ts";
 import { exportInstall } from "@/cli/commands/export.ts";
 import { importInstall } from "@/cli/commands/import.ts";
@@ -100,7 +100,6 @@ await runCli({
   keepStoreKeyAside,
   start,
   stop,
-  installShared: runShared,
   // Imported when asked for: it is the one command that makes the install the others read.
   setup: async (args) => (await import("@/cli/setup.ts")).setup(args),
   service,

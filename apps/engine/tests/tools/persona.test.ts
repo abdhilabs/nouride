@@ -409,7 +409,7 @@ describe("a coding CLI agent", () => {
     expect(lends("persona")).toBe(true);
     const lent = new LentTools();
     const tool = createPersonaTool({ files: files() });
-    const req = { toolset: { definitions: [tool.definition], get: () => tool } } as unknown as TurnRequest;
+    const req = { agent: fakeAgent(), toolset: { definitions: [tool.definition], get: () => tool } } as unknown as TurnRequest;
     lent.begin("nix", "telegram:nix|555", req, {} as ExecutorDeps);
     expect(lent.definitions({ agentId: "nix", key: "telegram:nix|555" }).map((definition) => definition.name)).toEqual(["persona"]);
   });

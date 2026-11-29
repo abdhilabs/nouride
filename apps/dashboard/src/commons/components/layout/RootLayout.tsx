@@ -10,10 +10,10 @@ import { ChevronLeft } from "lucide-react";
 import { api } from "@/commons/lib/api";
 import { homeAppPageBack, inHomeApp } from "@/commons/lib/home-app";
 import { ReconnectingBanner, ReconnectingScreen, RestartedToast, RestartPendingBar } from "./Reconnecting";
-import { UpdatedBanner } from "./UpdatedBanner";
+import { NewBuildBar, UpdatedBanner, useNewBuildWaiting } from "./UpdatedBanner";
 import { ImageMovedBanner } from "./ImageMovedBanner";
 import { bundleVersion, staleBundle } from "@/commons/lib/bundle";
-import { isAdmin, MCP_LOGIN_CALLBACK, offersSignOut, useGate } from "@/commons/lib/session";
+import { chromelessPath, isAdmin, offersSignOut, useGate } from "@/commons/lib/session";
 import { useTheme } from "@/commons/lib/theme";
 import { useSignOut } from "@/commons/components/layout/sign-out";
 import { isPairedBox } from "@/commons/lib/api.appliance";
@@ -22,6 +22,7 @@ import { Sheet } from "@/commons/components/ui/Sheet";
 import { Sidebar, SidebarBrand } from "@/commons/components/layout/Sidebar";
 import { useLaptop } from "@/commons/hooks/use-wide";
 import { useHead } from "@/commons/hooks/use-head";
+import { useTopOnChange } from "@/commons/hooks/use-top-on-change";
 import { PHONE_CHAT_SPACE, TAB_BAR_SPACE, TabBar } from "@/commons/components/layout/TabBar";
 import { CompactSidebar } from "@/commons/components/layout/CompactSidebar";
 import { FloatingChat } from "@/commons/components/floating-chat/FloatingChat";
@@ -120,6 +121,10 @@ export function RootLayout() {
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const headShown = useHead(scroller, headerRef, { active: !laptop, page: pathname });
+  // The page drawn and its tab, where its address names one: what else an address holds (a search, a row opened) is
+  // the same place.
+  const drawnTab = useRouterState({ select: (s) => String(((s.resolvedLocation ?? s.location).search as { tab?: unknown }).tab ?? "") });
+  useTopOnChange(scroller, `${drawnPath}?${drawnTab}`);
   /** The menu expanded beside Chats, where it is folded to icons unless this browser chose otherwise (`CompactSidebar`). */
   const [menuOpen, setMenuOpen] = useKept(CHAT_MENU_KEY, false, isBoolean);
   const { total } = useNeedsYou();
@@ -128,6 +133,7 @@ export function RootLayout() {
   // minute is fine: it changes only with the binary or a flash.
   const health = useQuery({ queryKey: ["health"], queryFn: api.health, staleTime: 60_000 });
   const onBox = isPairedBox(health.data);
+  const newBuild = useNewBuildWaiting();
 
   useEffect(() => {
     // `href`, not `to`: the login form's address carries the page it goes on to (`?next=`).
@@ -166,16 +172,13 @@ export function RootLayout() {
   // Nobody known yet and the daemon not answering — a first load during a boot. Not the login form: nobody signed out.
   if (gate.offline && !gate.principal) return <ReconnectingScreen />;
 
-  const chromeless =
-    pathname.startsWith("/login") ||
-    pathname.startsWith("/setup") ||
-    pathname.startsWith("/welcome") ||
-    pathname.startsWith(MCP_LOGIN_CALLBACK);
+  const chromeless = chromelessPath(pathname);
 
   if (chromeless) {
     return (
       <div className="bg-base-200/50 min-h-dvh text-base-content selection:bg-primary/20 *:animate-fade">
         <ReconnectingBanner offline={gate.offline} />
+        {newBuild && <NewBuildBar />}
         {/* No header here, and nothing held to the window: each of these pages draws its own way back to Nouride Home
             inside its content (`HomeAppLeave`). */}
         <Outlet />
@@ -249,7 +252,7 @@ export function RootLayout() {
         <ReconnectingBanner offline={gate.offline} />
         <RestartPendingBar />
         <RestartedToast />
-        {!gate.offline && health.data && staleBundle(bundleVersion(), health.data.version) && <UpdatedBanner running={health.data.version} />}
+        {newBuild ? <NewBuildBar /> : !gate.offline && health.data && staleBundle(bundleVersion(), health.data.version) && <UpdatedBanner running={health.data.version} />}
         {/* For whoever can change how the server runs: the image's new name is theirs to switch to. */}
         {where.admin && health.data?.imageMovedTo && <ImageMovedBanner to={health.data.imageMovedTo} />}
 

@@ -33,6 +33,7 @@ import { conversationSoFar } from "./aside-context.ts";
 import { isSystemEvent } from "./deps.ts";
 import { unaddressed } from "./steering.ts";
 import type { ActiveTurn, TurnContext } from "./turn-context.ts";
+import { providerOf } from "@/modules/llm/providers.ts";
 
 const log = createLogger("pipeline.steering");
 
@@ -172,7 +173,7 @@ export function replyToSteer(ctx: TurnContext, turn: ActiveTurn, envelope: Messa
       const startedAt = Date.now();
       const reply = await steerReply(
         {
-          provider: ctx.deps.providers.get(provider),
+          provider: providerOf(ctx.deps.providers, agent),
           // A model, or a tier of the agent's (0.8.0); empty is the agent's own.
           model: helperModel(queue.steerReplyModel, agent.config.llm, ctx.deps.config.llm.defaults) || agent.config.llm.model,
           agentName: agent.config.displayName || agent.config.id,

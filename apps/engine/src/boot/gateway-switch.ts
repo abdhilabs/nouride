@@ -3,7 +3,7 @@
  * dashboard turns it on.
  *
  * Every official build carries the gateway and has it off until asked, so the first time most people meet it is the
- * setup wizard's "Use Nougate". That cannot wait for a restart: a container started without a restart policy does not
+ * setup wizard's "Through Nougate". That cannot wait for a restart: a container started without a restart policy does not
  * come back from one, and the wizard would hang on a daemon that is gone. So the boot hands this out in place of the
  * gateway, and everything that used the gateway it started asks this for the one running now: the setup state and the
  * wizard (`routes/setup.ts`, `SetupService`), the `/llm-gateway` mount, and the shutdown.

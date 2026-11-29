@@ -511,10 +511,10 @@ Nouride, untuk orang yang admin dan kalau `[dashboard] public_url` diisi
 ([Link dari chat](/id/docs/manual/dashboard/#link-dari-chat)).
 
 Beberapa file yang satu kesatuan, slide carousel atau halaman hasil scan, dikirim dalam satu kiriman, berurutan:
-satu album di Telegram dan satu pesan di Discord, masing-masing sampai sepuluh file, dan satu per satu di WhatsApp
-dan di dashboard. Tiap file dicek dulu, jadi satu set sampai utuh atau tidak sama sekali. Di dashboard,
-gambar dari satu balasan terbuka sebagai satu set, dan **Download all** menyimpan file satu balasan
-sebagai satu `.zip` (0.8.39).
+satu album di Telegram dan satu pesan di Discord, masing-masing sampai sepuluh file, dan satu per satu di
+WhatsApp. Tiap file dicek dulu, jadi satu set sampai utuh atau tidak sama sekali. Di dashboard, gambar dan video
+dari satu pesan jadi satu album, paling banyak empat kotak dengan jumlah sisanya di kotak terakhir (0.8.50);
+semuanya terbuka sebagai satu set, dan **Download all** menyimpan file satu balasan sebagai satu `.zip` (0.8.39).
 
 ## Dari terminal
 

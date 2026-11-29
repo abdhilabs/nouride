@@ -91,7 +91,7 @@ export function AccountPicker({ cli, value, onChange }: { cli: string; value: st
             <option key={account.name} value={account.name}>{account.name} ({state(account)})</option>
           ))}
         </select>
-        <Link to="/models" search={{ tab: "clis" }} className="link link-primary text-xs">Add or sign in an account</Link>
+        <Link to="/models" search={{ tab: "clis", cli }} className="link link-primary text-xs">Add or sign in an account</Link>
         {accounts.isPending ? <span className="loading loading-spinner loading-xs text-primary opacity-60" /> : null}
       </div>
     </Field>

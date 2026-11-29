@@ -21,7 +21,7 @@ import { registerWebhookRoutes } from "@/modules/web/control/routes/webhooks.ts"
 import { registerDelegateRoutes } from "@/modules/web/control/routes/delegate.ts";
 import { registerDiagnosticRoutes } from "@/modules/web/control/routes/diagnostics.ts";
 import { registerDraftRoutes } from "@/modules/web/control/routes/drafts.ts";
-import { registerExternalAgentRoutes } from "@/modules/web/control/routes/external-agents.ts";
+import { registerAnsweredByRoutes } from "@/modules/web/control/routes/answered-by.ts";
 import { registerGatewayRoutes } from "@/modules/web/control/routes/gateways.ts";
 import { registerJobQuietRoutes } from "@/modules/web/control/routes/job-quiet.ts";
 import { registerKnowledgeRoutes } from "@/modules/web/control/routes/knowledge.ts";
@@ -107,7 +107,7 @@ const FORMS: [string, Register, string, string, unknown, string, string][] = [
   ["memory's settings", registerMemoryRoutes as Register, "PUT", "/memory/settings", { passAt: "25:00" }, "passAt", "the time of the nightly pass"],
   ["an agent's look", registerAgentToolRoutes as Register, "POST", "/agents/nix/look", { hat: "crown" }, "hat", "the hat"],
   ["an agent's model", registerAgentRoutes as Register, "POST", "/agents/nix/model", { provider: "ghost", model: "m" }, "provider", "the provider"],
-  ["who answers an agent", registerExternalAgentRoutes as Register, "POST", "/agents/nix/answered-by", { cli: null }, "cli", "who answers it"],
+  ["who answers an agent", registerAnsweredByRoutes as Register, "POST", "/agents/nix/answered-by", { cli: null }, "cli", "who answers it"],
 ];
 
 /** A route whose form has one field: named whatever the writer said, as there is no other to have meant. */

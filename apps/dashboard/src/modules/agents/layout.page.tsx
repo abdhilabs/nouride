@@ -137,13 +137,14 @@ export default function AgentLayoutPage({ agentId }: { agentId: string }) {
                   <Terminal size={11} /> {agentModel(agent)}
                 </span>
               ) : null}
-              {/* One orchestrator at a time: the agent a message reaches when nothing names another. Never an external one,
-                  nor one open to everyone, which the daemon refuses too: offered, the press would only be told no. */}
+              {/* One orchestrator at a time: the agent a message reaches when nothing names another. Never one open to
+                  everyone, which the daemon refuses too: offered, the press would only be told no. One on a coding CLI
+                  is offered it; the daemon refuses a CLI it cannot set to ask, and says so. */}
               {status.data?.orchestrator === agent.id ? (
                 <span className="badge badge-sm badge-primary gap-1 font-semibold font-mono">
                   <Crown size={11} /> orchestrator
                 </span>
-              ) : isAdmin(me.data ?? null) && !agent.external && agent.access !== "open" ? (
+              ) : isAdmin(me.data ?? null) && agent.access !== "open" ? (
                 <button
                   type="button"
                   className="btn btn-xs btn-ghost rounded-lg gap-1 font-medium text-base-content/65 hover:text-base-content"

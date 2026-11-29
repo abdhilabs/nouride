@@ -98,9 +98,10 @@ Nothing was written: not the database, not `config.toml`. Start the version it n
   - sign the server in again, for each agent;
   - give it its token through `env_secrets`, if it reads one from a variable;
   - copy what it saved into the agent's folder.
-- **"Free in its folder" only where each agent is its own user.** The CLI asks nothing in that preset, a push or a
-  POST included. On Docker, on macOS or without the helper, it asks as "Ask when risky" does, whatever the
-  pack says.
+- **"Free in its folder" is the default only where each agent is its own user.** The CLI asks nothing in that
+  preset, a push or a POST included. On Docker, on macOS or without the helper, a pack that names no preset asks as
+  "Ask when risky" does. Until 0.8.50 a pack that named `folder` there was asked all the same; since 0.8.50 it is
+  free, with nothing holding the CLI to a folder there.
 - **`[llm] fallback_model` in a pack is refused** for that agent. Write
   `fallbacks = [{ provider = "<the pack's provider>", model = "<the model>" }]` instead. 0.8.0 rewrote it at its
   first start, so you only meet it in a pack that came back from git or a hand edit.

@@ -24,7 +24,7 @@
 
 import { createLogger, helperModel, type ChatMessage, type InstallTiers, type LLMProvider, type SkillLearningSection } from "@nouride/shared";
 import type { AgentRegistry } from "@nouride/persona";
-import type { ProviderRegistry } from "@/modules/llm/providers.ts";
+import { providerOf, type ProviderRegistry } from "@/modules/llm/providers.ts";
 import { meter, metered } from "@/modules/llm/metered.ts";
 import type { UsagePort } from "@/modules/llm/usage.store.ts";
 import type { BudgetVerdict } from "@/modules/llm/budget.ts";
@@ -394,7 +394,7 @@ export class ReflectionEngine {
     let provider: LLMProvider;
     try {
       provider = metered(
-        this.deps.providers.get(agent.config.llm.provider),
+        providerOf(this.deps.providers, agent),
         meter(this.deps.usage, { agentId: agent.config.id, provider: agent.config.llm.provider, purpose: "reflection", ...(turn.turnId ? { turnId: turn.turnId } : {}) }),
       );
     } catch (err) {

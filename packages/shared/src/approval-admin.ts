@@ -1,7 +1,8 @@
 /**
  * The approvals only an admin answers, and what each changes, said to someone who may not: a change to an agent's own
  * persona or its skill roots, to who People says a person is, a program installed for every agent, this machine's
- * packages. Who may answer the rest from a chat is the daemon's rule (`tools/approval-answerers.ts`).
+ * packages, and what the orchestrator's coding CLI asks to do. Who may answer the rest from a chat is the daemon's
+ * rule (`tools/approval-answerers.ts`).
  */
 
 import type { ApprovalRequest, HardlineClass } from "./types/tool.ts";
@@ -12,6 +13,7 @@ const ADMIN_ANSWERS: ReadonlyMap<HardlineClass, string> = new Map<HardlineClass,
   ["people", "who People says a person is, and an admin is one"],
   ["shared-tools", "a program every agent runs, installed as the daemon's user"],
   ["system-packages", "this machine's system packages, as root"],
+  ["orchestrator-cli", "this server, by a command of the orchestrator's coding CLI"],
 ]);
 
 /** Whether only an admin answers this request — never an agent, whatever it may reach (`cli/commands/approvals.ts`). */

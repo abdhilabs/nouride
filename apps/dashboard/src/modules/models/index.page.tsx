@@ -23,25 +23,42 @@ import { StickyBar } from "@/commons/components/ui/StickyBar";
 import { ModelTiersButton } from "./components/ModelTiers";
 import { OpenNougate, ProfileBadge } from "./components/ProviderState";
 import { CodingClis } from "./components/CodingClis";
+import { SharedPlan } from "@/commons/components/agents/SharedPlan";
 import { ListLoading } from "@/commons/components/ui/Spinner";
 import { PAGE_ASKS } from "@/commons/components/agents/page-asks";
 import { KeyHints } from "@/commons/components/providers/KeyHints";
+
+/**
+ * What an install with no model provider is told, where its agents answer through a coding CLI: that Nouride's own
+ * work around them runs through the CLI as well, and the one thing nothing does, the answer while that CLI cannot.
+ */
+const ON_SUBSCRIPTION =
+  "Your agents answer through their coding app, signed in with your own account. The rest of what Nouride does for them runs through it too, on the same plan: filing what they remember each night, learning a skill from their work, a helper's errand. With one subscription, nothing answers while the coding app is signed out or at its plan's limit.";
 
 const KINDS = [
   { id: "anthropic", label: "Anthropic", baseUrl: "https://api.anthropic.com/v1" },
   { id: "openai", label: "OpenAI-compatible", baseUrl: "https://api.openai.com/v1" },
 ];
 
-export default function ModelsPage({ tab }: { tab?: "clis" | undefined } = {}) {
+/**
+ * `tab` and `cli`: where the address says the page is, the Coding CLIs and one of them open. `onWhere`: told as the
+ * person moves, so the address follows and a reload comes back to the same tab and the same CLI.
+ */
+export default function ModelsPage({ tab, cli, onWhere }: { tab?: "clis" | undefined; cli?: string | undefined; onWhere?: (where: { tab?: "clis"; cli?: string }) => void } = {}) {
   const queryClient = useQueryClient();
   const providers = useQuery({ queryKey: ["providers"], queryFn: api.providers });
   const status = useQuery({ queryKey: ["status"], queryFn: api.status });
   const setup = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
   const [adding, setAdding] = useState(false);
-  const [source, setSource] = useState<"providers" | "clis">(tab ?? "providers");
+  const [source, setSourceOnly] = useState<"providers" | "clis">(tab ?? "providers");
+  const setSource = (next: "providers" | "clis") => {
+    setSourceOnly(next);
+    onWhere?.(next === "clis" ? { tab: "clis" } : {});
+  };
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["providers"] });
   const list = providers.data?.providers ?? [];
+  const onSubscription = (status.data?.agents ?? []).some((agent) => agent.external !== undefined);
   // By wire format: the one thing that decides which models and features a profile can carry.
   const [wire, setWire] = useState<"all" | "openai" | "anthropic">("all");
   const shown = list.filter((profile) => wire === "all" || profile.kind === wire);
@@ -50,7 +67,8 @@ export default function ModelsPage({ tab }: { tab?: "clis" | undefined } = {}) {
   return (
     <div className="space-y-6 *:animate-fade">
       <PageHeader
-        ask={PAGE_ASKS.models}
+        // The Coding CLIs have their own ask, in their explanation: "to add a model" is the other tab's, and two on a screen say nothing of which asks what.
+        {...(source === "clis" ? {} : { ask: PAGE_ASKS.models })}
         title="Models"
         description="Where your agents' answers come from: the AI providers and their keys, and the coding CLIs some agents work inside (Claude Code, Codex), with their accounts."
         actions={
@@ -99,8 +117,9 @@ export default function ModelsPage({ tab }: { tab?: "clis" | undefined } = {}) {
       </StickyBar>
 
       {source === "clis" ? (
-        <div>
-          <CodingClis />
+        <div className="space-y-4">
+          <SharedPlan />
+          <CodingClis open={cli} onOpen={(open) => onWhere?.(open ? { tab: "clis", cli: open } : { tab: "clis" })} />
         </div>
       ) : null}
 
@@ -118,7 +137,8 @@ export default function ModelsPage({ tab }: { tab?: "clis" | undefined } = {}) {
         <ListLoading />
       ) : list.length === 0 ? (
         <Card>
-          <EmptyState pose="ready" title="No providers yet" />
+          {/* An install on a subscription alone has none by choice: what that means is said, not "yet". */}
+          {onSubscription ? <EmptyState pose="ready" title="Running on your subscription" description={ON_SUBSCRIPTION} /> : <EmptyState pose="ready" title="No providers yet" />}
         </Card>
       ) : (
         <>

@@ -123,16 +123,18 @@ describe("Coding CLIs on the Models page", () => {
     }
   });
 
-  test("a CLI not yet tried on a real account says so on its card, and only on its card", async () => {
+  test("a CLI not yet tried on a real account says so on its row, the label beside its name and the sentence inside, and only there", async () => {
     serve([...CLIS, { id: "grok", name: "Grok Build", maker: "xAI", experimental: true, installed: true, install: "curl x.example.test | bash", shared: false, canLogin: true, accounts: [] }]);
     const { host, unmount } = await mount();
     try {
       await eventually(() => (host.textContent ?? "").includes("Grok Build"), 2_000, "the experimental CLI");
       const notes = [...host.querySelectorAll("[data-cli-experimental-note]")];
       expect(notes.map((note) => note.textContent?.replace(/\s+/g, " ").trim())).toEqual([
-        "Experimental Grok Build has not yet been tried on a real account here. It may not answer, or answer only in part.",
+        "Grok Build has not yet been tried on a real account here. It may not answer, or answer only in part.",
       ]);
-      expect(host.querySelectorAll("[data-cli-experimental]")).toHaveLength(1);
+      // The label once, on the row's own line, read with the row closed: not again in the sentence under it.
+      expect([...host.querySelectorAll("[data-cli-experimental]")].map((label) => label.closest("[data-cli-row]")?.getAttribute("data-cli-row"))).toEqual(["grok"]);
+      expect(host.querySelector('[data-cli-row="grok"] > button [data-cli-experimental]')?.textContent?.trim()).toBe("Experimental");
     } finally {
       unmount();
     }
@@ -145,8 +147,10 @@ describe("Coding CLIs on the Models page", () => {
       // In plain words (0.8.19): what it means for the person, and that their login stays theirs.
       expect(plainText(host)).toContain("Some agents work inside Claude Code or Codex, signed in with your own account.");
       expect(plainText(host)).toContain("Nouride uses your subscription the way its maker allows: it never pretends to be the app or shares your login with another program.");
-      // "Gemini CLI" is a product's own name; "coding CLI" is the page's word for them, now under Details.
-      expect(plainText(host)).not.toMatch(/ACP|adapter|registry|coding CLI/i);
+      // "Gemini CLI" is a product's own name; "coding CLI" is the page's word for them, under Details. The one place it
+      // is said outside is the Ask button, which names the tab the person is on.
+      expect([...host.querySelectorAll("button")].filter((button) => /coding CLI/i.test(button.textContent ?? "")).map((button) => button.textContent?.trim())).toEqual(["Ask Nouva about coding CLIs"]);
+      expect(plainText(host).replace("Ask Nouva about coding CLIs", "")).not.toMatch(/ACP|adapter|registry|coding CLI/i);
       // The route, and where to check it (said to be the official ACP, with its links), under Details, closed.
       const details = [...host.querySelectorAll("details")].find((entry) => entry.textContent?.includes("Agent Client Protocol"))!;
       expect(details.querySelector("summary")?.textContent).toBe("Details");
@@ -162,7 +166,9 @@ describe("Coding CLIs on the Models page", () => {
       expect(host.textContent).not.toContain("0.95.0");
       expect(host.textContent).not.toContain("0.9.1");
       expect(host.querySelectorAll(".badge").length).toBeGreaterThan(0);
-      expect([...host.querySelectorAll(".badge")].filter((badge) => badge.textContent === "installed")).toHaveLength(2);
+      // Each installed one says so twice over, never at once: on its closed row, and inside it once it is open.
+      const said = (within: string) => [...host.querySelectorAll(`${within} .badge`)].filter((badge) => badge.textContent === "installed").length;
+      expect({ onTheRows: said("[data-cli-row] > button"), inside: said("[data-cli-row] > div") }).toEqual({ onTheRows: 2, inside: 2 });
     } finally {
       unmount();
     }

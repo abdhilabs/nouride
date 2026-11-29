@@ -20,7 +20,7 @@ const ON = { available: true, baseUrl: "http://127.0.0.1:18256", mount: "/llm-ga
  * What the page sends to turn the switch, with its body, answered here; and the gateway's own API, which is not the
  * control API's and is otherwise left to the real `fetch`. `then` puts the daemon in the state the switch leaves it in.
  */
-function switchSpy(reply: unknown, then?: () => void) {
+function switchSpy(reply: unknown, then?: () => void, gateway: { providers?: unknown[]; connected?: () => void } = {}) {
   const puts: unknown[] = [];
   const spy = globalThis.fetch;
   globalThis.fetch = ((input: unknown, init?: RequestInit) => {
@@ -32,7 +32,12 @@ function switchSpy(reply: unknown, then?: () => void) {
       then?.();
       return json(reply);
     }
-    if (path.startsWith("/llm-gateway/api/")) return json([]);
+    // An account signed in to the gateway, and the daemon pointed at it when the person goes on.
+    if (path === "/api/control/setup/gateway" && init?.method === "POST") {
+      gateway.connected?.();
+      return json({ ok: true, models: ["m-one"] });
+    }
+    if (path.startsWith("/llm-gateway/api/")) return json(gateway.providers ?? []);
     return (spy as typeof fetch)(input as RequestInfo, init);
   }) as typeof fetch;
   return { puts, restore: () => void (globalThis.fetch = spy) };
@@ -42,18 +47,31 @@ const buttonWith = (host: HTMLElement, words: string) =>
   [...host.ownerDocument.querySelectorAll("button")].find((button) => (button.textContent ?? "").includes(words)) as HTMLButtonElement | undefined;
 const text = (host: HTMLElement) => host.ownerDocument.body.textContent ?? "";
 
-test("the setup wizard offers Nougate while it is off, turns it on when chosen, and goes on to its sign-in step", async () => {
-  answer({ "/setup/state": { status: 200, body: { ...UNFINISHED, bundledGateway: OFF } } });
+const CARD = "Use a subscription you already have";
+
+test("the setup wizard offers Nougate while it is off, under the one card for a subscription; it is turned on by its own button, and its sign-in follows", async () => {
+  answer({ "/setup/state": { status: 200, body: { ...UNFINISHED, bundledGateway: OFF } }, "/cli-accounts": { status: 200, body: { clis: [] } } });
+  // As the daemon answers once it is on: its profiles' key resolves at once, so a provider is there before any account
+  // is signed in. The wizard went on to the agent on that, past the sign-in, with no model to offer.
   const spy = switchSpy({ on: true, saved: true, said: "Nougate is on." }, () =>
-    answer({ "/setup/state": { status: 200, body: { ...UNFINISHED, bundledGateway: ON } } }),
+    answer({ "/setup/state": { status: 200, body: { ...UNFINISHED, hasProvider: true, bundledGateway: ON } }, "/cli-accounts": { status: 200, body: { clis: [] } } }),
   );
   try {
     await renderPage("/setup", async (host) => {
-      await eventually(() => buttonWith(host, "Use Nougate") !== undefined, 2_000, "the offer drawn while it is off");
-      // Nothing is turned on by drawing the page: an API key is still the first way in.
+      await eventually(() => buttonWith(host, CARD) !== undefined, 2_000, "the card drawn while it is off");
+      // No card of Nougate's own any more: one way in for a subscription.
+      expect(buttonWith(host, "Use Nougate")).toBeUndefined();
+      buttonWith(host, CARD)!.click();
+      await eventually(() => buttonWith(host, "Turn on Nougate") !== undefined, 2_000, "the step, Nougate off");
+      // Nothing is turned on by drawing the page or opening the step: an API key is still the first way in.
       expect(spy.puts).toEqual([]);
-      buttonWith(host, "Use Nougate")!.click();
-      await eventually(() => text(host).includes("Sign in with an AI subscription"), 3_000, "the sign-in step");
+      expect(text(host)).toContain("Nougate is part of this Nouride and is off. Turning it on takes a few seconds, with no restart.");
+      buttonWith(host, "Turn on Nougate")!.click();
+      await eventually(() => host.ownerDocument.querySelector("[data-gateway-sign-in]") !== null, 3_000, "the sign-in step");
+      expect(text(host)).toContain("Nougate runs on this server and talks to the AI for your agents.");
+      // Still the provider's step: not the agent's, which needs an account's models.
+      expect(text(host)).not.toContain("Create your first agent");
+      expect(buttonWith(host, "Sign in to an account to continue")?.disabled).toBe(true);
     });
     expect(spy.puts).toEqual([{ on: true }]);
   } finally {
@@ -61,13 +79,44 @@ test("the setup wizard offers Nougate while it is off, turns it on when chosen, 
   }
 });
 
-test("the wizard offers nothing where the build does not carry it, or only the server can turn it on", async () => {
+test("with an account signed in to Nougate, Continue is what takes the wizard on to the agent, and not before", async () => {
+  const signedIn = [{ id: "claudecode", displayName: "Claude", authType: "oauth-redirect", accountCount: 1, accountCopy: { label: "Claude", hint: "h", order: 1 } }];
+  answer({ "/setup/state": { status: 200, body: { ...UNFINISHED, hasProvider: true, bundledGateway: ON } }, "/cli-accounts": { status: 200, body: { clis: [] } } });
+  let connected = 0;
+  const spy = switchSpy({}, undefined, { providers: signedIn, connected: () => void (connected += 1) });
+  try {
+    await renderPage("/setup", async (host) => {
+      // A reload at this point is the agent's step, as the server says a provider is there: the hold is the page's.
+      await eventually(() => text(host).includes("Create your first agent"), 3_000, "the agent step of an install the server calls provided");
+    });
+    answer({ "/setup/state": { status: 200, body: { ...UNFINISHED, bundledGateway: ON } }, "/cli-accounts": { status: 200, body: { clis: [] } } });
+    await renderPage("/setup", async (host, app) => {
+      await eventually(() => buttonWith(host, CARD) !== undefined, 2_000, "the card");
+      // The server says a provider is there from here on, as it does once the gateway runs.
+      answer({ "/setup/state": { status: 200, body: { ...UNFINISHED, hasProvider: true, bundledGateway: ON } }, "/cli-accounts": { status: 200, body: { clis: [] } } });
+      buttonWith(host, CARD)!.click();
+      await eventually(() => buttonWith(host, "Continue") !== undefined && !buttonWith(host, "Continue")!.disabled, 3_000, "Continue, an account signed in");
+      expect(text(host)).not.toContain("Create your first agent");
+      expect(connected).toBe(0);
+      expect(app.search()).toEqual({ via: "subscription" });
+      buttonWith(host, "Continue")!.click();
+      await eventually(() => text(host).includes("Create your first agent"), 3_000, "the agent step");
+      // Gone on, the address names the subscription step no more: a reload on the agent step drew that step again.
+      expect(app.search()).toEqual({});
+    });
+    expect(connected).toBe(1);
+  } finally {
+    spy.restore();
+  }
+});
+
+test("the wizard offers nothing where the build does not carry it, or only the server can turn it on, and the server has no coding app to set up", async () => {
   for (const bundledGateway of [{ available: false, carried: false }, { ...OFF, decidedBy: "environment" }, { available: false }]) {
-    answer({ "/setup/state": { status: 200, body: { ...UNFINISHED, bundledGateway } } });
+    answer({ "/setup/state": { status: 200, body: { ...UNFINISHED, bundledGateway } }, "/cli-accounts": { status: 200, body: { clis: [] } } });
     const html = await renderPage("/setup", async (host) => {
       await eventually(() => text(host).includes("Connect an AI provider"), 2_000, "the key form");
     });
-    expect({ bundledGateway, offered: html.includes("Use Nougate") }).toEqual({ bundledGateway, offered: false });
+    expect({ bundledGateway, offered: html.includes(CARD) || html.includes("data-subscription-offer") }).toEqual({ bundledGateway, offered: false });
   }
 });
 

@@ -10,6 +10,7 @@ import { groupTurns, resolveCompactionLimit } from "@/modules/llm/context.ts";
 import { compactHistory } from "@/modules/llm/summarize.ts";
 import { todaysVerdict } from "@/modules/llm/budget.ts";
 import { summarizerFor, summarizerWindowFor } from "@/modules/llm/summarizer.ts";
+import { providersOf } from "@/modules/llm/providers.ts";
 import { compactionEnded, compactionStarted, type SayCompaction } from "@/modules/llm/compaction-steps.ts";
 import type { PipelineDeps } from "./deps.ts";
 import type { CompactionPlan } from "@/modules/llm/executor/types.ts";
@@ -89,7 +90,7 @@ export class SessionLifecycle {
     const total = resolveCompactionLimit(agent.config.llm.compactAtTokens, this.deps.config.llm.context.compactAtTokens, model);
     // A conversation's compaction asked for by hand: charged to it, with no turn to hang it on — and written by the
     // model a turn's would be (`llm/summarizer.ts`).
-    const { provider, model: summaryModel } = summarizerFor(this.deps, { agentId, profile: agent.config.llm.provider, sessionId: session.id, tiers: agent.config.llm })(model);
+    const { provider, model: summaryModel } = summarizerFor({ ...this.deps, providers: providersOf(this.deps.providers, agent) }, { agentId, profile: agent.config.llm.provider, sessionId: session.id, tiers: agent.config.llm })(model);
     const result = await compactHistory(session.messages, {
       provider,
       model: summaryModel,

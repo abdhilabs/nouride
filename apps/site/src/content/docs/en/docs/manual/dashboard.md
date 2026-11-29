@@ -94,7 +94,10 @@ Admin-only pages are **absent** from the menu and from Settings for anyone who c
 and refusing.
 
 At the foot of the sidebar, **Your box** says whether the box is running well and which version it runs, with a note
-when a newer version is out. The whole card opens the Update page, a newer version out or not.
+when a newer version is out. The whole card opens the Update page, a newer version out or not. Under it, beside your
+name: the day or night look, **Reload** (0.8.50), and Sign out. Reload loads the dashboard again, as a browser's reload
+does, for where there is none: Nouride Home's window, a dashboard installed on a phone. It comes back to the page you
+were on.
 
 The browser tab's title counts everything waiting for you, `(2) Nouride`, so a tab left in the background still tells
 you.
@@ -267,6 +270,14 @@ row's end, or a click on its cat in the Office, opens what you do with it withou
 the agents that are active, idle, asleep or unavailable.
 
 ![The agents as rows under the Office, with Wren's row opened: Details, Open chat, Sleep, Workspace, Edit look](/media/dashboard-agents.png)
+
+### Renaming an agent
+
+An agent's name is changed at the top of its **Settings** tab (0.8.50): what it is called in chats and in the
+dashboard, saved on **Save name** and in force from its next message. It is written in its pack and as the `Name:`
+line of its IDENTITY.md, so the agent calls itself by it. Its ID does not change, ever: it is its tag in a room
+(`@id`), the address of its page and the key of everything kept for it, and both forms that make an agent say so
+where the ID is chosen. A bot's name on Telegram or Discord is set there, not here.
 
 ### Deleting an agent
 
@@ -535,6 +546,10 @@ places only, from a laptop's width up: **Files**, the **Workspace** and **Logs**
 the list have to stay; their card runs to the foot of the window, and the chat button floats over its corner. A chat
 scrolls its own conversation. Before, most pages held a list in a short card that scrolled inside the page.
 
+**A page opens from its top** (0.8.50). Another page, another tab of a page and another step of the setup are each
+shown from the top, wherever the one before was scrolled to. A search, a filter or a row opened on the same tab
+leaves the page where you are.
+
 **Destructive actions ask, and say what will happen.** Which item, how many agents it affects, and
 that nothing undoes it. The button carries the verb, "Delete", never "OK".
 
@@ -561,6 +576,10 @@ already had.
 
 **Chats** is one list beside the conversation you have open. On a phone the list comes first, and a conversation
 opens over the whole screen with an arrow back to the list.
+
+In the head of a conversation with one agent, its cat and its name lead to that agent on the **Agents** page
+(0.8.50): opened there as one picked in the Office is, its card under the Office and its cat marked. An agent the
+Office has no seat for is opened all the same. The address names it (`/agents?agent=<id>`), so the link can be kept.
 
 The list has two halves, switched at its top:
 
@@ -637,6 +656,10 @@ is written in the page. A page larger than 2 MB is not drawn, and a mission's re
 **The files of one reply are one set** (0.8.39). Pictures sent in one reply open together: the arrow keys, a button on
 each side and a swipe go to the next, and "4 / 8" says where you are. Under a reply with two files or more,
 **Download all** saves them as one `.zip`.
+
+**Two or more pictures and videos in one message are an album** (0.8.50): a grid of square tiles, four at most, the
+last one saying how many more there are ("+4"). A tile opens the set where it is, and a video plays there. One
+picture or one video alone is drawn as before, a video with its player in place.
 
 **Your chats are yours.** Each account sees its own: its conversations with each agent here, its private chats with the
 agents on Telegram, Discord and WhatsApp (by the person it is under People), the groups that person spoke in, and the

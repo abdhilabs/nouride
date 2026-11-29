@@ -466,7 +466,7 @@ export const DEFAULT_CONFIG: GlobalConfig = {
    * then one stack frame from the agent daemon.
    */
   nougate: {
-    // Off on every build, whichever edition carries it: switched on by the setup wizard's "Use Nougate", the LLM
+    // Off on every build, whichever edition carries it: switched on by the setup wizard's "Through Nougate", the LLM
     // Gateway page, or this key. An install that ran it on Router's default has the key written for it
     // (`boot/router-gateway.ts`).
     inProcess: false,

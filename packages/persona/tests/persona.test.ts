@@ -259,6 +259,18 @@ describe("parseAgentConfig", () => {
     expect(config.tools.enabled).toEqual([]);
   });
 
+  test("a pack a coding CLI answers loads with no provider named and none to default to; one it names, and any other pack, is held to the list", () => {
+    // A person with a subscription and no API key has no provider at all, and the pack of one who adds a provider later still names none.
+    const none = { ...DEFAULTS, provider: "", model: "" };
+    for (const knownProviders of [[], ["anthropic"]]) {
+      const loaded = parseAgentConfig("coder", { external: { cli: "claude-code" } }, { defaults: none, knownProviders, knownClis: ["claude-code"] });
+      expect([loaded.external?.cli, loaded.llm.provider, loaded.llm.model]).toEqual(["claude-code", "", ""]);
+    }
+    expect(() => parseAgentConfig("coder", { external: { cli: "claude-code" }, llm: { provider: "openroute" } }, { defaults: none, knownProviders: ["anthropic"], knownClis: ["claude-code"] })).toThrow(/provider "openroute" is not a configured profile/);
+    expect(() => parseAgentConfig("solo", {}, { defaults: none, knownProviders: [] })).toThrow(/provider "" is not a configured profile/);
+    expect(() => parseAgentConfig("solo", {}, { defaults: none, knownProviders: ["anthropic"] })).toThrow(/provider "" is not a configured profile/);
+  });
+
   test("rejects a provider that is not a configured profile", () => {
     // A profile name is only checkable against the daemon config, so the known list is passed
     // in — and a typo fails at load rather than on the agent's first message.

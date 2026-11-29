@@ -16,6 +16,7 @@ import { useConfirm } from "@/commons/components/ui/confirm";
 import { useSaved } from "@/commons/hooks/use-saved";
 import { McpServerForm } from "@/commons/components/mcp/McpServerForm";
 import { McpServerLogin } from "@/commons/components/mcp/McpServerLogin";
+import { McpServerFailure } from "@/commons/components/mcp/McpServerFailure";
 
 /** How an agent's chip says it is doing: on and up, on and waiting for a login, on and not up (yet), or off. */
 function agentState(agent: McpLibraryServer["agents"][number]): "connected" | "login" | "down" | "off" {
@@ -145,6 +146,7 @@ export function LibraryServerCard({ server, admin, onChanged }: { server: McpLib
               })}
             </div>
             {used.length === 0 ? <p className="text-xs text-base-content/65">On for no agent yet. Pick one above.</p> : null}
+            {used.filter((agent) => agentState(agent) === "down").map((agent) => <McpServerFailure key={agent.id} agent={agent.id} error={agent.error} />)}
           </div>
         </div>
       )}
@@ -162,6 +164,9 @@ function credentialLine(server: McpLibraryServer): string {
     return server.envSecrets.map((entry) => `${entry.name}${entry.set ? "" : " (not set)"}`).join(", ");
   }
   if (server.hasCredential) return "Saved: one for every agent";
+  // Headers that hold a key: said by header, as the variables are. Not "logs in", which they never do.
+  if (server.headerSecrets?.length) return server.headerSecrets.map((entry) => `${entry.name}${entry.set ? "" : " (not set)"}`).join(", ");
+  if (server.authHeader) return `${server.authHeader}: no key saved`;
   if (server.login) return "Its login: one for every agent, renewed by itself";
   return "None: logs in, or is called without one";
 }

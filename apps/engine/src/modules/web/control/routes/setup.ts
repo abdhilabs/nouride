@@ -148,7 +148,15 @@ export function registerSetupRoutes(control: ControlApp, deps: ControlDeps): voi
         return { external: { cli: external.cli, ...(typeof external.profile === "string" ? { profile: external.profile } : {}) } };
       })(),
     });
-    return result.ok ? c.json(result satisfies { ok: true; id: string; provider: string }) : c.json({ error: result.error, plain: "The agent was not made. Check what you entered, and try again." }, 400);
+    if (result.ok) return c.json(result satisfies { ok: true; id: string; provider: string });
+    // A refusal that is a mistake on the form is said as that mistake: under the one general sentence, a person with a
+    // mistyped id or a headline too long was left to look at every field.
+    if (result.why === "id") return c.json({ error: result.error, plain: "An agent's id is 2 to 32 characters: small letters, numbers and hyphens, starting with a letter." }, 400);
+    if (result.why === "reserved") return c.json({ error: result.error, plain: "That id is kept for Nouride itself. Pick another one." }, 400);
+    if (result.why === "taken") return c.json({ error: result.error, plain: "An agent with that id is already there. Pick another id." }, 400);
+    if (result.why === "model") return c.json({ error: result.error, plain: "Pick a model for this agent." }, 400);
+    if (result.why === "headline") return c.json({ error: result.error, plain: "The headline is one short line, 150 characters at most." }, 400);
+    return c.json({ error: result.error, plain: "The agent was not made. Check what you entered, and try again." }, 400);
   });
 }
 

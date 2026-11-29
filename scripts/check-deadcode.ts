@@ -69,6 +69,12 @@ export const TEST_ONLY_EXPORTS: Readonly<Record<string, Readonly<Record<string, 
   "apps/dashboard/src/commons/lib/live-edit.ts": {
     forgetLiveEdits: "the change waiting and the ones answered are module state; the mount harness clears them after each test",
   },
+  "apps/dashboard/src/commons/lib/shell-worker.ts": {
+    forgetNewBuild: "whether a new build waits on a reload is module state; the mount harness clears it after each test",
+  },
+  "apps/dashboard/src/shell-worker/worker.ts": {
+    shellWorker: "the service worker's body; the build reads this file as text and writes a call to it into dist/sw.js",
+  },
   "apps/dashboard/src/commons/lib/restart.ts": {
     forgetRestartPending: "the saves that wait for a restart are module state; the mount harness clears them after each test",
   },

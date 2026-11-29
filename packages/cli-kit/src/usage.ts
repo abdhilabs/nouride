@@ -77,7 +77,9 @@ ${BOLD}Setting one up${RESET} ${DIM}(a first run, or another machine, not this d
                                    --model picks the first provider's model. Unattended, with --yes:
                                    --provider anthropic|openai --base-url <url> --agent <id>
                                    --name <name> --prompt "<one line>" --headline "<one line>"
-                                   --config <file>
+                                   --config <file>. With no API key: --cli <id> makes the first
+                                   agent on that coding CLI (claude-code, codex, antigravity), on
+                                   your own subscription, and says how to install and sign it in.
   nouride service status           Which supervisor is keeping a daemon alive, if any
   nouride service install --user u Writes a unit file and PRINTS the privileged commands
                                    that activate it, and never runs them itself
@@ -143,10 +145,12 @@ ${BOLD}Talking to a running daemon${RESET}
   nouride agents                   List agents and their state
   nouride agents scan              The coding CLIs this box has: what each runs on, its versions, and what is out
   nouride agents login <id>        Sign an external agent's CLI in: run on the box, answered here a line at a time
-  nouride agents install <cli>     A coding CLI its maker installs with its own script (Antigravity, Cursor, Grok
-                                   Build), installed for every agent
+  nouride agents install <cli>     A built-in coding CLI, by its package or its maker's own script, installed by
+                                   the daemon for every agent, as the Models page's Install does
   nouride agents update <cli> [<version>]   A coding CLI to the newest version out, tested here or not, or to
-                                   <version>; installed as tools run installs, then checked before its agents work
+                                   <version>; run by the daemon as the Models page's Update, then checked
+  nouride agents uninstall <cli>   A coding CLI Nouride installed, taken off this server: the program only, its
+                                   accounts stay signed in; its agents cannot answer until it is installed again
   nouride acp [--agent <id>]       An agent in Zed or another ACP editor: the editor runs this, on this machine
   nouride agent <sleep|wake|reload> <id>    asleep, it takes no work until wake, a restart included
   nouride agent <enable|disable> <id>       written to config.toml, so it survives one

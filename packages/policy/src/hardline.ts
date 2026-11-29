@@ -1079,8 +1079,8 @@ export const HARDLINE_SUMMARY: { class: HardlineVerdict["class"]; what: string; 
   },
   {
     class: "shared-tools",
-    what: "A program installed or updated for every agent, as the daemon's user; asked under trusted too",
-    examples: ["nouride tools run -- npm i -g …", "nouride tools run -- pipx install …"],
+    what: "A program installed, updated or taken off for every agent, as the daemon's user; asked under trusted too",
+    examples: ["nouride tools run -- npm i -g …", "nouride tools run -- pipx install …", "nouride agents install|update|uninstall <cli>"],
   },
   {
     class: "system-packages",

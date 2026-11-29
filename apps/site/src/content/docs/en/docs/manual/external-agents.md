@@ -37,8 +37,10 @@ Nouride ships no CLI. Each installs with npm, as its adapter, which carries the 
 | Claude Code | `@agentclientprotocol/claude-agent-acp` | `claude-agent-acp` | Node 22 or later |
 | Codex | `@agentclientprotocol/codex-acp` | `codex-acp` | npm |
 
-Antigravity, Cursor CLI and Grok Build install with their makers' own scripts. **Set it up** on their cards asks the
-orchestrator, as it does for the two above; by hand it is one command, run as root runs `nouride tools run`:
+Antigravity, Cursor CLI and Grok Build install with their makers' own scripts. An admin installs any of the five from
+the dashboard (0.8.50): **Install** on the CLI's row of **Models → Coding CLIs**, or on the **Brain** tab of an agent
+that works in it, and the server runs it and says how it went. By hand it is one command, run as root runs
+`nouride tools run`:
 
 | CLI | Install | The command Nouride starts |
 |---|---|---|
@@ -66,11 +68,10 @@ not seen yet). Nouride does not check their versions against the npm registry, s
   An image from before 0.8.46 has no Node: there, `docker exec nouride nouride pkg install nodejs npm` first (kept
   across a recreate).
 
-Or ask the orchestrator in chat: it installs either for every agent, on an admin's yes (from 0.8.9, only an admin
-answers it, in a one-to-one chat too: the install runs as the daemon's user). The dashboard asks for you (0.8.19):
-where a CLI is not on the box, **Models → Coding CLIs** and an external agent's **Brain** tab have a button,
-**Ask Nouva to set it up** (your orchestrator's name), which opens the chat over the page with the request written
-out, for you to read and send.
+Or ask the orchestrator in chat: it installs any of them for every agent, on an admin's yes (only an admin answers it,
+in a one-to-one chat too: the install runs as the daemon's user). A CLI you added yourself has no **Install**: where a
+package manager installs it, its row has **Ask Nouva to set it up** (your orchestrator's name), which opens the chat
+over the page with the request written out, for you to read and send.
 
 `nouride agents scan` lists the CLIs the box has, each with the command Nouride starts and everything it runs on
 (0.8.38): Node, the adapter, the CLI the adapter carries, and the adapter's other packages, each with its version. The
@@ -80,22 +81,39 @@ version, with the rest under Details, and `/status` in a chat says it too. The a
 from the files installed, so asked "which Claude Code are you on?" it does not guess from another copy on the box.
 
 Each built-in CLI also says where its version stands against the newest out, which Nouride asks the npm registry once
-a day, and against the versions this Nouride was tested with: up to date, a newer version out, newer than this Nouride
-was tested with (it runs, with a warning), or older than it supports. A newer version is offered as soon as it is out,
-tested with this Nouride or not; one that was not says so beside the offer, and it is yours to take or leave. Where a
-newer CLI is out that no adapter carries yet, the badge reads **newest you can get**, with nothing to press. **Home**
-tells an admin when a CLI an agent works in has an update out. Each week Nouride's own CI installs each CLI's newest
-version and checks its handshake with no sign-in; a version that passes that and a real turn is named tested in the next
-release.
+a day, and against the oldest this Nouride supports: up to date, a newer version out, or older than it supports. A
+newer version is offered as soon as it is out, and it is yours to take or leave. Since 0.8.50 nothing is said of
+whether a version was tested with this Nouride: the newest one read **newer than tested**, in yellow, on an install
+that had just taken it. Where a newer CLI is out that no adapter carries yet, the badge reads **newest you can get**,
+with nothing to press. **Home** tells an admin when a CLI an agent works in has an update out. Each week Nouride's own
+CI installs each CLI's newest version and checks its handshake with no sign-in.
 
-**Update** there asks the orchestrator, in a message you send, to run `nouride agents update <cli>`. It waits until no
-turn runs in that CLI, and starts none in it meanwhile; installs the version on offer, the newest out, as
-`nouride tools run` installs; then starts the CLI again and checks its handshake for what Nouride uses: steering, and the
-modes its presets set. No prompt is sent for the check. A version that fails it stops only that CLI's agents, saying
-why, and the version before is offered back: **Ask … to put it back** on the agent's Brain tab, or
+**Update to** the version, in the same two places, has the server update it for an admin (0.8.50), after one question:
+that CLI's agents stop for a minute or two. From a terminal it is `nouride agents update <cli>`. It waits until no turn
+runs in that CLI, ten minutes at most, and starts none in it meanwhile; installs the version on offer, the newest out,
+as `nouride tools run` installs; then starts the CLI again and checks its handshake for what Nouride uses: steering, and
+the modes its presets set. No prompt is sent for the check. A version that fails it stops only that CLI's agents, saying
+why, and the version before is offered back: **Go back to** that version, where Update was, or
 `nouride agents update <cli> <version>`. After an update the models each agent offers are read again from the new
 version, at its next session. The CLIs' own updaters stay off, and an agent a CLI answers cannot run the update itself,
-since the update stops its own CLI: it asks the orchestrator, or tells you to.
+since the update stops its own CLI: it asks the orchestrator, or tells you to. An orchestrator on a coding CLI starts
+it itself (0.8.50): the update waits for its turn to end, and it is told how it went.
+
+What the installer printed is under the row's **Details**, with the version numbers, while it runs and for ten minutes
+after. It opens by itself when an install or an update did not finish.
+
+### Taking one off
+
+**Uninstall** on a CLI's row of **Models → Coding CLIs** takes the program off the server, for an admin (0.8.50); from a
+terminal, `nouride agents uninstall <cli>`. **Its accounts stay signed in.** A sign-in is kept by Nouride apart from the
+program (a token in its secret store, or the account's own folder), so installing the CLI again finds every account as
+it was. A maker may end a sign-in that goes unused for long; then it is **Sign in again**. To take a sign-in away,
+remove the account with its own bin, once no agent uses it.
+
+The agents that work in that CLI cannot answer until it is installed again, and the question before the uninstall
+names them. One in the middle of something finishes first, as before an update. A CLI that is on the server some other
+way (installed by whoever runs the server, or built into its image) has no **Uninstall**: Nouride removes only what it
+put there.
 
 ## Making one
 
@@ -103,6 +121,14 @@ since the update stops its own CLI: it asks the orchestrator, or tells you to.
 the CLIs the box has, then the **account** it answers with. Making an agent is an admin's to do; an operator sees
 New Agent disabled. From a terminal, `nouride agent external <id> <cli>` turns an agent that exists into an external
 one, and `nouride agent internal <id>` gives it back to its model.
+
+In the dashboard, **Answered by** at the top of an agent's **Model** or **Brain** tab says what answers it, and
+**Change** moves it, for an admin (0.8.50): from a model to a coding app, from one coding app to another, or back to a
+model. It is three steps. Which kind; then which one, where a coding app is installed and signed in on the spot as in
+the setup, or a provider and a model are picked; then what will change, before **Switch**. Its chats, memory, files
+and skills stay. What the coding app itself remembered of its sessions is not carried over. An agent made on a coding
+app alone has no model of its own, so moving it to a model asks for one, and where the install has no provider with a
+key it says so and links to **Models**. Its model and effort are changed on the tab itself, as before.
 
 Or ask the orchestrator in chat. It asks what the agent is for and who it is, installs the CLI if the box lacks it (on
 your yes), makes the agent, and sends you the link to its Brain tab: the sign-in is yours, there, never in the chat.
@@ -114,8 +140,12 @@ so and offers none; `nouride agents scan` says the same.
 
 ## Signing in
 
-An account is one sign-in of a CLI. **Models → Coding CLIs** lists each CLI's accounts, the agents on each, and
-whether they can answer. Every account is signed in there, once: **Add an account**, or **Sign in** on one already
+An account is one sign-in of a CLI. **Models → Coding CLIs** lists the CLIs, each a row that opens, one at a time
+(0.8.50): closed, a row says the CLI's version or that it is not set up, whether its accounts are signed in, and an
+update that is out; open, it has the CLI's accounts, the agents on each, and whether they can answer. A link from an
+agent's Brain tab or from Home opens the CLI it is about. **Ask Nouva about coding CLIs**, above the list, writes a
+general question to your orchestrator for you to send: what one is, and what an agent in one is for. Every account is
+signed in there, once: **Add an account**, or **Sign in** on one already
 there, runs the CLI's own sign-in on the box, and the page shows what it prints. An agent is then put on the account,
 on its **Brain** tab or when you make it, and answers with that sign-in. Agents on one account share its limits, a
 five-hour window included. Signing in, and saving an agent's Brain tab, are an admin's to do.
@@ -135,10 +165,11 @@ five-hour window included. Signing in, and saving an agent's Brain tab, are an a
 Every CLI but Claude Code keeps its sign-in in files rather than printing a token. Those files are kept in a folder of
 the account's, in Nouride's data folder where no agent reads, and written into an agent's own folder as its CLI
 starts. A CLI renews its sign-in now and then; after each of its turns, what it renewed is copied back to the account,
-so the next agent to start on it takes the newest. Two agents on one account working at the same moment can still
-renew it under each other, and one of them is then asked to sign in again: one account per agent avoids that. An agent
-that signed in by itself before (`nouride agents login <id>` in a terminal still does) keeps that sign-in until its
-account is signed in on the page.
+so the next agent to start on it takes the newest. Two agents on one account working at the same moment can renew it
+under each other. The one left with the older sign-in, refused as signed out, is started again on the account's newer
+one and its message sent again, once (0.8.50); it was asked to sign in again before. An agent that signed in by itself
+before (`nouride agents login <id>` in a terminal still does) keeps that sign-in until its account is signed in on the
+page.
 
 A CLI you add signs in with its own `login` words. If its browser sign-in ends on a page on the box that does not load
 from your machine, paste that page's address back, and Nouride opens it on the box.
@@ -150,6 +181,18 @@ limit** lists the accounts it goes on with, in order, picked from the ones signe
 the account it is on reaches a usage limit, Nouride starts its CLI on the next one and sends the message again, once.
 The conversation goes on: the CLI's session is kept in the agent's folder, and only the sign-in it starts with changes.
 The chat gets one line saying which account reached its limit, until when, and which one the agent goes on with.
+
+Every built-in CLI's agents move (0.8.50); Claude Code's alone did before. A limit is told in one of two ways:
+
+- **By the refused message.** Claude Code and Codex mark a message refused for the account's limit as that.
+- **By the account's use, asked at that moment.** Where a message is refused and nothing marks why, Nouride asks the
+  account's maker once how much of the account is used. A limit used up for the model the message ran on was the
+  reason, whatever the refusal said. This is how Antigravity, Cursor CLI and Grok Build move, and Codex too where its
+  refusal says nothing. Where the maker says nothing is left beyond that limit, the account is passed over until the
+  limit starts again; where it does not say, for an hour, as a plan may go on past its limit on credits.
+
+A move was seen on a real account at its limit for Claude Code. For the others it is held by tests on what each CLI
+really says; Cursor CLI and Grok Build are Experimental and have not answered on an account here yet.
 
 - A limit is often one model's alone, so it is kept per account and model: an account at its limit for one model still
   answers on another.
@@ -181,8 +224,8 @@ sent twice. It is off unless you switch it on, and offered only where the CLI sa
 used, a bar, and when it starts again. Nouride asks the account's maker for it at most every five minutes, the same
 question the CLI's own usage page asks, with the account's own sign-in, and between those reads takes what the CLI says
 while it works, where it says it, and says so. Where nothing says it, the account reads **How much of its plan is used
-is not known**. Where an agent's CLI renews its sign-in in its own folder (Codex, Cursor CLI, Grok Build, Antigravity,
-or Claude Code on an agent's own sign-in), each agent's is shown under its name.
+is not known**. An account signed in on this page is read once, with its own sign-in, for every agent on it
+(0.8.50). An agent that signed in by itself, in a terminal, has its own use shown under its name.
 
 | CLI | What is shown |
 |---|---|
@@ -190,11 +233,13 @@ or Claude Code on an agent's own sign-in), each agent's is shown under its name.
 | Codex | Its short and weekly limits, and whether credits are left beyond them |
 | Cursor CLI | The plan used this billing cycle, split into Auto and named models where Cursor splits it |
 | Grok Build | The plan's credits used this period, read from Grok Build while an agent on the account runs |
-| Antigravity | Not known: it says nothing of its use yet |
+| Antigravity | Each group of models' limits, weekly and five-hour where the group has one, as Antigravity's own usage command prints them; no model is called for it (0.8.50) |
 
 An account signed in once for its agents is passed over until a limit starts again, before a message is sent there to be
 refused, where its maker says that limit is used up and that no credits are left beyond it (Codex's credits, Claude's
-extra usage). A model's own limit passes it over for that model alone. Where the maker says credits are left, or says
+extra usage). A model's own limit passes it over for that model alone. Antigravity does not say whether Google's AI
+credits are left beyond a limit, so its account is passed over only once a message was refused there, an hour at a
+time. Where the maker says credits are left, or says
 nothing of them, the account is not passed over: it answered before, and still does. A later read that shows room again
 (credits bought, extra usage turned on, a limit that started again early) lets it answer at once.
 
@@ -216,8 +261,7 @@ profile = ["work", "second"]
 move_at = 90                        # optional: move on once 90% of a limit is used
 ```
 
-For a CLI whose sign-in is files, as Codex's is, nothing tells Nouride yet that an account is at its limit, so the list
-is not offered.
+A CLI you added yourself says nothing of a limit, so the list is not offered for it.
 
 Which accounts go in a list is yours to decide. A subscription is one person's, and its maker's terms say what it may
 be used for: moving between several people's accounts to get past their limits may break those terms.
@@ -255,13 +299,15 @@ Cursor CLI and Grok Build have no modes Nouride sets yet: they start in their ow
 CLI still asks before it acts, Nouride allows without asking you (Antigravity's `auto` still asks before what it cannot
 undo); on the other two presets it goes through Nouride's approvals.
 
-*Free in its folder* asks nothing, not before a push, a POST or `ssh` either. It is free only where each agent is its
-own user, a Linux service with the `nouride-run` helper, where the operating system keeps the CLI out of everything
-that is not its agent's. On Docker, on macOS or without the helper, the CLI is the daemon's user, which reads the
-database and the secret store, so there it asks as *Ask when risky* does, whatever the pack says; the Brain tab still
-shows the pack's choice. Where what it sends out matters, pick *Ask when risky*. A pack that names no preset gets *Free
-in its folder* where each agent is its own user, and *Ask when risky* elsewhere. A changed preset or model reaches a
-conversation already going at its next message.
+*Free in its folder* asks nothing, not before a push, a POST or `ssh` either. Where each agent is its own user, a Linux
+service with the `nouride-run` helper, the operating system keeps the CLI out of everything that is not its agent's,
+and that is what "its folder" means. On Docker, on macOS or without the helper, the CLI is the daemon's user, which
+reads the database and the secret store: nothing holds it to a folder there. Picked there, *Free in its folder* is
+free all the same since 0.8.50 (it asked as *Ask when risky* did before, whatever was picked), and the Brain tab says
+what that means on such a server: it can do anything Nouride can. Where what it sends out matters, or where people you
+do not know can reach the agent, pick *Ask when risky*. A pack that names no preset gets *Free in its folder* where
+each agent is its own user, and *Ask when risky* elsewhere. A changed preset or model reaches a conversation already
+going at its next message.
 
 Below them, folded, is Nouride's own model for the agent, with its fallbacks: the one that answers a message the CLI
 cannot.
@@ -310,7 +356,12 @@ While a turn runs, and only then, the CLI is lent Nouride's tools over MCP: `ask
 (`skill_create`, `skill_toggle`, `skill_improve`, `skill_search`, `skill_install`), `mcp_search`, `secret_save` and
 `attachment_read`, and the agent's own MCP servers from the library, their credentials staying in Nouride. It gets
 only those its agent's tool switches give it, and each call meets the same gate, approval level and audit as a model's.
-A call that arrives between turns is refused. Claude Code's claude.ai connectors, the Gmail, Drive and Docs tools a
+A call that arrives between turns is refused. Claude Code, Codex and Antigravity are lent them (Antigravity since
+0.8.50: it takes them without saying so when it starts, and an agent on it had none before); Cursor CLI and Grok Build
+where they say, when they start, that they take them. A coding app that asks before it calls a tool (its mode on
+**Ask when risky**) is answered by Nouride for these tools (0.8.50), since each call is decided by Nouride's own gate
+when it arrives; asked of you as well, it was one call asked about twice. On **Ask for everything** the app's
+question is still yours. Claude Code's claude.ai connectors, the Gmail, Drive and Docs tools a
 claude.ai sign-in brings, are switched off: they reached outside the gate.
 
 What each of those does for a CLI that it could not do itself:
@@ -331,8 +382,13 @@ What each of those does for a CLI that it could not do itself:
   for, and how many hand-offs a chain may run: a tag hands the work over where everyone sees it. In a DM it is told that
   `ask_agent` reaches them and a tag does not. Said once a conversation, and again when the room's agents change.
 
-`nouride`, `update` and `session_status` stay a Nouride agent's: the first two restart the daemon, and the CLI with it,
-mid-turn; the third reports the Nouride model's session, none of which is the CLI's.
+A helper started with `delegate` runs on the agent's own model, or, for an agent on a
+[subscription alone](#on-a-subscription-alone), through its coding CLI (0.8.50). `update` and `session_status` stay a Nouride agent's: the
+first restarts the daemon, and the CLI with it, mid-turn; the second reports the Nouride model's session, none of which
+is the CLI's. `nouride`, Nouride's own command line, is lent
+to one CLI agent alone: the orchestrator (0.8.50), so what you ask your orchestrator to do to the install it can do
+whatever answers as it. A restart or an update of Nouride it asks for waits for its turn to end, as for any agent;
+asked to do either at once it is refused, since that would stop its own CLI in the middle of the turn.
 
 ## What Nouride decides, and what the CLI decides
 
@@ -374,10 +430,50 @@ installed, Nouride checks its handshake (steering, the presets' modes; since 0.8
 spent a prompt). One that fails stops its agent, saying the version did not pass Nouride's check and which version to go
 back to, until you go back or update Nouride. The other agents go on.
 
-An external agent is never the orchestrator: Nouride's approval level, fixed list and tool switches do not reach its
-coding CLI's own commands, and the orchestrator is the agent anyone in a room reaches. A save that would make it one is
-put back, and a start that finds one named in `[daemon] orchestrator` runs with no orchestrator and says so. It answers in its own channel, in a room when
-addressed, and to `ask_agent`. A Nouride agent stays the one a message with no name reaches.
+An external agent can be the orchestrator (0.8.50), on a CLI Nouride can set to ask before a command: Claude Code,
+Codex or Antigravity. **Make orchestrator** on its page does it. The orchestrator is the agent anyone in a room
+reaches, and Nouride's approval level and fixed list do not read a coding CLI's own commands, so what its CLI asks
+only an admin can answer, in a one-to-one chat too. Each admin gets the question in their own chat. How much it asks
+is its own setting on its **Brain** tab, **Free in its folder** by default as for any agent on a coding CLI: on that
+setting it asks nothing, so pick **Ask when risky** for an orchestrator that people you do not know can reach. On a CLI Nouride
+cannot set to ask (Cursor CLI, Grok Build, one you added that names no modes) it is refused: a save that would put the
+orchestrator on one is put back, and a start that finds one named in `[daemon] orchestrator` runs with no
+orchestrator and says so.
+
+## On a subscription alone
+
+Nouride runs with no model provider at all (0.8.50): every agent on a coding CLI, signed in with a subscription you
+already pay for, and no API key. The [first-run setup](/en/docs/start/first-run/) offers it under the key form, as
+**Use a subscription you already have**, and `nouride setup --cli <id>` does the same from a terminal. The first agent
+is made on the CLI you pick, and it is the orchestrator.
+
+What your agents can do stays the same, and so does what Nouride does around them: with no provider, the model is
+the one the agent's coding CLI runs, the one you picked for it.
+
+- **The nightly memory pass, the learning of skills and the weekly review of the skill library** each ask the agent's
+  coding CLI, one prompt a question, in a session of its own, with none of Nouride's tools and every question of the
+  CLI's answered no.
+- **A helper started with `delegate`** runs through the same CLI as a turn of its own, in a session beside the chat's,
+  with the tools Nouride lends a helper and the same approvals.
+- **All of it is paid from the account's plan.** What the CLI says a prompt took is counted, toward the memory pass's
+  nightly limit and your daily caps; where a CLI says no number, Nouride's own estimate is, marked as one.
+- **Nothing answers while the CLI cannot.** Signed out, or at its plan's limit, the agent says what its CLI said and
+  answers again once the CLI can: the CLI is its only model. [Several accounts](#when-an-account-reaches-its-limit)
+  keep it answering past one plan's limit.
+
+**Models** says this where its list of providers is empty. A provider added there later is given to an agent under
+**Nouride's own model** on its **Brain** tab: that work then runs on it, and it answers when the CLI cannot.
+
+**One subscription answers everyone.** The orchestrator takes every message that names no agent, a group's and a
+room's among them, so whoever you let reach it is answered from the plan of the one account its CLI is signed in with,
+and counts against its limits. **Access** and **Models → Coding CLIs** say so while the orchestrator is on a coding
+CLI, with a link to the maker's terms: what a subscription may be used for is theirs to say, and worth reading before
+you pair a second person or add the bot to a group.
+
+**Codex, where its own sandbox cannot start.** Set to ask, Codex runs its commands in its own sandbox. On one virtual
+machine that sandbox did not start (`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`), and every command
+failed before Codex asked anything: an orchestrator on Codex set to ask had no working shell there. A container may
+behave the same. Claude Code as the orchestrator, set to ask, ran its commands on a Mac, each asked first.
 
 ## In a mission
 

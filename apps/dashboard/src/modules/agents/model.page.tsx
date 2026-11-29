@@ -18,6 +18,7 @@ import { AgentModelTiers } from "./components/AgentModelTiers";
 import { AgentFallbacks } from "./components/AgentFallbacks";
 import { AgentEffort } from "./components/AgentEffort";
 import { ExternalNote } from "./components/ExternalNote";
+import { NougateHidden } from "./components/NougateStanding";
 import { chatModels } from "@/commons/lib/model-kind";
 import { useWide } from "@/commons/hooks/use-wide";
 
@@ -108,6 +109,7 @@ export default function AgentModelPage({ agentId }: { agentId: string }) {
                   </option>
                 ))}
               </select>
+              <NougateHidden providers={providers.data?.providers ?? []} />
             </Field>
 
             <Field label="Model Name" hint="Search or enter model name accepted by this provider.">
@@ -185,7 +187,7 @@ export default function AgentModelPage({ agentId }: { agentId: string }) {
 
       {agent && <AgentModelTiers agent={agent} models={models} loading={modelList.isLoading} editable={editable} />}
 
-      {agent && <AgentFallbacks agent={agent} profiles={profiles.map((entry) => entry.name)} editable={editable} />}
+      {agent && <AgentFallbacks agent={agent} profiles={profiles.map((entry) => entry.name)} editable={editable} note={<NougateHidden providers={providers.data?.providers ?? []} />} />}
     </div>
   );
 }

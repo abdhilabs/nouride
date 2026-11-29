@@ -113,6 +113,33 @@ describe("into an agent's folder and back", () => {
     expect(readFileSync(join(nox, "auth.json"), "utf8")).toBe("token two, refreshed");
   });
 
+  test("two agents on one account at once: the one that renewed nothing does not write its older copy over what the other renewed", async () => {
+    signed(CODEX, "work", "auth.json", "token one");
+    const kuro = join(dir, "kuro-profile");
+    const nox = join(dir, "nox-profile");
+    const paths = await signIns.copyIn(CODEX, "work", "kuro", kuro);
+    await signIns.copyIn(CODEX, "work", "nox", nox);
+    const account = join(signInRoot(CODEX, signIns.home("codex", "work")), "auth.json");
+
+    // Nox's CLI renews the token mid-turn, and its turn ends first: the account holds the new one.
+    writeFileSync(join(nox, "auth.json"), "token two, renewed by nox");
+    expect(await signIns.copyBack(CODEX, "work", "nox", nox, paths)).toEqual(["auth.json"]);
+    // Kuro's turn ends after it, its CLI still on the token it was given, which its maker has replaced by now. It was
+    // different from the account's, and went over it: the next CLI to start on the account was signed out.
+    expect(await signIns.copyBack(CODEX, "work", "kuro", kuro, paths)).toEqual([]);
+    expect(readFileSync(account, "utf8")).toBe("token two, renewed by nox");
+
+    // Kuro started again takes the newer one, and what its CLI renews from there is the account's again.
+    await signIns.copyIn(CODEX, "work", "kuro", kuro);
+    expect(readFileSync(join(kuro, "auth.json"), "utf8")).toBe("token two, renewed by nox");
+    writeFileSync(join(kuro, "auth.json"), "token three, renewed by kuro");
+    expect(await signIns.copyBack(CODEX, "work", "kuro", kuro, paths)).toEqual(["auth.json"]);
+    expect(readFileSync(account, "utf8")).toBe("token three, renewed by kuro");
+    // Asked again with nothing changed since: nothing goes back, though Nox's own copy is the older one now.
+    expect(await signIns.copyBack(CODEX, "work", "nox", nox, paths)).toEqual([]);
+    expect(readFileSync(account, "utf8")).toBe("token three, renewed by kuro");
+  });
+
   test("only the files it copied in are read back: another file of the agent's never reaches the account", async () => {
     signed(CODEX, "work", "auth.json", "a");
     const profile = join(dir, "kuro-profile");

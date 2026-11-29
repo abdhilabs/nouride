@@ -4,7 +4,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ToastProvider } from "@/commons/components/ui/toast";
 import { reloadForNewBuild, tabStorage } from "@/commons/lib/new-build";
+import { whenSignedOut } from "@/commons/lib/api.client";
 import { connectRestart } from "@/commons/lib/restart";
+import { registerShellWorker } from "@/commons/lib/shell-worker";
 import { createAppRouter } from "./router";
 import "./styles/main.css";
 
@@ -19,6 +21,11 @@ const queryClient = new QueryClient({
   },
 });
 
+// A session that ended under an open page: who is signed in is asked again, once, and the gate takes it from there.
+whenSignedOut(() => {
+  if (queryClient.getQueryState(["me"])?.status === "success") void queryClient.invalidateQueries({ queryKey: ["me"] });
+});
+
 // A restart is followed back by one follower, which refetches this client and holds it while the daemon is away.
 connectRestart(queryClient);
 
@@ -29,6 +36,9 @@ const router = createAppRouter();
 window.addEventListener("vite:preloadError", (event) => {
   if (reloadForNewBuild(tabStorage(), () => window.location.reload())) event.preventDefault();
 });
+
+// The shell kept in this browser, so the next opening draws at once; a new build reloads into itself (`shell-worker.ts`).
+registerShellWorker();
 
 const rootElement = document.getElementById("root");
 if (!rootElement) throw new Error("#root not found");

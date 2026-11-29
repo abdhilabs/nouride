@@ -61,7 +61,7 @@ export async function readMcpLibrary(agentsDir: string): Promise<McpLibrary> {
   if (held?.path === path && held.text === text) return held.library;
   let library: McpLibrary;
   try {
-    library = { servers: parseMcpLibrary(text?.trim() ? parseToml<Record<string, unknown>>(text) : null) };
+    library = { servers: parseMcpLibraryText(text) };
   } catch (err) {
     library = { servers: [], error: err instanceof Error ? err.message : String(err) };
     // Once per change of the file, not once per agent that reads it.
@@ -69,6 +69,60 @@ export async function readMcpLibrary(agentsDir: string): Promise<McpLibrary> {
   }
   held = { path, text, library };
   return library;
+}
+
+/**
+ * The library's text as the servers it declares: what the daemon, `nouride config check` and every write read it with.
+ * A server's sub-table (`[servers.identity]`) written where no `[[servers]]` entry is above it is refused by its line
+ * and the server it is next to, rather than by what TOML makes of it: a table `servers`, or a table redefined.
+ */
+export function parseMcpLibraryText(text: string | null): McpServerConfig[] {
+  if (!text?.trim()) return [];
+  let raw: Record<string, unknown>;
+  try {
+    raw = parseToml<Record<string, unknown>>(text);
+  } catch (err) {
+    throw misplacedSubTable(text) ?? err;
+  }
+  if (raw.servers !== undefined && !Array.isArray(raw.servers)) {
+    const misplaced = misplacedSubTable(text);
+    if (misplaced) throw misplaced;
+  }
+  return parseMcpLibrary(raw);
+}
+
+const SERVER_ENTRY = /^\s*\[\[\s*servers\s*\]\]\s*(#.*)?$/;
+const SERVER_SUB_TABLE = /^\s*\[\s*servers\s*\.\s*([^\][]+?)\s*\]\s*(#.*)?$/;
+const ANY_HEADER = /^\s*\[/;
+const NAME_LINE = /^\s*name\s*=\s*(["'])(.*?)\1/;
+
+/** The first `[servers.<x>]` above every `[[servers]]` entry, said in the file's own terms; null when there is none. */
+function misplacedSubTable(text: string): ConfigError | null {
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i += 1) {
+    if (SERVER_ENTRY.test(lines[i]!)) return null;
+    const sub = SERVER_SUB_TABLE.exec(lines[i]!);
+    if (!sub) continue;
+    const block = `[servers.${sub[1]}]`;
+    const rule = `A ${block} block belongs to the [[servers]] entry right above it, so it must come after that server's [[servers]] entry and its keys.`;
+    const next = lines.findIndex((line, at) => at > i && SERVER_ENTRY.test(line));
+    if (next < 0) {
+      return new ConfigError(`agents/mcp.toml line ${i + 1}: ${block} belongs to no server: there is no [[servers]] entry above it. ${rule} Put it under the [[servers]] entry of the server it is for, or take it out.`);
+    }
+    const name = serverNameAt(lines, next);
+    const server = name ? `"${name}" (line ${next + 1})` : `the one at line ${next + 1}`;
+    return new ConfigError(`agents/mcp.toml line ${i + 1}: ${block} comes before every [[servers]] entry; the first is ${server}. ${rule} Move it below the keys of the server it is for.`);
+  }
+  return null;
+}
+
+/** The `name` of the `[[servers]]` entry whose header is at `header`, when written on a line of its own. */
+function serverNameAt(lines: readonly string[], header: number): string | undefined {
+  for (let at = header + 1; at < lines.length && !ANY_HEADER.test(lines[at]!); at += 1) {
+    const name = NAME_LINE.exec(lines[at]!);
+    if (name) return name[2];
+  }
+  return undefined;
 }
 
 export function parseMcpLibrary(raw: Record<string, unknown> | null): McpServerConfig[] {

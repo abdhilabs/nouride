@@ -36,11 +36,11 @@ function tool(name: string, run: (args: Record<string, unknown>, ctx: ToolContex
   } as unknown as Tool;
 }
 
-function setup(options: { envHeaders?: boolean } = {}) {
+function setup(options: { envHeaders?: boolean; unsaid?: boolean; rowSays?: boolean; asks?: "risky" | "all"; asksFor?: string } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "external-lent-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(privateWorkspace(dir, "coder"), { recursive: true });
-  const row: CliRow = { id: "fake", name: "Fake CLI", command: process.execPath, args: [FAKE], install: "it is a test", versionArgs: ["--version"], env: { FAKE_MODE: "mcp" }, instructionFile: "AGENTS.md", ...(options.envHeaders ? { mcpEnvHeaders: true } : {}) };
+  const row: CliRow = { id: "fake", name: "Fake CLI", command: process.execPath, args: [FAKE], install: "it is a test", versionArgs: ["--version"], env: { FAKE_MODE: "mcp", ...(options.unsaid ? { FAKE_MCP_UNSAID: "1" } : {}), ...(options.asks ? { FAKE_MCP_ASKS: options.asksFor ?? "notes" } : {}) }, instructionFile: "AGENTS.md", ...(options.envHeaders ? { mcpEnvHeaders: true } : {}), ...(options.rowSays ? { mcpHttp: true } : {}) };
   let server: HttpServer | undefined;
   const service = new ExternalAgents({
     rows: () => [row],
@@ -70,7 +70,7 @@ function setup(options: { envHeaders?: boolean } = {}) {
     blockedPatterns: [],
   } as unknown as AgentToolset;
   const asked: string[] = [];
-  const agent = { config: { id: "coder", displayName: "Coder", workspaceRoots: [], external: { cli: "fake" } }, dir } as unknown as LoadedAgent;
+  const agent = { config: { id: "coder", displayName: "Coder", workspaceRoots: [], external: { cli: "fake", ...(options.asks ? { permissions: options.asks } : {}) } }, dir } as unknown as LoadedAgent;
   const deps = {
     ...clockDeps,
     approvals: { available: true, canAsk: () => true, request: async (ask: { tool: string }) => (asked.push(ask.tool), { status: "approved", by: "555", decision: "allow-once" }) },
@@ -100,6 +100,35 @@ describe("Nouride's tools, lent to an external agent's CLI", () => {
     // The turn's first prompt opens with who is here (`situation.ts`), whose words are its own test.
     expect(result.text).toBe(`listed=notes notes=kept: ${untold(situationOf(req), undefined)}[telegram] Mira: hello\n\n${CLOCK}/false exec=exec is not one of the tools Nouride lends. Use your own/true`);
     expect(ran).toEqual([{ name: "notes", agentId: "coder", chatId: "555" }]);
+  });
+
+  test("a CLI whose handshake names no MCP transport is lent them on its row's word, and without it works with none", async () => {
+    // Antigravity's handshake says nothing of MCP, and it takes a server over HTTP all the same. Given none, an agent
+    // on it had no tool of Nouride's: asked for an automation, it answered that it had no way to make one.
+    const said = setup({ unsaid: true, rowSays: true });
+    expect((await said.runner.run(said.req)).text).toStartWith("listed=notes notes=kept: ");
+    expect(said.ran).toEqual([{ name: "notes", agentId: "coder", chatId: "555" }]);
+
+    const silent = setup({ unsaid: true });
+    expect((await silent.runner.run(silent.req)).text).toBe("no nouride server");
+    expect(silent.ran).toEqual([]);
+  });
+
+  test("the CLI's own question before a lent call is answered by Nouride, whose gate then asks as for any call; on Ask for everything it is the person's", async () => {
+    // On Ask when risky, a CLI that asks before an MCP call had the person asked twice for one call, or, with nobody
+    // there, left its read of the agents' list waiting five minutes and then failed it.
+    const risky = setup({ asks: "risky" });
+    expect((await risky.runner.run(risky.req)).text).toStartWith("listed=notes notes=kept: ");
+    expect(risky.asked).toEqual(["notes"]);
+
+    const all = setup({ asks: "all" });
+    expect((await all.runner.run(all.req)).text).toStartWith("listed=notes notes=kept: ");
+    expect(all.asked).toEqual(["fake:mcp_nouride_notes", "notes"]);
+
+    // A tool of that name the turn is not lent (the CLI has its own shell) is the CLI's question, the person's to answer.
+    const other = setup({ asks: "risky", asksFor: "exec" });
+    await other.runner.run(other.req);
+    expect(other.asked[0]).toBe("fake:mcp_nouride_exec");
   });
 
   test("between turns, from another address, or without its session's token, nothing runs", async () => {

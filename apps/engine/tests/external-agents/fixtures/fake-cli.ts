@@ -109,7 +109,8 @@ const server = new AcpServer({
     },
   },
   agentInfo: { name: "fake-cli", version: "9.9.9" },
-  mcpCapabilities: { http: true },
+  // `FAKE_MCP_UNSAID`: its handshake names no MCP transport, as one built-in CLI's does not.
+  mcpCapabilities: process.env.FAKE_MCP_UNSAID === "1" ? {} : { http: true },
   promptCapabilities: JSON.parse(process.env.FAKE_TAKES ?? "{}") as { image?: boolean; audio?: boolean },
   authMethods: (process.env.FAKE_AUTH_METHODS?.split(",") ?? []).map((id) => ({ id, name: id })),
   handlers: {
@@ -157,6 +158,10 @@ const server = new AcpServer({
     prompt: async ({ sessionId, prompt }, channel) => {
       if (closed.has(sessionId)) throw new Error(`Session not found: ${sessionId}`);
       if (mode === "mcp") {
+        if (!(await mayCallNouride(channel))) {
+          channel.update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "refused before the call" } });
+          return "end_turn";
+        }
         channel.update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: await useNouride(servers.get(sessionId) ?? [], text(prompt)) } });
         return "end_turn";
       }
@@ -325,6 +330,17 @@ function optionsOf(sessionId: string): SessionConfigOption[] {
 }
 
 /** What the CLI would do with Nouride's MCP server: list its tools, call two, and say what came back. */
+/** `FAKE_MCP_ASKS`: it asks before calling this tool of the server it was given, as a CLI on a mode that asks does. */
+async function mayCallNouride(channel: SessionChannel): Promise<boolean> {
+  const asks = process.env.FAKE_MCP_ASKS;
+  if (!asks) return true;
+  const asked = await channel.requestPermission({ toolCallId: "m1", title: `mcp_nouride_${asks}`, kind: "other", name: `mcp_nouride_${asks}`, rawInput: { text: "hello" } }, [
+    { optionId: "ok", name: "Allow", kind: "allow_once" },
+    { optionId: "no", name: "Reject", kind: "reject_once" },
+  ]);
+  return asked.outcome === "selected" && asked.optionId === "ok";
+}
+
 async function useNouride(given: McpServer[], prompt: string): Promise<string> {
   const server = given.find((entry) => entry.name === "nouride");
   if (!server || !("url" in server)) return "no nouride server";

@@ -171,7 +171,7 @@ export interface ToolRegistryOptions extends ToolsetDeps {
    * This install's own CLI: where to run it, and which binary. Absent means the tool is not offered
    * rather than offered and failing to find a daemon.
    */
-  nourideCli?: { installDir: string; command: string; changesSharedTools?: (agentId: string) => boolean };
+  nourideCli?: { installDir: string; command: string; changesSharedTools?: (agentId: string) => boolean; ownCli?: (agentId: string) => string | undefined };
   /**
    * Checking for a newer release, and taking it. Absent means the tool is not offered.
    *

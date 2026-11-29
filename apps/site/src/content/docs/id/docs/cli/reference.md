@@ -155,8 +155,9 @@ nouride chat [agent]              # chat interaktif, tanpa bot token
 nouride agents                    # daftar: waiting for you, working, asleep, atau idle
 nouride agents scan               # CLI coding untuk agent eksternal di box ini, dan apa saja yang dipakainya
 nouride agents login <id>         # login CLI agent eksternal: jalan di box, dijawab dari sini
-nouride agents install <cli>      # Antigravity, Cursor atau Grok Build, lewat installer pembuatnya, untuk semua agent
+nouride agents install <cli>      # CLI coding bawaan, lewat npm atau installer pembuatnya, untuk semua agent
 nouride agents update <cli> [<versi>]   # ke versi terbaru yang sudah rilis, atau ke <versi>
+nouride agents uninstall <cli>    # programnya dicopot; akun-akunnya tetap login
 nouride agent sleep <id>          # gak menerima kerjaan sampai wake, restart pun gak membangunkannya (pause juga bisa)
 nouride agent wake  <id>          # (resume juga bisa)
 nouride agent reload <id>
@@ -174,8 +175,10 @@ nouride acp [--agent <id>]        # agent di Zed atau editor ACP lain; editor ya
 perintah yang dijalankan Nouride dan, di bawahnya, semua yang dipakainya untuk jalan: Node, adapter ACP-nya, CLI yang
 dibawa adapter itu, dan paket-paket lain milik adapter (0.8.38). Di bawah tiap CLI bawaan dia bilang posisi versinya
 dibanding versi terbaru yang sudah rilis, yang dia tanyakan ke registry npm paling sering sehari sekali, dan dibanding
-versi-versi yang sudah dites dengan Nouride ini; versi baru ditawarkan baik sudah dites maupun belum, dan dia bilang
-yang mana. `nouride doctor` bilang hal yang sama. `agents update` tanpa versi meng-install yang ditawarkan. `agents login`
+versi paling lama yang didukung Nouride ini; versi baru ditawarkan begitu rilis. `nouride doctor` bilang hal yang sama. `agents update` tanpa versi meng-install yang ditawarkan. `agents install`,
+`agents update` dan `agents uninstall` dijalankan oleh server, sama seperti tombol di **Models → Coding CLIs** (0.8.50),
+dan perintahnya mencetak jalannya. `agents uninstall` mencopot CLI yang di-install Nouride, bukan yang ada di server
+lewat cara lain, dan diakhiri dengan menyebut agent yang gak bisa menjawab sampai CLI itu di-install lagi. `agents login`
 menjalankan login CLI di box, di profil milik agent itu sendiri, dan menampilkan di sini apa yang dicetaknya; baris yang
 kamu ketik jadi input berikutnya, dan Ctrl-D menghentikannya. `agent external` dan `agent internal` urusan admin,
 sama seperti login. `acp` dijalankan oleh editor, bukan diketik: dia bicara Agent Client Protocol lewat stdin dan
@@ -468,6 +471,13 @@ agent yang terkena, jadi tidak ada yang restart. `mcp add` tanpa flag mencetak s
 `--cwd`, `--sse`, `--header` (`nama=nilai` sekali per header server http, `nama=secret:<secret>` untuk yang disimpan
 di store; nama saja adalah tempat `--token` dikirim), `--env-secret`, `--per-agent` dan `--from`.
 
+`nouride mcp` cuma menampilkan **needs login** untuk server yang minta login OAuth (401 dengan challenge Bearer); untuk
+kegagalan lain, di bawah agent-nya dia mencetak jawaban server itu, lengkap dengan kodenya sendiri, atau apa yang kurang.
+Header `[servers.identity]` sebuah server cuma dikirim di `tools/call`, gak pernah di `initialize` atau `tools/list`,
+jadi server mencari tahu pengirimnya di tempat tool bekerja, bukan di middleware yang memeriksa setiap request; di
+`{accounts}` ID milik platform selalu paling depan (di WhatsApp ID tersembunyi, baru nomor telepon), jadi cocokkan
+dengan setiap entri yang dipisah koma. Sisanya ada di halaman [agent](/id/docs/architecture/agents/).
+
 Nouride juga bisa menjadi server MCP untuk tool lain (Claude Code, Cursor), menyajikan memori sebagai
 seseorang:
 
@@ -492,7 +502,8 @@ nouride config explain <path>     # mis. nouride config explain security.web.sea
 
 `check` keluar dengan 1 kalau pack agent yang aktif gak bisa dimuat (sejak 0.7.11): daemon tetap bisa
 start, tapi tanpa agent itu, jadi tiap pack disebut beserta alasannya. Pack yang dinonaktifkan dan gak bisa
-dimuat tetap disebut, tapi gak menggagalkan apa pun.
+dimuat tetap disebut, tapi gak menggagalkan apa pun. `check` juga keluar dengan 1 kalau `agents/mcp.toml` gak bisa
+dimuat, dibaca dengan loader yang sama dengan agent: semua agent bakal start tanpa server MCP-nya.
 
 ## Update
 

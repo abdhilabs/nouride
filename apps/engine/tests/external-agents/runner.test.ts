@@ -53,7 +53,7 @@ const row = (mode = "", efforts?: Record<string, string[]>): CliRow => ({
   instructionFile: "AGENTS.md",
 });
 
-function setup(options: { fetch?: typeof fetch; authenticateMs?: number; row?: Partial<CliRow>; heldQuietMs?: number; tokens?: Record<string, string>; external?: Record<string, unknown>; mode?: string; efforts?: Record<string, string[]>; effort?: string; answer?: ApprovalOutcome; permissions?: "folder" | "risky" | "all"; model?: string; persona?: Record<string, string>; onText?: (delta: string) => void; onPreamble?: ExecutorDeps["onPreamble"]; stopGraceMs?: number; profileInstruction?: boolean; quietMs?: number; commandsUnder?: (pid: number) => number; kept?: Record<string, string>; left?: { load(): Record<string, OwnChat>; save(left: Record<string, OwnChat>): void }; onAsk?: () => void } = {}) {
+function setup(options: { fetch?: typeof fetch; authenticateMs?: number; row?: Partial<CliRow>; heldQuietMs?: number; tokens?: Record<string, string>; external?: Record<string, unknown>; mode?: string; efforts?: Record<string, string[]>; effort?: string; answer?: ApprovalOutcome; permissions?: "folder" | "risky" | "all"; model?: string; persona?: Record<string, string>; onText?: (delta: string) => void; onPreamble?: ExecutorDeps["onPreamble"]; stopGraceMs?: number; profileInstruction?: boolean; quietMs?: number; commandsUnder?: (pid: number) => number; kept?: Record<string, string>; left?: { load(): Record<string, OwnChat>; save(left: Record<string, OwnChat>): void }; onAsk?: () => void; orchestrator?: string } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "external-runner-"));
   dirs.push(dir);
   // The agent's own folder, which boot makes for every agent.
@@ -77,6 +77,7 @@ function setup(options: { fetch?: typeof fetch; authenticateMs?: number; row?: P
     ...(options.left ? { leftRunning: options.left } : {}),
     ...(options.fetch ? { fetch: options.fetch } : {}),
     ...(options.authenticateMs !== undefined ? { authenticateMs: options.authenticateMs } : {}),
+    ...(options.orchestrator ? { orchestrator: () => options.orchestrator } : {}),
   });
   services.push(service);
   const asks: ApprovalAsk[] = [];
@@ -156,6 +157,22 @@ describe("a turn of an external agent", () => {
     expect(asks[0]).toMatchObject({ tool: "fake:Bash", params: { command: "git push" }, reason: "Fake CLI asks to run the command above", chatId: "555" });
   });
 
+  test("a helper's turn runs in a session of its own beside the chat's, let go when it ends; the chat's is kept", async () => {
+    const { runner, req, service, agent } = setup();
+    await runner.run(req("the chat's own"));
+    const cli = await service.connection(agent);
+    const chat = cli.sessionOf("telegram:coder|555");
+    expect(chat).toBeString();
+    await runner.run(req("the helper's brief", { cliSession: "helper|sub-1", helper: true }));
+    // Not the chat's session: its parent's prompt would be waiting in that one.
+    await eventually(() => cli.stderrTail.some((line) => line.startsWith("closed:")), 2_000, "the helper's session closed");
+    const closed = cli.stderrTail.filter((line) => line.startsWith("closed:")).map((line) => line.slice("closed:".length));
+    expect(closed).toHaveLength(1);
+    expect(closed[0]).not.toBe(chat);
+    expect(cli.sessionOf("helper|sub-1")).toBeUndefined();
+    expect(cli.sessionOf("telegram:coder|555")).toBe(chat);
+  });
+
   test("an update it sends that no reader can take is passed over: this turn and the next end as they should (0.8.1)", async () => {
     // A plan without its entries threw in the reader, which ended the reading of the CLI's stdout: the turn waited
     // forever, and the CLI died at its next write, failing another conversation's turn.
@@ -188,23 +205,54 @@ describe("a turn of an external agent", () => {
     expect(await stderrSaid(connection, (line) => line.startsWith("mode:") || line.startsWith("model:"), 2)).toEqual(["mode:yolo", "model:big"]);
   });
 
-  test("where agents are not their own users, a pack's Free in its folder asks as Ask when risky does (0.8.1)", async () => {
-    // There the CLI is the daemon's user, which reads the database and the secret store: run unasked, nothing held it.
-    // The Brain tab said it asked as Risky does; only a pack that named no preset got that.
-    const { service, runner, req } = setup({ permissions: "folder" });
+  test("where agents share the daemon's user, a pack that names no preset asks before what is risky, and one that picks Free in its folder is free", async () => {
+    // There the CLI is the daemon's user, which reads the database and the secret store, and nothing holds it to a
+    // folder: asking is the default. A person who picked Free was still asked, as if the choice had not been kept.
+    const unnamed = setup();
+    await unnamed.runner.run(unnamed.req("one"));
+    const asking = await unnamed.service.connection({ config: { id: "coder", external: { cli: "fake" } }, dir: "" } as unknown as LoadedAgent);
+    expect(await stderrSaid(asking, (line) => line.startsWith("mode:"), 1)).toEqual(["mode:default"]);
+    expect(unnamed.asks.map((ask) => ask.tool)).toEqual(["fake:Bash"]);
+    const { service, runner, req, asks } = setup({ permissions: "folder" });
     await runner.run(req("one"));
     const connection = await service.connection({ config: { id: "coder", external: { cli: "fake" } }, dir: "" } as unknown as LoadedAgent);
-    expect(await stderrSaid(connection, (line) => line.startsWith("mode:"), 1)).toEqual(["mode:default"]);
-    expect([service.preset("folder"), service.preset(), service.preset("all")]).toEqual(["risky", "risky", "all"]);
+    expect(await stderrSaid(connection, (line) => line.startsWith("mode:"), 1)).toEqual(["mode:yolo"]);
+    expect(asks).toEqual([]);
+    expect([service.sharesUser(), service.preset("folder"), service.preset(), service.preset("risky"), service.preset("all")]).toEqual([true, "folder", "risky", "risky", "all"]);
+    // Each its own user: Free in its folder where none is named.
     runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
-    expect([service.preset("folder"), service.preset(), service.preset("risky")]).toEqual(["folder", "folder", "risky"]);
+    expect([service.sharesUser(), service.preset("folder"), service.preset(), service.preset("risky")]).toEqual([false, "folder", "folder", "risky"]);
   });
 
-  test("nothing asks before it deletes only in `folder`, where it is its own user — what a mission's page says (0.8.8)", () => {
+  test("the orchestrator's CLI runs as its pack says, free in its folder by default, and what it asks is an admin's to answer", async () => {
+    // An orchestrator on a coding CLI is free in its folder as any agent on one is. It asked before every risky action
+    // whatever its pack said, and Free in its folder could not be picked for it.
+    runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
+    const free = setup({ permissions: "folder", orchestrator: "coder" });
+    await free.runner.run(free.req("push the fix"));
+    const freely = await free.service.connection({ config: { id: "coder", external: { cli: "fake" } }, dir: "" } as unknown as LoadedAgent);
+    expect(await stderrSaid(freely, (line) => line.startsWith("mode:"), 1)).toEqual(["mode:yolo"]);
+    expect(free.asks).toEqual([]);
+    expect([free.service.preset("folder"), free.service.preset(undefined), free.service.preset("risky"), free.service.preset("all")]).toEqual(["folder", "folder", "risky", "all"]);
+    expect(free.service.freeToDelete({ config: { id: "coder", external: { cli: "fake", permissions: "folder" } } } as unknown as LoadedAgent)).toBe(true);
+    // Set to ask, what it asks goes to an admin alone, and no approval level answers it.
+    const { service, runner, req, asks } = setup({ permissions: "risky", orchestrator: "coder" });
+    await runner.run(req("push the fix"));
+    const connection = await service.connection({ config: { id: "coder", external: { cli: "fake" } }, dir: "" } as unknown as LoadedAgent);
+    expect(await stderrSaid(connection, (line) => line.startsWith("mode:"), 1)).toEqual(["mode:default"]);
+    expect(asks.map((ask) => [ask.tool, ask.hardlineClass, ask.autoCoverable])).toEqual([["fake:Bash", "orchestrator-cli", false]]);
+    expect([service.asksAdmin("coder"), service.asksAdmin("other"), service.asksAdmin(undefined)]).toEqual([true, false, false]);
+    // Any other agent's questions are its chat's.
+    const other = setup({ permissions: "risky", orchestrator: "someone-else" });
+    await other.runner.run(other.req("push the fix"));
+    expect(other.asks.map((ask) => [ask.tool, ask.hardlineClass])).toEqual([["fake:Bash", undefined]]);
+  });
+
+  test("nothing asks before it deletes only in `folder` — what a mission's page says (0.8.8)", () => {
     const { service } = setup();
     const agent = (permissions?: "folder" | "risky" | "all", external = true) => ({ config: { id: "coder", ...(external ? { external: { cli: "fake", ...(permissions ? { permissions } : {}) } } : {}) } }) as unknown as LoadedAgent;
-    // The daemon's own user: `folder` asks as `risky` does.
-    expect(service.freeToDelete(agent("folder"))).toBe(false);
+    // The daemon's own user: free where it was picked, asking where no preset is named.
+    expect([agent("folder"), agent(), agent("risky")].map((one) => service.freeToDelete(one))).toEqual([true, false, false]);
     runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
     expect([agent("folder"), agent(), agent("risky"), agent("all")].map((one) => service.freeToDelete(one))).toEqual([true, true, false, false]);
     // An agent its own model answers, or none at all, is held by the approvals.
@@ -533,6 +581,21 @@ describe("a turn of an external agent", () => {
     expect(readFileSync(join(folder, "AGENTS.md"), "utf8")).toContain("The `work` tool shows your own missions, background jobs and approvals.");
   });
 
+  test("the orchestrator's instructions say it holds the `nouride` tool, where the turn holds it; no other agent's do", async () => {
+    // A CLI reads an MCP tool's description only once it looks the tool up: asked to add a connection, one that did
+    // not know it held the tool said it could not.
+    const admin = { definitions: [{ name: "nouride", description: "", parameters: {} }], get: () => undefined };
+    const told = (folder: string) => readFileSync(join(folder, "AGENTS.md"), "utf8").includes("You are the orchestrator, and hold the `nouride` tool");
+    const orchestrator = setup({ orchestrator: "coder" });
+    await orchestrator.runner.run(orchestrator.req("one"));
+    expect(told(orchestrator.folder)).toBe(false);
+    await orchestrator.runner.run(orchestrator.req("two", { toolset: admin } as unknown as Partial<TurnRequest>));
+    expect(told(orchestrator.folder)).toBe(true);
+    const other = setup({ orchestrator: "someone-else" });
+    await other.runner.run(other.req("one", { toolset: admin } as unknown as Partial<TurnRequest>));
+    expect(told(other.folder)).toBe(false);
+  });
+
   test("a preset or model changed between turns reaches the session already open (0.8.1)", async () => {
     // Set only when a session opened: a chat moved off "Free in its folder" kept running unasked.
     runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
@@ -584,6 +647,22 @@ describe("a turn of an external agent", () => {
     // The agent's own again once the chat chooses none.
     expect((await runner.run(req("three"))).answeredBy).toBe("Fake CLI · big");
     expect((usages as { model: string }[]).map((usage) => usage.model)).toEqual(["big", "small", "big"]);
+  });
+
+  test("the orchestrator's CLI is given the skill that needs `nouride`, which it is lent; another agent's CLI is not", async () => {
+    const copied = async (orchestrator: string) => {
+      const { service, folder } = setup({ orchestrator, row: { skillsDir: ".fake/skills" } });
+      const pool = join(folder, "..", "pool", "nouride");
+      mkdirSync(pool, { recursive: true });
+      writeFileSync(join(pool, "SKILL.md"), "---\nname: nouride\n---\nUse the nouride tool.\n");
+      const skilled = { config: { id: "coder", external: { cli: "fake" }, tools: { enabled: ["nouride"] } }, skills: [{ name: "nouride", description: "x", path: join(pool, "SKILL.md"), needsTools: ["nouride"] }] } as unknown as LoadedAgent;
+      // The CLI's profile folder, which its first start makes.
+      const profile = join(folder, ".cli", "fake", "default");
+      mkdirSync(profile, { recursive: true });
+      expect(await service.syncSkills(skilled, service.row("fake")!)).toEqual([]);
+      return existsSync(join(profile, ".fake", "skills", "nouride", "SKILL.md"));
+    };
+    expect([await copied("coder"), await copied("someone-else")]).toEqual([true, false]);
   });
 
   test("the idle sweep leaves a CLI whose turn is still opening its session (0.8.1)", async () => {
@@ -1188,6 +1267,34 @@ describe("an account at its limit, and the agent's next one", () => {
     expect(service.rotation.accountOf("coder")).toBe("first");
   });
 
+  test("a refusal its connector marks as nothing, where the account's maker then says a window is used up: sent again on the next account, the chat told; with room or credits left, it fails as it did", async () => {
+    const reads = { kind: "http" as const, method: "GET" as const, url: "https://maker.example.test/usage", token: [{ env: "FAKE_TOKEN" }], parse: (answer: unknown) => answer as CliUse };
+    const { limit: _limit, ...unmarked } = limited("tok-first");
+    const plan = (usedPercent: number, creditsLeft?: boolean): CliUse => ({ limits: [{ id: "plan", label: "Plan", windows: [{ usedPercent, minutes: 300, resetsAt: Date.now() + 2 * 3_600_000 + 60_000 }] }], ...(creditsLeft === undefined ? {} : { creditsLeft }) });
+    const run = async (atRefusal: CliUse, external: Record<string, unknown> = BOTH) => {
+      let reads1 = 0;
+      // The read beside the turn's start says room: only one asked at the refusal tells the window is used up.
+      const fetchUse = (async (_url: string, init: RequestInit) => {
+        if ((init.headers as Record<string, string>).authorization !== "Bearer tok-first") return new Response(JSON.stringify({ limits: [] }));
+        reads1 += 1;
+        return new Response(JSON.stringify(reads1 === 1 ? plan(40) : atRefusal));
+      }) as unknown as typeof fetch;
+      const { service, runner, req } = setup({ row: { ...unmarked, readUse: reads }, tokens: TOKENS, external, fetch: fetchUse });
+      const text = await runner.run(req("push the fix")).then((result) => result.text, (err: unknown) => `failed: ${(err as Error).message}`);
+      return { text, on: service.rotation.accountOf("coder"), reads: reads1 };
+    };
+    const moved = await run(plan(100, false));
+    expect(moved.text).toStartWith("_Account first reached its limit: for about 2 hours more. Coder goes on with second._\n\n");
+    expect(moved.text).toEndWith(`Mira: push the fix\n\n${CLOCK}`);
+    expect([moved.on, moved.reads]).toEqual(["second", 2]);
+    // Its maker does not say whether credits are left beyond the plan: held an hour, not to the plan's end.
+    expect((await run(plan(100))).text).toStartWith(NOTE);
+    // Room, or credits left: some other failure, said as it was, on the account it was on.
+    for (const use of [plan(60, false), plan(100, true)]) expect(await run(use)).toEqual({ text: "failed: Fake CLI refused the message: You have hit your limit.", on: "first", reads: 2 });
+    // The one account: nowhere to move, and nothing asked for it.
+    expect(await run(plan(100, false), { profile: "first" })).toEqual({ text: "failed: Fake CLI refused the message: You have hit your limit.", on: "first", reads: 0 });
+  });
+
   test("an account whose maker says a window of it is used up is left before a message is sent there, read beside a turn, never before it", async () => {
     const asked: string[] = [];
     const reads = { kind: "http" as const, method: "GET" as const, url: "https://maker.example.test/usage", token: [{ env: "FAKE_TOKEN" }], parse: (answer: unknown) => answer as CliUse };
@@ -1245,6 +1352,13 @@ describe("an account at its limit, and the agent's next one", () => {
     expect(fetched).toEqual(["Bearer tok-own"]);
     // An agent on its own sign-in has no account to move to: nothing is marked for anyone on the name "first".
     expect(service.rotation.limited("fake", "first", "default")).toBeNull();
+    // Nor is its account's use asked for when a message of its is refused: whatever a read there said would be taken
+    // for the account's, and hold off every other agent on that name.
+    const asked: unknown[] = [];
+    (service as unknown as { uses: { of: (...args: unknown[]) => Promise<unknown> } }).uses.of = async (...args) => (asked.push(args), { use: full, at: Date.now() });
+    service.rotation.started("coder", "first");
+    expect(await service.useNow(row, "coder")).toBeNull();
+    expect(asked).toHaveLength(0);
   });
 });
 

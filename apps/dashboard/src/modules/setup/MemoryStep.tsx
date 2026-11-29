@@ -44,6 +44,8 @@ export function MemoryStep() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["memory-settings"], queryFn: api.memorySettings });
+  // The same read the wizard's page makes, cached by its key.
+  const setup = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
   const [choice, setChoice] = useState<MemoryChoice>({ remember: true, at: "01:00", learn: true, shared: true });
   useEffect(() => {
     if (settings.data) setChoice((current) => ({ ...current, at: settings.data.passAt }));
@@ -94,7 +96,11 @@ export function MemoryStep() {
         )}
       </div>
 
-      <p className="text-base-content/65 text-xs">Uses your model once a night. You can change this any time in Dashboard → Memory.</p>
+      {/* Where the agents answer through a coding CLI and name no model, the pass is asked of the CLI and paid from its
+          plan. A daemon older than the field is read as before, by whether it has a provider. */}
+      <p className="text-base-content/65 text-xs" data-memory-cost>
+        {setup.data && (setup.data.nightlyOnCli || !setup.data.hasProvider) ? "Uses your coding app once a night, on your subscription." : "Uses your model once a night."} You can change this any time in Dashboard → Memory.
+      </p>
 
       {finish.error ? <ErrorNote error={finish.error} /> : null}
       <button type="button" className="btn btn-primary w-full rounded-xl" disabled={busy} onClick={() => finish.mutate(choice)}>

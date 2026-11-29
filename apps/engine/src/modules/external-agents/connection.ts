@@ -32,12 +32,20 @@ const STDERR_KEPT = 30;
 const AUTHENTICATE_MS = 15_000;
 
 /**
+ * That an agent's CLI is not on this server, with how it is put there: one sentence, wherever it is said from. One
+ * Nouride installs itself (its package, or its maker's script) is put there by a button, and the sentence names the
+ * page: said in a chat after an Uninstall, "npm i -g @agentclientprotocol/codex-acp" was a command for nobody there.
+ */
+export const notInstalled = (row: Pick<CliRow, "name" | "install" | "package" | "script">): string =>
+  row.package || row.script ? `${row.name} is not installed on this server. An admin can install it on the Models page, under Coding CLIs` : `${row.name} is not installed here: ${row.install}`;
+
+/**
  * Why an agent's CLI cannot answer, in words for wherever its status is shown: not installed, not signed in, or what
  * it said when it failed.
  */
 export function unavailableReason(row: CliRow, error: unknown, stderr: readonly string[]): string {
   const said = [error instanceof Error ? error.message : String(error ?? ""), ...stderr].join("\n");
-  if (/not found|No such file|ENOENT|exit(ed with)? code 127/i.test(said)) return `${row.name} is not installed here: ${row.install}`;
+  if (/not found|No such file|ENOENT|exit(ed with)? code 127/i.test(said)) return notInstalled(row);
   if (signedOut(row, error)) return `${row.name} is not signed in. Sign in on the agent's Brain tab`;
   const line = (error instanceof Error ? error.message : String(error)).split("\n")[0] ?? "";
   return `${row.name} did not start: ${line.slice(0, 200)}`;

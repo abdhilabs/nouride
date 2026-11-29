@@ -37,6 +37,22 @@ export function effortRefusedNote(refusal: { effort: string; model: string }): s
 }
 
 /**
+ * Where the note of a message's files begins in what is stored for it: every form it opens with (`describeStoredAttachments`,
+ * `describeForAnOpenAgent`, and the pictures carried from earlier, `turn-request.ts`), at the message's start or after a
+ * blank line.
+ */
+const FILE_NOTICE = /(?:^|\n\n)\[\d+ (?:file|image)\(s\) (?:came with this message|could not be retrieved|did not arrive|from earlier in this conversation)[\s\S]*$/;
+
+/**
+ * A stored message without the note of its files. That note is the one thing put after the person's words, so with
+ * a file sent they were no longer last: the dashboard could not tell a chat's first message from the turn it began,
+ * and drew it a second time with the note, this server's paths in it, as something the person had said.
+ */
+export function withoutFileNotice(text: string): string {
+  return text.replace(FILE_NOTICE, "");
+}
+
+/**
  * The user message for a turn: what was said, and what the room said before it.
  *
  * The case that needs the most care is the one with **no text at all**. `@Nouva` on its own is how a

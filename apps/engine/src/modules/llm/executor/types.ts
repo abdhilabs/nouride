@@ -165,6 +165,12 @@ export interface TurnRequest {
   senderAlso?: readonly string[];
   /** A `delegate` helper's turn — see `HarnessFacts.helper`. */
   helper?: boolean;
+  /**
+   * A conversation of the coding CLI's own for this turn, beside the chat's: a helper of an agent whose coding CLI is
+   * its only model runs through that CLI, in a session that is not the one its parent's prompt is waiting in. Let go
+   * when the turn ends. Absent: the chat's session (`external-agents/runner.ts`).
+   */
+  cliSession?: string;
   /** The daemon started this turn, not a person — see `PromptContext.systemEvent`. */
   systemEvent?: boolean;
   /** Started for what an external agent's CLI said by itself, between turns: its runner reads that, and prompts nothing (`own-words.ts`). */

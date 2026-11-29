@@ -7,6 +7,8 @@ import type { AgentDeleted, AgentDeletion, AgentPresets, AgentPublic } from "@no
 
 export const agentToolsApi = {
   agentPresets: () => request<AgentPresets>(`${control}/setup/presets`),
+  /** Operator: what this agent is called, in chats and here. Its id does not change. */
+  setAgentName: (id: string, name: string) => post<{ ok: true; name: string }>(`${control}/agents/${id}/name`, { name }),
   /** Operator: what this agent is for, said to its peers — the `Headline:` line of its IDENTITY.md. */
   setAgentHeadline: (id: string, headline: string) => post<{ ok: true; headline: string }>(`${control}/agents/${id}/headline`, { headline }),
   /** Admin only: a tool switched on is a capability granted. */

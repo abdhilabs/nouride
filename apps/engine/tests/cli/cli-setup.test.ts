@@ -18,7 +18,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { readTextFile, readTextFileIfExists, serveHttp, writeTextFileAtomic } from "@nouride/runtime";
 import { MuteableOutput } from "@nouride/runtime";
-import { agentIdAsked, setup } from "@/cli/setup.ts";
+import { BUILT_IN_CLIS } from "@nouride/acp";
+import { agentIdAsked, firstAgentClis, setup } from "@/cli/setup.ts";
 import { restartHint } from "@/service/hints.ts";
 
 let root: string;
@@ -35,6 +36,75 @@ afterEach(() => {
   process.chdir(cwd);
   rmSync(root, { recursive: true, force: true });
   process.exitCode = 0;
+});
+
+describe("nouride setup with no API key", () => {
+  // No supervisor's file on this machine, whatever machine the test runs on.
+  const none = () => ({ systemd: join(root, "no-unit"), launchd: join(root, "no-plist"), container: join(root, "no-dockerenv") });
+  const said = async (flags: string[]): Promise<string> => {
+    let out = "";
+    const original = process.stdout.write.bind(process.stdout);
+    (process.stdout as unknown as { write: unknown }).write = (chunk: unknown) => ((out += String(chunk)), true);
+    try {
+      await setup(flags, none());
+    } finally {
+      (process.stdout as unknown as { write: unknown }).write = original;
+    }
+    return out.replace(/\u001b\[[0-9;]*m/g, "");
+  };
+  const pack = (id: string) => readTextFileIfExists(join(root, ".nouride", "agents", id, "config.toml"));
+
+  test("--cli makes the first agent on that coding CLI, the orchestrator, with no provider asked for, and says the two commands left", async () => {
+    // A person with a subscription and no API key had no answer to give the first question.
+    const out = await said(["--yes", "--cli", "claude-code"]);
+    expect(process.exitCode).toBeFalsy();
+    const written = (await pack("nourider")) ?? "";
+    expect([written.includes('[external]\ncli = "claude-code"'), written.includes("[llm]")]).toEqual([true, false]);
+    const config = await readTextFile(join(root, ".nouride", "config.toml"));
+    expect([config.includes('orchestrator = "nourider"'), config.includes("[providers")]).toEqual([true, false]);
+    expect(out).toContain("✓ agent nourider (answered by Claude Code, on your own subscription)");
+    expect(out).not.toContain("probing");
+    // In the order they are run: Nouride first, then the CLI, then its sign-in.
+    const next = out.slice(out.indexOf("next:"));
+    expect(next.indexOf("nouride start")).toBeGreaterThan(-1);
+    expect(next).toContain("nouride agents install claude-code   # once Nouride runs, where Claude Code is not on this machine yet");
+    expect(next).toContain("nouride agents login nourider   # sign in with your own subscription: it prints a link to open");
+    expect(next.indexOf("nouride agents install")).toBeGreaterThan(next.indexOf("nouride start"));
+    expect(next.indexOf("nouride agents login")).toBeGreaterThan(next.indexOf("nouride agents install"));
+    // `nouride chat` is not next: nothing answers until the CLI is signed in.
+    expect(next).not.toContain("nouride chat");
+  });
+
+  test("with the agent's own id and name, on another of the CLIs offered", async () => {
+    const out = await said(["--yes", "--cli", "codex", "--agent", "kuro", "--name", "Kuro"]);
+    expect(process.exitCode).toBeFalsy();
+    expect((await pack("kuro")) ?? "").toContain('[external]\ncli = "codex"');
+    expect(out).toContain("nouride agents login kuro");
+  });
+
+  test("a coding CLI the first agent cannot be on is refused, saying which can, and nothing is written", async () => {
+    // Cursor CLI is marked Experimental and has no mode Nouride can set: the first agent is the orchestrator.
+    for (const named of ["cursor", "no-such-cli"]) {
+      const out = await said(["--yes", "--cli", named]);
+      expect(process.exitCode).toBe(1);
+      expect(out).toContain(`✗ coding cli must be one of claude-code, codex, antigravity, got "${named}"`);
+      expect(await pack("nourider")).toBeNull();
+      process.exitCode = 0;
+    }
+    expect(firstAgentClis(BUILT_IN_CLIS).map((row) => row.id)).toEqual(["claude-code", "codex", "antigravity"]);
+    // Each half of the rule by itself: one not tried yet though it could ask, and a person's own that names no mode.
+    const asks = { modes: { risky: "ask" } };
+    const rows = [{ id: "tried", name: "Tried", ...asks }, { id: "new", name: "New", experimental: true, ...asks }, { id: "mine", name: "Mine" }] as never;
+    expect(firstAgentClis(rows).map((row) => row.id)).toEqual(["tried"]);
+  });
+
+  test("a provider named beside it wins, as a key was given: the flag for a CLI is for an install with none", async () => {
+    const out = await said(["--yes", "--provider", "openai", "--cli", "claude-code"]);
+    // No key was given for the provider it named: refused, and no agent made on the CLI behind its back.
+    expect(process.exitCode).toBe(1);
+    expect(out).toContain("an api key is required");
+    expect(await pack("nourider")).toBeNull();
+  });
 });
 
 describe("nouride setup", () => {

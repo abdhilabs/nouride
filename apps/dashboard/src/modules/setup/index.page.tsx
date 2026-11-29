@@ -4,17 +4,17 @@
  * ambient background blur, interactive probe tests, and tactile buttons.
  */
 
-import { HeadlineField } from "@/commons/components/ui/HeadlineField";
 import { SetupImport } from "@/commons/components/transfer/SetupImport";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, Loader2, Sparkles } from "lucide-react";
-import { Combobox } from "@/commons/components/ui/Combobox";
-import { useWide } from "@/commons/hooks/use-wide";
+import { useEffect, useState } from "react";
+import { useNavigate } from "@tanstack/react-router";
+import { useTopOnChange } from "@/commons/hooks/use-top-on-change";
+import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import { api } from "@/commons/lib/api";
-import type { SetupState } from "@nouride/wire";
-import { gatewayMount } from "@/commons/lib/bundled-gateway";
-import { GatewayOffer, GatewayStep } from "./GatewayStep";
+import type { CliAccountsView, SetupState } from "@nouride/wire";
+import type { ChosenCli } from "@/commons/components/agents/CliWay";
+import { SubscriptionOffer, SubscriptionStep } from "./SubscriptionStep";
+import { AgentStep } from "./AgentStep";
 import { MemoryStep } from "./MemoryStep";
 import { Mascot } from "@/commons/components/brand/Mascot";
 import { KeyHints } from "@/commons/components/providers/KeyHints";
@@ -35,9 +35,60 @@ const PRESETS: Record<string, { label: string; baseUrl: string; hint: string }> 
   },
 };
 
-export default function SetupPage() {
+/**
+ * Which step the setup is at. A provider first, then the agent, then how it remembers. A coding CLI chosen and signed
+ * in stands in for the provider (`CliWay`): kept here while the agent is made, and read back from an install that is
+ * set up with no provider, which only an agent on a coding CLI makes so.
+ */
+export function setupStep(state: Pick<SetupState, "hasProvider" | "hasAgent" | "complete"> | undefined, cli: ChosenCli | null, held = false): 1 | 2 | 3 {
+  // Held at the first step while the person is in the subscription step and has not gone on from it: Nougate turned on
+  // there has profiles whose key resolves at once, so the server says a provider is there before any account is
+  // signed in, and the wizard went on to the agent with no model to offer.
+  if (held && !state?.hasAgent) return 1;
+  const onCli = cli !== null || (state?.hasAgent === true && state.complete && !state.hasProvider);
+  if (!state?.hasProvider && !onCli) return 1;
+  return state?.hasAgent ? 3 : 2;
+}
+
+/**
+ * Where a person is in the setup beyond what the server knows, kept in the page's address so a reload comes back to it:
+ * the subscription step and the way picked there, and the coding app they went on with. It was the page's own state: a
+ * reload on the agent step, by a person who had installed a coding app and signed it in, drew the key form again with
+ * nothing saying the app was there.
+ */
+export interface SetupPlace {
+  via?: "subscription";
+  way?: "cli" | "gateway";
+  app?: string;
+  account?: string;
+}
+
+/** The coding app the address names, where the server has it and that account of it is signed in; null where it is not. */
+export function keptCli(place: SetupPlace, clis: readonly CliAccountsView[] | undefined): ChosenCli | null {
+  const cli = clis?.find((one) => one.id === place.app && one.installed);
+  const account = place.account ?? "default";
+  return cli?.accounts.some((one) => one.name === account && one.signedIn === true) ? { cli: cli.id, name: cli.name, account } : null;
+}
+
+export default function SetupPage({ place = {} }: { place?: SetupPlace }) {
   const { data: state } = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
-  const step = !state?.hasProvider ? 1 : !state.hasAgent ? 2 : 3;
+  const navigate = useNavigate();
+  const at = (next: SetupPlace) => void navigate({ to: "/setup", search: next, replace: true });
+  // The coding app gone on with is the address's, read against the server: the same list the step itself reads.
+  const accounts = useQuery({ queryKey: ["cli-accounts"], queryFn: () => api.cliAccounts(), retry: false, enabled: place.app !== undefined });
+  const cli = keptCli(place, accounts.data?.clis);
+  const reading = place.app !== undefined && accounts.isPending;
+  const [held, setHeld] = useState(place.via === "subscription");
+  const step = setupStep(state, cli, held);
+  // An app the address names that is not signed in any more: back at its step, where it is signed in again.
+  const gone = place.app !== undefined && !accounts.isPending && cli === null && state?.hasAgent === false;
+  useEffect(() => {
+    if (!gone) return;
+    setHeld(true);
+    void navigate({ to: "/setup", search: { via: "subscription", way: "cli" }, replace: true });
+  }, [gone, navigate]);
+  // The setup scrolls the window: a step reached from the foot of the one before it is read from its top.
+  useTopOnChange("window", String(step));
 
   return (
     <div className="relative min-h-dvh py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] px-4 flex flex-col items-center justify-center selection:bg-primary/20 overflow-clip">
@@ -72,30 +123,52 @@ export default function SetupPage() {
           </div>
         </div>
 
-        {step === 1 ? <ProviderStep /> : step === 2 ? <AgentStep /> : <MemoryStep />}
+        {reading ? (
+          <p className="text-center text-sm text-base-content/65" data-setup-reading>Looking at your coding apps…</p>
+        ) : step === 1 ? (
+          <ProviderStep
+            place={place}
+            onPlace={at}
+            onCli={(chosen) => {
+              setHeld(false);
+              at({ app: chosen.cli, ...(chosen.account === "default" ? {} : { account: chosen.account }) });
+            }}
+            onHold={setHeld}
+          />
+        ) : step === 2 ? (
+          // Change leads back to where the app was picked, not to the key form.
+          <AgentStep cli={cli} onBack={() => { setHeld(true); at({ via: "subscription", way: "cli" }); }} />
+        ) : (
+          <MemoryStep />
+        )}
         {/* For a new install that is a move: the other machine's file, in place of every step here. */}
-        {step === 1 ? <SetupImport /> : null}
+        {step === 1 && !reading ? <SetupImport /> : null}
       </div>
     </div>
   );
 }
 
 /**
- * An API key first, as it always was — and on a build carrying the LLM gateway, a second way under it
- * that needs none (`GatewayStep.tsx`).
+ * An API key first, as it always was, and under it one other way in that needs none: a subscription the person already
+ * pays for, through a coding CLI or, on a build carrying it, the LLM gateway (`SubscriptionStep.tsx`).
  */
-function ProviderStep() {
+function ProviderStep({ place, onPlace, onCli, onHold }: { place: SetupPlace; onPlace: (next: SetupPlace) => void; onCli: (chosen: ChosenCli) => void; onHold: (held: boolean) => void }) {
   // Its own read of the same query, not a prop: this is cached by key, so it costs nothing, and
   // threading a field through one component to reach one button is how props start meaning nothing.
   const { data: state } = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
-  // Running, not merely carried: "Use Nougate" turns it on before it comes here (`GatewayOffer`).
-  const mount = gatewayMount(state);
-  const [viaGateway, setViaGateway] = useState(false);
-  if (viaGateway && mount) return <GatewayStep mount={mount} onBack={() => setViaGateway(false)} />;
-  return <KeyForm state={state} onUseGateway={() => setViaGateway(true)} />;
+  const viaSubscription = place.via === "subscription";
+  // The key form and the subscription are two pages of this step: the card that leads to the second is at the foot of the first.
+  useTopOnChange("window", viaSubscription ? "subscription" : "key");
+  // The step is held from the moment the subscription's is opened until the person goes on: with an account signed
+  // in to Nougate, a coding app signed in, or a key saved on the form they came back to. Gone on through Nougate, the
+  // address lets the subscription step go: a reload on the agent step then drew the subscription step again.
+  if (viaSubscription) {
+    return <SubscriptionStep state={state} picked={place.way ?? null} onPick={(way) => onPlace({ via: "subscription", way })} onBack={() => onPlace({})} onReady={onCli} onConnected={() => { onHold(false); onPlace({}); }} />;
+  }
+  return <KeyForm state={state} onSaved={() => onHold(false)} onUseSubscription={() => { onHold(true); onPlace({ via: "subscription" }); }} />;
 }
 
-function KeyForm({ state, onUseGateway }: { state: SetupState | undefined; onUseGateway: () => void }) {
+function KeyForm({ state, onSaved, onUseSubscription }: { state: SetupState | undefined; onSaved: () => void; onUseSubscription: () => void }) {
   const draft = useProviderDraft({ name: "openai", kind: "openai", baseUrl: PRESETS.openai?.baseUrl ?? "" });
   const { kind, name, setName, baseUrl, setBaseUrl } = draft;
   const [apiKey, setApiKey] = useState("");
@@ -125,6 +198,7 @@ function KeyForm({ state, onUseGateway }: { state: SetupState | undefined; onUse
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["setup"] });
+      onSaved();
     },
   });
 
@@ -265,176 +339,7 @@ function KeyForm({ state, onUseGateway }: { state: SetupState | undefined; onUse
         </div>
       </form>
 
-      <GatewayOffer state={state} onUse={onUseGateway} />
+      <SubscriptionOffer state={state} onUse={onUseSubscription} />
     </div>
   );
 }
-
-function AgentStep() {
-  // The model's list as the field takes the focus: it starts empty, and nobody making their first agent knows a
-  // model's name to type. Not on a phone, where the keyboard that focus brings up moves the list under the finger.
-  const wide = useWide();
-  const queryClient = useQueryClient();
-  const cachedModels = queryClient.getQueryData<string[]>(["models"]);
-
-  const { data: fetched, isLoading: modelsLoading } = useQuery({
-    queryKey: ["models"],
-    queryFn: async () => {
-      const result = await api.setupModels();
-      return result.models;
-    },
-    enabled: !cachedModels?.length,
-    staleTime: Infinity,
-  });
-
-  const models = cachedModels?.length ? cachedModels : fetched ?? [];
-
-  // The first agent is a Nourider named Nourider, as `nouride setup` makes it (`FIRST_AGENT`).
-  const [id, setId] = useState("nourider");
-  const [displayName, setDisplayName] = useState("Nourider");
-  // Empty until the person types: the first model on the list was chosen for them, and rarely the one they wanted.
-  const [model, setModel] = useState("");
-  const [systemPrompt, setSystemPrompt] = useState("");
-  const [headline, setHeadline] = useState("");
-  const presets = useQuery({ queryKey: ["agent-presets"], queryFn: api.agentPresets, staleTime: 5 * 60 * 1000, retry: false });
-  /**
-   * The Nourider's headline and SOUL.md, filled in once they arrive, for the person to keep or change, as the New Agent form
-   * fills a Nourider's. It had "My First Agent" and a generic prompt of its own. Once: a refetch never refills a field the
-   * person emptied. Left empty when the presets do not come, the daemon writes the Nourider's (`service.ts`).
-   */
-  const filled = useRef(false);
-  useEffect(() => {
-    const first = presets.data?.presets.find((option) => option.id === "nourider");
-    if (!first || filled.current) return;
-    filled.current = true;
-    setHeadline((current) => current || (first.headline ?? ""));
-    setSystemPrompt((current) => current || (first.soul ?? ""));
-  }, [presets.data]);
-  const create = useMutation({
-    mutationFn: () =>
-      api.createAgent({
-        id,
-        display_name: displayName,
-        system_prompt: systemPrompt,
-        model,
-        preset: "nourider",
-        ...(headline.trim() ? { headline: headline.trim() } : {}),
-      }),
-    // On to the memory step: the setup state now says there is an agent.
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["setup"] });
-    },
-  });
-
-  return (
-    <div className="rounded-[22px] border border-base-content/[0.08] bg-base-100 p-6 sm:p-8 shadow-soft space-y-5">
-      <form
-        className="space-y-5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          create.mutate();
-        }}
-      >
-        <div className="flex items-center gap-2 text-success text-xs font-semibold">
-          <Check size={16} />
-          <span>Provider connected. Now customize your agent.</span>
-        </div>
-
-        <div>
-          <h2 className="text-lg font-bold tracking-tight text-base-content">Create your first agent</h2>
-          {/* No switches: the first agent is always a Nourider (`presets.ts`), and tools can be changed on
-              its page later. What it may do is said in one line rather than asked. */}
-          <p className="text-base-content/65 text-sm mt-0.5">
-            It can handle anything you ask, and checks with you before anything risky. Your other agents can turn to it too.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <label className="block space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-base-content/70 font-mono">Display Name</span>
-            <input
-              className="input w-full rounded-xl text-sm"
-              value={displayName}
-              onChange={(e) => {
-                setDisplayName(e.target.value);
-                setId(
-                  e.target.value
-                    .toLowerCase()
-                    .replace(/[^a-z0-9-]+/g, "-")
-                    .replace(/^-+|-+$/g, "")
-                    .slice(0, 32),
-                );
-              }}
-              required
-            />
-          </label>
-
-          <label className="block space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-base-content/70 font-mono">Agent ID</span>
-            <input
-              className="input w-full font-mono text-sm rounded-xl"
-              value={id}
-              onChange={(e) => setId(e.target.value)}
-              required
-            />
-          </label>
-        </div>
-
-        {/* A div rather than a `label` like its neighbours: the suggestion rows are buttons, and a
-            wrapping label forwards every click inside it to the input it names. */}
-        <div className="space-y-1">
-          <label
-            htmlFor="setup-model"
-            className="block text-[11px] font-bold uppercase tracking-wider text-base-content/70 font-mono"
-          >
-            Model Name
-          </label>
-          <Combobox
-            id="setup-model"
-            options={models}
-            loading={modelsLoading}
-            value={model}
-            onChange={setModel}
-            required
-            listOnFocus={wide}
-            listOnPress={wide}
-          />
-        </div>
-
-        <div className="space-y-1">
-          <label htmlFor="setup-headline" className="block text-[11px] font-bold uppercase tracking-wider text-base-content/70 font-mono">
-            Headline
-          </label>
-          <HeadlineField value={headline} onChange={setHeadline} placeholder={presets.data?.presets.find((option) => option.id === "nourider")?.headline ?? "What to bring this agent"} id="setup-headline" />
-        </div>
-
-        <label className="block space-y-1">
-          <span className="text-[11px] font-bold uppercase tracking-wider text-base-content/70 font-mono">Personality and instructions</span>
-          <textarea
-            className="textarea h-40 w-full font-mono text-sm rounded-xl leading-relaxed"
-            value={systemPrompt}
-            onChange={(e) => setSystemPrompt(e.target.value)}
-          />
-          <span className="block text-xs text-base-content/65">The Nourider's own personality, filled in. Change it now or any time on its Files tab.</span>
-        </label>
-
-        {create.isError && (
-          <div className="alert alert-error bg-error/10 border border-error/30 text-error text-xs rounded-xl p-3 flex items-center gap-2">
-            <AlertTriangle size={15} className="shrink-0" />
-            <span>{(create.error as Error).message}</span>
-          </div>
-        )}
-
-        <button
-          type="submit"
-          className="btn btn-primary w-full rounded-xl gap-2 shadow-md shadow-primary/25 font-semibold active:scale-95 transition-all text-sm"
-          disabled={create.isPending}
-        >
-          {create.isPending ? <Loader2 size={16} className="animate-spin" /> : <Sparkles size={16} />}
-          Complete Setup & Enter Dashboard
-        </button>
-      </form>
-    </div>
-  );
-}
-

@@ -57,6 +57,7 @@ import { alertOnFallback } from "@/modules/pipeline/fallback-alert.ts";
 import { fallbacksFor } from "@/modules/llm/fallbacks.ts";
 import { askDone, keepDone } from "./work-done.ts";
 import { shownIn, shownReport } from "./peer-shown.ts";
+import { providerOf } from "@/modules/llm/providers.ts";
 
 const log = createLogger("pipeline.peer-turn");
 
@@ -320,7 +321,7 @@ export function startPeerTurn(ctx: TurnContext, request: PeerTurnRequest, option
       const result = await ctx.inLane(request.ctx.turnId ?? request.ctx.sessionId, () => executor.run({
         signal: controller.signal,
         agent: peer,
-        provider: ctx.deps.providers.get(peer.config.llm.provider),
+        provider: providerOf(ctx.deps.providers, peer),
         ...fallbacksFor(peer, ctx.deps.providers),
         ...(model !== peer.config.llm.model ? { model } : {}),
         toolset: withoutAskAgent,

@@ -492,9 +492,9 @@ admin and where `[dashboard] public_url` is set
 
 Several files that belong together, the slides of a carousel or the pages of a scan, go in one send, in
 order: one album on Telegram and one message on Discord, up to ten files each, and one after another on
-WhatsApp and in the dashboard. Every file is checked first, so a set arrives whole or not at all. In the
-dashboard the pictures of one reply open as one set, and **Download all** saves a reply's files as one
-`.zip` (0.8.39).
+WhatsApp. Every file is checked first, so a set arrives whole or not at all. In the dashboard the pictures
+and videos of one message are one album, four tiles at most with the count of the rest on the last (0.8.50);
+they open as one set, and **Download all** saves a reply's files as one `.zip` (0.8.39).
 
 ## From the terminal
 

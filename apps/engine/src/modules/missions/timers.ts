@@ -244,7 +244,7 @@ export class MissionTimers {
       mission.followedUpAt = now;
       this.deps.store.save(mission);
       // An accept's wait holds no reason of its own since its result left the notice for `report.md` (0.8.11).
-      void this.deps.tell(mission, followUpNotice(mission, mission.reason || (mission.waitKind === "accept" ? "your accept of its result" : "an answer")), buttonsFor(mission));
+      void this.deps.tell(mission, followUpNotice(mission, mission.reason, mission.waitKind === "accept" ? "you to accept its result" : "your answer"), buttonsFor(mission));
     }
   }
 

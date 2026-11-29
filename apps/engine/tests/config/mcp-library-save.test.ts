@@ -218,6 +218,33 @@ describe("taking a server out of the library", () => {
   });
 });
 
+describe("a library whose [servers.identity] has no [[servers]] above it (issue #43)", () => {
+  const orphan = '# who the CRM is called for\n[servers.identity]\nheader = "x-actor"\nformat = "{accounts}"\n';
+  const crm = { name: "crm", transport: "streamable-http" as const, url: "https://crm.example/mcp" };
+
+  test("adding a server is refused with where and why, not a crash, and the file is left as it was", async () => {
+    writeFileSync(join(agentsDir, "mcp.toml"), orphan);
+    const refused = await settings.saveLibraryServer({ packs, actor: "test", server: crm });
+    expect(refused).toMatchObject({ ok: false, error: expect.stringContaining("Saved nothing: agents/mcp.toml does not load as it is. agents/mcp.toml line 2: [servers.identity] belongs to no server") });
+    expect(JSON.stringify(refused)).not.toContain("Spread syntax");
+    expect(library()).toBe(orphan);
+  });
+
+  test("a typed key stored for the refused add is taken back", async () => {
+    writeFileSync(join(agentsDir, "mcp.toml"), orphan);
+    expect((await settings.saveLibraryServer({ packs, actor: "test", server: crm, token: "the-token" })).ok).toBe(false);
+    expect(secrets.resolve("mcp-lib-crm")).toBeUndefined();
+  });
+
+  test("removing, a header and an agent's switch say the same cause rather than \"no server\"", async () => {
+    writeFileSync(join(agentsDir, "mcp.toml"), `[servers.identity]\nheader = "x-actor"\nformat = "{account}"\n\n[[servers]]\nname = "crm"\ntransport = "streamable-http"\nurl = "https://crm.example/mcp"\n`);
+    const cause = 'line 1: [servers.identity] comes before every [[servers]] entry; the first is "crm" (line 5)';
+    expect(await settings.removeLibraryServer({ packs, actor: "test", name: "crm" })).toMatchObject({ ok: false, error: expect.stringContaining(cause) });
+    expect(await settings.changeServerHeader({ packs, actor: "test", server: "crm", header: "x-a", value: "1" })).toMatchObject({ ok: false, error: expect.stringContaining(cause) });
+    expect(await settings.setAgentMcp({ packs, agentId: "nox", actor: "test", name: "crm", on: true })).toMatchObject({ ok: false, error: expect.stringContaining(cause) });
+  });
+});
+
 describe("one header of a server (issue #43)", () => {
   const crm = { name: "crm", transport: "streamable-http" as const, url: "https://crm.example/mcp" };
   const header = (change: { header: string; value?: string; secret?: string; agentId?: string }) => settings.changeServerHeader({ packs, actor: "test", server: "crm", ...change });

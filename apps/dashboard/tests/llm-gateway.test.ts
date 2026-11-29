@@ -7,7 +7,7 @@
 
 import { describe, expect, test } from "bun:test";
 import { parsePastedCode, signInHref, type GatewayProvider } from "@/modules/setup/gateway-api";
-import { accountProviders, offerSentence, providerCopy } from "@/modules/setup/gateway-providers";
+import { accountProviders, providerCopy } from "@/modules/setup/gateway-providers";
 import { frameSource, parseGatewaySearch } from "@/modules/llm-gateway/search";
 
 describe("parsePastedCode", () => {
@@ -83,17 +83,6 @@ describe("the sign-in list, from what the gateway says", () => {
 
   test("a gateway older than `accountFlow` offers no buttons rather than wrong ones", () => {
     expect(accountProviders([{ id: "x", displayName: "X", accountCount: 0, accountLimit: null, isCustom: false }])).toEqual([]);
-  });
-
-  test("the card's sentence names what is offered, in order, and stays neutral when nothing is", () => {
-    const offered = [
-      provider("b", "device-code", { label: "Bee", hint: "h", order: 2 }),
-      provider("a", "oauth-redirect", { label: "Ay", hint: "h", order: 1 }),
-      provider("k", "api-key", { label: "Key", hint: "h", order: 0 }),
-    ];
-    expect(offerSentence(offered)).toBe("Sign in with Ay or Bee, no API key.");
-    expect(offerSentence([offered[1]!])).toBe("Sign in with Ay, no API key.");
-    expect(offerSentence(undefined)).toBe("Sign in with an AI subscription you already have, no API key.");
   });
 });
 

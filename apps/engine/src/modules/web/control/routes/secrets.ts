@@ -19,6 +19,7 @@
  */
 
 import type { SecretEntry, SecretLock } from "@nouride/wire";
+import { bundledOrigin, bundledState } from "@/modules/config/nougate-profiles.ts";
 import { atLeast } from "@/modules/users/auth.ts";
 import { assertSecretName, type FieldChange, SecretError, type SecretPart } from "@nouride/secrets";
 import type { ControlApp, ControlDeps } from "../types.ts";
@@ -37,7 +38,11 @@ export function registerSecretRoutes(control: ControlApp, deps: ControlDeps): vo
     if (!deps.settings) return c.json({ error: "the secret store is not available" }, 501);
     // Whether the snapshots hold them, sealed, and whether the store is encrypted and where its key is (0.8.19):
     // said beside the names, where somebody looks. Where the key is, never the key.
-    return c.json({ secrets: deps.settings.secretInventory(), sealedInSnapshots: Boolean(deps.ctx.config.daemon.backupSeal), lock: deps.settings.secretLock() } satisfies { secrets: SecretEntry[]; sealedInSnapshots?: boolean; lock?: SecretLock });
+    // A profile on the gateway this build carries, off: its key is the gateway's to make once it runs (`nougate-profiles.ts`).
+    const gateway = { origin: deps.llmGateway?.carried && deps.ctx.config ? bundledOrigin(deps.ctx.config) : null, running: deps.llmGateway?.current() ?? null };
+    // A coding CLI's account keeps its sign-in as a secret no setting names: said as what uses it.
+    const signIns = deps.externalAgents?.accounts.tokenSecrets(deps.externalAgents.rows()) ?? [];
+    return c.json({ secrets: deps.settings.secretInventory((profile) => bundledState(profile.baseUrl, gateway) === "off", signIns), sealedInSnapshots: Boolean(deps.ctx.config.daemon.backupSeal), lock: deps.settings.secretLock() } satisfies { secrets: SecretEntry[]; sealedInSnapshots?: boolean; lock?: SecretLock });
   });
 
   /** The backup passphrase (0.8.18): `{ passphrase }` sets it, `{ off: true }` keeps secrets out of snapshots. Admin. */

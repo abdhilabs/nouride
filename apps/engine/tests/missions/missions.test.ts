@@ -502,7 +502,7 @@ describe("a person", () => {
     const mission = await h.start();
     h.turn(mission, {}, () => h.missions.ask(mission.id, { question: "Keep the old sheet?" }));
     expect(h.store.get(mission.id)!.waitKind).toBe("input");
-    expect(h.told.at(-1)!.text).toContain("asks: Keep the old sheet?");
+    expect(h.told.at(-1)!.text).toContain("asks:\n\nKeep the old sheet?");
     h.missions.answer(mission.id, "yes, rename it", "Gading");
     expect(h.queued.at(-1)!.text).toBe("Gading answered your question: yes, rename it");
     const page = h.missions.shapeFor("nova", h.queued.at(-1)!)!.text;
@@ -644,7 +644,7 @@ describe("limits", () => {
     h.turn(mission, { tokens: 6000 });
     expect(h.store.get(mission.id)!.waitKind).toBe("limit");
     expect(h.told.filter((one) => one.text.includes("used 80%"))).toEqual([]);
-    expect(h.told.at(-1)!.text).toContain(`reached its token limit (5k tokens). It is waiting: /mission continue ${mission.id.slice(0, 10)} gives it 5k more tokens,`);
+    expect(h.told.at(-1)!.text).toContain(`reached its token limit (5k tokens), and waits.\n\n/mission continue ${mission.id.slice(0, 10)} gives it 5k more tokens,`);
   });
 
   test("going on raises a limit at 80% of itself with the one reached — it stopped the mission again a minute on", async () => {
@@ -781,49 +781,6 @@ describe("a chat's task, only the turn's own (0.8.8)", () => {
     const h = await missionsHarness({ turnStartedAt: (turnId) => (asked.push(turnId), 0) });
     await createMissionTools(h.missions).chat.execute({ action: "start", title: "A test mission", goal: "count the lines" }, { agentId: "nova", gatewayId: "telegram:nova", chatId: "8142", senderId: "8142", turnId: "turn_9" } as ToolContext);
     expect(asked).toEqual(["turn_9"]);
-  });
-});
-
-describe("a mission handed out from inside another", () => {
-  test("tells the one it came from how it ended — the parent's next turn starts from that", async () => {
-    const h = await missionsHarness({ settings: { maxRunning: 4 } });
-    const parent = await h.start("ship the release");
-    const child = await h.start("write the notes", { agentId: "nox", parentId: parent.id });
-    h.turn(child, {}, () => h.missions.claim(child.id, { kind: "done", summary: "Done.", report: "Notes written.", files: [] }));
-    await h.settle();
-    h.missions.accept(child.id, "Gading");
-    const told = h.queued.filter((one) => one.chatId === parent.id).at(-1)!;
-    expect(told.text).toContain(`the mission you handed to nox, ${child.id.slice(0, 10)}, is done: Notes written.`);
-  });
-
-  test("its parent waits for it as for a job of its own: no next turn with nothing to do, no nudge — its end is the next", async () => {
-    // A parent with nothing left but its child's result went round idle turns into `stuck`, and the child's end found it
-    // waiting and was dropped.
-    const h = await missionsHarness({ settings: { maxRunning: 4 } });
-    const parent = await h.start("ship the release");
-    const child = await h.start("write the notes", { agentId: "nox", parentId: parent.id });
-    const parentTurns = () => h.queued.filter((one) => one.chatId === parent.id);
-    h.turn(parent, { worked: 0 });
-    expect(parentTurns()).toHaveLength(1);
-    h.tick(3 * 60 * 60_000);
-    h.missions.tick();
-    expect(h.store.get(parent.id)!.status).toBe("running");
-    expect(parentTurns()).toHaveLength(1);
-    h.turn(h.store.get(child.id)!, {}, () => h.missions.claim(child.id, { kind: "fail", reason: "no access to the wiki", report: "" }));
-    expect(parentTurns().at(-1)!.text).toContain("ended (failed): gave up: no access to the wiki");
-  });
-
-  test("how it went is on its parent's page — an end that came while the parent waited for a person is not lost", async () => {
-    const h = await missionsHarness({ settings: { maxRunning: 4 } });
-    const parent = await h.start("ship the release");
-    const child = await h.start("write the notes", { agentId: "nox", parentId: parent.id });
-    h.turn(parent, {}, () => h.missions.ask(parent.id, { question: "Which version?" }));
-    h.turn(child, {}, () => h.missions.claim(child.id, { kind: "done", summary: "Done.", report: "Notes written.", files: [] }));
-    await h.settle();
-    h.missions.accept(child.id, "Gading");
-    h.missions.answer(parent.id, "0.8.1", "Gading");
-    const page = h.missions.shapeFor("nova", h.queued.filter((one) => one.chatId === parent.id).at(-1)!)!.text;
-    expect(page).toContain(`Missions you handed out: ${child.id.slice(0, 10)} to nox (done: Notes written.)`);
   });
 });
 

@@ -39,8 +39,10 @@ itu sendiri:
 | Claude Code | `@agentclientprotocol/claude-agent-acp` | `claude-agent-acp` | Node 22 ke atas |
 | Codex | `@agentclientprotocol/codex-acp` | `codex-acp` | npm |
 
-Antigravity, Cursor CLI, dan Grok Build di-install dengan skrip pembuatnya sendiri. **Set it up** di kartunya meminta
-orkestrator, sama seperti dua di atas; kalau manual cukup satu perintah, dijalankan root seperti `nouride tools run`:
+Antigravity, Cursor CLI, dan Grok Build di-install dengan skrip pembuatnya sendiri. Admin bisa meng-install kelimanya
+dari dashboard (0.8.50): **Install** di baris CLI itu di **Models → Coding CLIs**, atau di tab **Brain** agent yang
+bekerja di dalamnya, lalu server yang menjalankannya dan bilang hasilnya. Kalau manual cukup satu perintah, dijalankan
+root seperti `nouride tools run`:
 
 | CLI | Install | Perintah yang dijalankan Nouride |
 |---|---|---|
@@ -69,11 +71,11 @@ registry npm, karena gak ada yang rilis di sana.
   Image sebelum 0.8.46 gak punya Node: di sana, `docker exec nouride nouride pkg install nodejs npm` dulu (tetap ada
   setelah container dibuat ulang).
 
-Atau minta orchestrator lewat chat: dia meng-install salah satunya untuk semua agent, setelah admin bilang ya (sejak
-0.8.9 cuma admin yang menjawabnya, di chat satu-satu juga: install-nya jalan sebagai user daemon). Dashboard bisa
-memintakannya untukmu (0.8.19): kalau sebuah CLI belum ada di box, **Models → Coding CLIs** dan tab **Brain** milik
-agent eksternal punya tombol **Ask Nouva to set it up** (dengan nama orchestrator-mu), yang membuka chat di atas
-halaman itu dengan permintaannya sudah tertulis, untuk kamu baca lalu kirim.
+Atau minta orchestrator lewat chat: dia meng-install yang mana pun untuk semua agent, setelah admin bilang ya (cuma
+admin yang menjawabnya, di chat satu-satu juga: install-nya jalan sebagai user daemon). CLI yang kamu tambahkan sendiri
+gak punya **Install**: kalau dia di-install lewat package manager, barisnya punya tombol **Ask Nouva to set it up**
+(dengan nama orchestrator-mu), yang membuka chat di atas halaman itu dengan permintaannya sudah tertulis, untuk kamu baca
+lalu kirim.
 
 `nouride agents scan` menampilkan CLI yang ada di box, masing-masing dengan perintah yang dijalankan Nouride dan semua
 yang dipakainya untuk jalan (0.8.38): Node, adapter-nya, CLI yang dibawa adapter itu, dan paket-paket lain milik
@@ -84,23 +86,41 @@ menyebutnya. Agent-nya pun diberi tahu apa yang menjalankannya, dibaca dari berk
 "kamu pakai Claude Code versi berapa?" dia gak menebak dari salinan lain yang ada di box.
 
 Tiap CLI bawaan juga bilang posisi versinya dibanding versi terbaru yang sudah rilis, yang Nouride tanyakan ke registry
-npm sehari sekali, dan dibanding versi-versi yang sudah dites dengan Nouride ini: sudah terbaru, ada versi baru, lebih
-baru dari yang pernah dites dengan Nouride ini (tetap jalan, dengan peringatan), atau lebih lama dari yang didukung.
-Versi baru ditawarkan begitu rilis, sudah dites dengan Nouride ini atau belum; yang belum dites bilang begitu di samping
-tawarannya, dan kamu yang memutuskan mau ambil atau tidak. Kalau ada CLI lebih baru yang belum dibawa adapter mana pun,
-badge-nya bertuliskan **newest you can get**, tanpa tombol apa pun. **Home** memberi tahu admin kalau CLI yang dipakai
-sebuah agent punya update. Tiap minggu CI Nouride sendiri meng-install versi terbaru tiap CLI dan mengecek handshake-nya
-tanpa login; versi yang lolos itu dan satu giliran sungguhan disebut sudah dites di rilis berikutnya.
+npm sehari sekali, dan dibanding versi paling lama yang didukung Nouride ini: sudah terbaru, ada versi baru, atau lebih
+lama dari yang didukung. Versi baru ditawarkan begitu rilis, dan kamu yang memutuskan mau ambil atau tidak. Sejak 0.8.50
+tidak ada lagi keterangan soal sudah dites atau belum: versi terbaru dulu bertuliskan **newer than tested**, berwarna
+kuning, di install yang baru saja memasangnya. Kalau ada CLI lebih baru yang belum dibawa adapter mana pun, badge-nya
+bertuliskan **newest you can get**, tanpa tombol apa pun. **Home** memberi tahu admin kalau CLI yang dipakai sebuah
+agent punya update. Tiap minggu CI Nouride sendiri meng-install versi terbaru tiap CLI dan mengecek handshake-nya tanpa
+login.
 
-**Update** di sana meminta orchestrator, lewat pesan yang kamu kirim, menjalankan `nouride agents update <cli>`. Dia
-menunggu sampai gak ada giliran yang jalan di CLI itu, dan gak memulai yang baru selama menunggu; meng-install versi
-yang ditawarkan, yaitu yang terbaru, seperti `nouride tools run` meng-install; lalu menyalakan CLI-nya lagi dan
-mengecek handshake-nya untuk hal yang dipakai Nouride: steering, dan mode yang dipasang preset-nya. Pengecekannya gak
-mengirim prompt. Versi yang gak lolos cuma menghentikan agent-agent CLI itu, dengan alasannya, dan versi sebelumnya
-ditawarkan kembali: **Ask … to put it back** di tab Brain agent-nya, atau `nouride agents update <cli> <versi>`.
-Setelah update, daftar model tiap agent dibaca ulang dari versi baru, di sesi berikutnya. Updater bawaan CLI-nya tetap
-mati, dan agent yang dijawab CLI gak bisa menjalankan update itu sendiri, karena update menghentikan CLI-nya sendiri:
-dia minta ke orchestrator, atau menyuruh kamu.
+**Update to** versinya, di dua tempat yang sama, membuat server meng-update-nya untuk admin (0.8.50), setelah satu
+pertanyaan: agent-agent CLI itu berhenti satu dua menit. Dari terminal perintahnya `nouride agents update <cli>`. Dia
+menunggu sampai gak ada giliran yang jalan di CLI itu, paling lama sepuluh menit, dan gak memulai yang baru selama
+menunggu; meng-install versi yang ditawarkan, yaitu yang terbaru, seperti `nouride tools run` meng-install; lalu
+menyalakan CLI-nya lagi dan mengecek handshake-nya untuk hal yang dipakai Nouride: steering, dan mode yang dipasang
+preset-nya. Pengecekannya gak mengirim prompt. Versi yang gak lolos cuma menghentikan agent-agent CLI itu, dengan
+alasannya, dan versi sebelumnya ditawarkan kembali: **Go back to** versi itu, di tempat Update tadi, atau
+`nouride agents update <cli> <versi>`. Setelah update, daftar model tiap agent dibaca ulang dari versi baru, di sesi
+berikutnya. Updater bawaan CLI-nya tetap mati, dan agent yang dijawab CLI gak bisa menjalankan update itu sendiri,
+karena update menghentikan CLI-nya sendiri: dia minta ke orchestrator, atau menyuruh kamu. Orchestrator yang dijawab
+coding CLI memulainya sendiri (0.8.50): update-nya menunggu giliran dia selesai, lalu dia diberi tahu hasilnya.
+
+Apa yang dicetak installer ada di bawah **Details** baris itu, bersama nomor versinya, selama dia jalan dan sepuluh
+menit sesudahnya. Details itu terbuka sendiri kalau install atau update-nya gak selesai.
+
+### Mencopot CLI
+
+**Uninstall** di baris sebuah CLI di **Models → Coding CLIs** mencopot programnya dari server, untuk admin (0.8.50);
+dari terminal, `nouride agents uninstall <cli>`. **Akun-akunnya tetap login.** Login disimpan Nouride terpisah dari
+programnya (token di secret store, atau folder milik akun itu sendiri), jadi kalau CLI-nya di-install lagi, setiap akun
+ada seperti semula. Pembuat CLI bisa mengakhiri login yang lama gak dipakai; kalau begitu tinggal **Sign in again**.
+Untuk menghapus sebuah login, hapus akunnya lewat tombol tempat sampahnya, setelah gak ada agent yang memakainya.
+
+Agent-agent yang bekerja di CLI itu gak bisa menjawab sampai dia di-install lagi, dan pertanyaan sebelum uninstall
+menyebut nama mereka. Yang sedang mengerjakan sesuatu diselesaikan dulu, seperti sebelum update. CLI yang ada di server
+lewat cara lain (di-install oleh yang menjalankan server, atau bawaan image-nya) gak punya **Uninstall**: Nouride cuma
+mencopot yang dia pasang sendiri.
 
 ## Membuat agent eksternal
 
@@ -108,6 +128,15 @@ dia minta ke orchestrator, atau menyuruh kamu.
 CLI yang terpasang di box, kemudian **akun** yang dipakai. Membuat agent itu urusan admin; operator melihat New Agent
 dalam keadaan nonaktif. Dari terminal, `nouride agent external <id> <cli>` mengubah agent yang sudah ada jadi agent
 eksternal, dan `nouride agent internal <id>` mengembalikannya ke model-nya.
+
+Di dashboard, **Answered by** di bagian atas tab **Model** atau **Brain** agent bilang apa yang menjawabnya, dan
+**Change** memindahkannya, untuk admin (0.8.50): dari model ke coding app, dari satu coding app ke yang lain, atau
+kembali ke model. Ada tiga langkah. Jenisnya dulu; lalu yang mana, di mana coding app dipasang dan di-sign-in di
+tempat seperti di setup, atau provider dan model dipilih; lalu apa yang berubah, sebelum **Switch**. Chat, memory,
+file, dan skill-nya tetap. Yang diingat coding app itu sendiri dari sesi-sesinya gak ikut pindah. Agent yang dibuat
+hanya dengan coding app belum punya model sendiri, jadi memindahkannya ke model akan meminta satu, dan kalau install
+belum punya provider dengan key, itu dibilang dan diberi link ke **Models**. Model dan effort-nya tetap diganti di tab
+itu sendiri, seperti sebelumnya.
 
 Atau minta ke orchestrator lewat chat. Dia menanyakan agent itu untuk apa dan seperti apa, meng-install CLI-nya kalau
 box belum punya (setelah kamu bilang ya), membuat agent-nya, lalu mengirim link ke tab Brain-nya: login-nya kamu yang
@@ -120,8 +149,12 @@ sekitar 330 MB dan Codex sekitar 190 MB, dan saat kerja lebih dari itu. Kalau pe
 
 ## Login
 
-Satu akun adalah satu login ke sebuah CLI. **Models → Coding CLIs** menampilkan akun tiap CLI, agent di tiap akun, dan
-apakah mereka bisa menjawab. Setiap akun di-login-kan di situ, sekali: **Add an account**, atau **Sign in** di akun yang
+Satu akun adalah satu login ke sebuah CLI. **Models → Coding CLIs** menampilkan daftar CLI, masing-masing satu baris
+yang bisa dibuka, satu per satu (0.8.50): saat tertutup, baris itu bilang versi CLI-nya atau bahwa dia belum dipasang,
+apakah akun-akunnya sudah login, dan update yang sudah rilis; saat terbuka, isinya akun CLI itu, agent di tiap akun, dan
+apakah mereka bisa menjawab. Link dari tab Brain sebuah agent atau dari Home langsung membuka CLI yang dimaksud.
+**Ask Nouva about coding CLIs**, di atas daftar, menuliskan pertanyaan umum ke orchestrator-mu untuk kamu kirim: apa itu
+coding CLI, dan untuk apa agent bekerja di dalamnya. Setiap akun di-login-kan di situ, sekali: **Add an account**, atau **Sign in** di akun yang
 sudah ada, menjalankan login milik CLI itu sendiri di box, dan halamannya menampilkan apa yang dicetak. Setelah itu
 agent tinggal dipasang ke akun itu, di tab **Brain**-nya atau waktu dibuat, dan menjawab pakai login tersebut. Agent di
 akun yang sama berbagi limit akun itu, termasuk jendela lima jam-nya. Login dan menyimpan tab Brain sebuah agent itu
@@ -141,10 +174,11 @@ urusan admin.
 Semua CLI selain Claude Code menyimpan login-nya dalam file, bukan mencetak token. File itu disimpan di folder milik
 akun, di folder data Nouride yang gak bisa dibaca agent, lalu ditulis ke folder agent waktu CLI-nya dinyalakan. Sebuah
 CLI sesekali memperbarui login-nya; setelah tiap gilirannya, yang diperbarui disalin balik ke akun, jadi agent
-berikutnya yang menyala di akun itu dapat yang terbaru. Dua agent di satu akun yang bekerja di saat yang sama masih bisa
-saling menimpa pembaruannya, dan salah satunya lalu diminta login lagi: satu akun per agent menghindari itu. Agent yang
-dulu login sendiri (`nouride agents login <id>` di terminal masih bisa) tetap memakai login itu sampai akunnya
-di-login-kan di halaman.
+berikutnya yang menyala di akun itu dapat yang terbaru. Dua agent di satu akun yang bekerja di saat yang sama bisa
+saling menimpa pembaruannya. Agent yang tertinggal dengan login lama, lalu ditolak karena dianggap belum login,
+dinyalakan lagi dengan login terbaru milik akun itu dan pesannya dikirim ulang, satu kali (0.8.50); dulu dia diminta
+login lagi. Agent yang dulu login sendiri (`nouride agents login <id>` di terminal masih bisa) tetap memakai login itu
+sampai akunnya di-login-kan di halaman.
 
 CLI yang kamu tambahkan sendiri login pakai kata-kata `login`-nya sendiri. Kalau login lewat browser-nya berakhir di
 halaman di box yang gak bisa dibuka dari mesin kamu, tempel balik alamat halaman itu, dan Nouride membukanya di box.
@@ -157,6 +191,21 @@ akun yang sedang dipakai kena limit pemakaian, Nouride menyalakan CLI-nya di aku
 itu, satu kali. Percakapannya berlanjut: sesi CLI disimpan di folder agent, dan yang berganti cuma login yang dipakai
 saat menyala. Chat-nya mendapat satu baris yang menyebut akun mana yang kena limit, sampai kapan, dan akun mana yang
 dipakai agent selanjutnya.
+
+Agent di semua CLI bawaan sekarang bisa pindah (0.8.50); dulu cuma agent Claude Code. Limit diketahui dengan salah satu
+dari dua cara:
+
+- **Dari pesan yang ditolak.** Claude Code dan Codex menandai pesan yang ditolak karena limit akun sebagai limit.
+- **Dari pemakaian akun, ditanyakan saat itu juga.** Kalau sebuah pesan ditolak dan gak ada yang menandai alasannya,
+  Nouride bertanya sekali ke pembuat akun seberapa banyak akun itu sudah terpakai. Limit yang sudah habis untuk model
+  yang dipakai pesan itu dianggap alasannya, apa pun kata penolakannya. Begini cara Antigravity, Cursor CLI dan Grok
+  Build pindah, dan Codex juga kalau penolakannya gak bilang apa-apa. Kalau pembuatnya bilang gak ada lagi yang
+  tersisa di luar limit itu, akunnya dilewati sampai limit itu mulai lagi; kalau gak bilang, selama satu jam, karena
+  sebuah paket bisa saja lanjut melewati limitnya dengan kredit.
+
+Perpindahan di akun asli yang kena limit sudah pernah dilihat untuk Claude Code. Untuk yang lain, ini dijaga oleh tes
+atas apa yang benar-benar dikatakan tiap CLI; Cursor CLI dan Grok Build masih Experimental dan belum pernah menjawab
+di sebuah akun di sini.
 
 - Limit sering cuma milik satu model, jadi dicatat per akun dan per model: akun yang kena limit untuk satu model masih
   menjawab di model lain.
@@ -190,9 +239,9 @@ ditawarkan kalau CLI-nya menyebut pemakaian akun.
 persentase yang terpakai, sebuah bar, dan kapan limit itu mulai lagi. Nouride menanyakannya ke pembuat akun paling
 sering tiap lima menit, pertanyaan yang sama yang ditanyakan halaman pemakaian CLI-nya, dengan login akun itu sendiri,
 dan di antara pembacaan itu memakai apa yang dikatakan CLI-nya selagi bekerja, kalau dia mengatakannya, dan menyebutnya
-begitu. Kalau gak ada yang mengatakannya, akun itu bertuliskan **How much of its plan is used is not known**. Kalau CLI
-sebuah agent memperbarui login-nya di folder agent itu sendiri (Codex, Cursor CLI, Grok Build, Antigravity, atau Claude
-Code dengan login milik agent sendiri), pemakaian tiap agent ditampilkan di bawah namanya.
+begitu. Kalau gak ada yang mengatakannya, akun itu bertuliskan **How much of its plan is used is not known**. Akun yang
+login di halaman ini dibaca sekali, dengan login-nya sendiri, untuk semua agent di akun itu (0.8.50). Agent yang login
+sendiri, lewat terminal, pemakaiannya ditampilkan di bawah namanya.
 
 | CLI | Yang ditampilkan |
 |---|---|
@@ -200,11 +249,13 @@ Code dengan login milik agent sendiri), pemakaian tiap agent ditampilkan di bawa
 | Codex | Limit pendek dan mingguan, dan apakah masih ada kredit di luar limit itu |
 | Cursor CLI | Pemakaian paket di siklus tagihan ini, dipisah antara Auto dan model bernama kalau Cursor memisahkannya |
 | Grok Build | Kredit paket yang terpakai di periode ini, dibaca dari Grok Build selagi ada agent di akun itu yang berjalan |
-| Antigravity | Belum diketahui: dia belum mengatakan apa pun soal pemakaiannya |
+| Antigravity | Limit tiap kelompok model, mingguan dan lima jam kalau kelompok itu punya, seperti yang dicetak perintah pemakaian Antigravity sendiri; gak ada model yang dipanggil untuk itu (0.8.50) |
 
 Akun yang login sekali untuk agent-agentnya dilewati sampai sebuah limit mulai lagi, sebelum ada pesan yang dikirim ke
 sana lalu ditolak, kalau pembuatnya bilang limit itu sudah habis dan gak ada kredit lagi di luarnya (kredit Codex, extra
-usage Claude). Limit milik sebuah model melewatinya hanya untuk model itu. Kalau pembuatnya bilang masih ada kredit, atau
+usage Claude). Limit milik sebuah model melewatinya hanya untuk model itu. Antigravity gak bilang apakah masih ada AI
+credits Google di luar sebuah limit, jadi akunnya baru dilewati setelah ada pesan yang ditolak di sana, satu jam setiap
+kalinya. Kalau pembuatnya bilang masih ada kredit, atau
 gak bilang apa-apa soal itu, akunnya gak dilewati: dulu dia menjawab, dan sekarang tetap menjawab. Pembacaan berikutnya
 yang menunjukkan ada ruang lagi (kredit dibeli, extra usage dinyalakan, limit yang mulai lagi lebih awal) membuatnya
 langsung bisa menjawab lagi.
@@ -227,8 +278,7 @@ profile = ["work", "second"]
 move_at = 90                        # opsional: pindah begitu 90% dari sebuah limit terpakai
 ```
 
-Untuk CLI yang login-nya berupa file, seperti Codex, Nouride belum bisa tahu kapan sebuah akun kena limit, jadi
-daftarnya gak ditawarkan.
+CLI yang kamu tambahkan sendiri gak bilang apa-apa soal limit, jadi daftarnya gak ditawarkan untuk CLI itu.
 
 Akun mana yang masuk daftar, kamu yang memutuskan. Satu langganan itu milik satu orang, dan ketentuan pembuatnya yang
 mengatur boleh dipakai untuk apa: berpindah-pindah di antara akun beberapa orang untuk melewati limit mereka bisa
@@ -268,13 +318,15 @@ folder*, apa pun yang masih ditanyakan CLI sebelum bertindak langsung diizinkan 
 Antigravity masih nanya sebelum hal yang gak bisa dibatalkan); di dua preset lainnya, pertanyaan itu lewat approval
 Nouride.
 
-*Free in its folder* gak nanya apa-apa, termasuk sebelum push, POST, atau `ssh`. Preset ini bebas hanya kalau tiap agent
-punya user sendiri, yaitu service Linux dengan helper `nouride-run`, di mana sistem operasi menjaga CLI dari semua yang
-bukan milik agent-nya. Di Docker, di macOS, atau tanpa helper, CLI jalan sebagai user daemon, yang bisa membaca database
-dan secret store, jadi di sana dia nanya seperti *Ask when risky*, apa pun kata pack-nya; tab Brain tetap menampilkan
-pilihan pack. Kalau apa yang dia kirim keluar itu penting, pilih *Ask when risky*. Pack yang gak menyebut preset dapat
-*Free in its folder* kalau tiap agent punya user sendiri, dan *Ask when risky* di tempat lain. Preset atau model yang
-diubah berlaku di percakapan yang sedang jalan mulai pesan berikutnya.
+*Free in its folder* gak nanya apa-apa, termasuk sebelum push, POST, atau `ssh`. Kalau tiap agent punya user sendiri,
+yaitu service Linux dengan helper `nouride-run`, sistem operasi menjaga CLI dari semua yang bukan milik agent-nya, dan
+itulah arti "its folder". Di Docker, di macOS, atau tanpa helper, CLI jalan sebagai user daemon, yang bisa membaca
+database dan secret store: di sana gak ada yang menahannya di satu folder. Kalau dipilih di sana, *Free in its folder*
+tetap bebas sejak 0.8.50 (sebelumnya dia nanya seperti *Ask when risky*, apa pun yang dipilih), dan tab Brain bilang
+apa artinya di server seperti itu: dia bisa melakukan apa pun yang Nouride bisa. Kalau apa yang dia kirim keluar itu
+penting, atau kalau orang yang gak kamu kenal bisa menjangkau agent itu, pilih *Ask when risky*. Pack yang gak menyebut
+preset dapat *Free in its folder* kalau tiap agent punya user sendiri, dan *Ask when risky* di tempat lain. Preset atau
+model yang diubah berlaku di percakapan yang sedang jalan mulai pesan berikutnya.
 
 Di bawahnya, terlipat, ada model Nouride sendiri untuk agent itu, beserta fallback-nya: model yang menjawab pesan yang
 gak bisa dijawab CLI.
@@ -323,7 +375,12 @@ Selama satu giliran jalan, dan hanya saat itu, CLI dipinjami tool Nouride lewat 
 (`skill_create`, `skill_toggle`, `skill_improve`, `skill_search`, `skill_install`), `mcp_search`, `secret_save`, dan
 `attachment_read`, juga server MCP milik agent itu dari library, dengan kredensial yang tetap di Nouride. Yang
 dipinjamkan cuma yang diizinkan saklar tool agent-nya, dan tiap panggilan lewat gate, approval level, dan audit yang
-sama seperti panggilan model. Panggilan yang datang di antara giliran ditolak. Connector claude.ai milik Claude Code,
+sama seperti panggilan model. Panggilan yang datang di antara giliran ditolak. Claude Code, Codex, dan Antigravity dipinjami tool ini (Antigravity
+sejak 0.8.50: ia menerimanya tanpa menyebutkannya saat mulai, dan sebelumnya agent di sana tidak punya satu pun);
+Cursor CLI dan Grok Build kalau saat mulai mereka bilang bisa menerimanya. Coding app yang bertanya dulu sebelum
+memanggil tool (mode-nya di **Ask when risky**) dijawab oleh Nouride untuk tool-tool ini (0.8.50), karena tiap
+panggilan diputuskan gate Nouride sendiri saat sampai; kalau ditanyakan ke kamu juga, satu panggilan ditanya dua kali.
+Di **Ask for everything** pertanyaan itu tetap milikmu. Connector claude.ai milik Claude Code,
 yaitu tool Gmail, Drive, dan Docs yang ikut terbawa login claude.ai, dimatikan: tool itu menjangkau keluar gate.
 
 Yang bisa dilakukan CLI lewat tool itu, yang tidak bisa ia lakukan sendiri:
@@ -346,8 +403,13 @@ Yang bisa dilakukan CLI lewat tool itu, yang tidak bisa ia lakukan sendiri:
   Di DM ia diberi tahu bahwa `ask_agent` menjangkau mereka dan tag tidak. Disampaikan sekali per percakapan, dan lagi
   kalau agent di ruang itu berubah.
 
-`nouride`, `update`, dan `session_status` tetap milik agent Nouride: dua yang pertama me-restart daemon, dan CLI ikut
-mati di tengah giliran; yang ketiga melaporkan sesi model Nouride, yang bukan milik CLI.
+Helper yang dimulai lewat `delegate` jalan di model milik agent itu sendiri, atau, untuk agent yang
+[hanya memakai langganan](#hanya-dengan-langganan), lewat coding CLI-nya (0.8.50). `update` dan `session_status` tetap milik agent Nouride: yang pertama me-restart daemon, dan CLI ikut mati di
+tengah giliran; yang kedua melaporkan sesi model Nouride, yang bukan milik CLI. `nouride`, command line milik Nouride
+sendiri, dipinjamkan ke satu agent CLI saja: orchestrator (0.8.50), jadi apa pun yang kamu minta orchestrator lakukan
+pada install ini tetap bisa dia lakukan, siapa pun yang menjawab sebagai dia. Restart atau update Nouride yang dia minta
+menunggu gilirannya selesai, seperti agent lain; kalau diminta langsung saat itu juga, ditolak, karena itu akan
+mematikan CLI-nya sendiri di tengah giliran.
 
 ## Yang diputuskan Nouride, dan yang diputuskan CLI
 
@@ -389,11 +451,55 @@ install-nya, Nouride mengecek handshake-nya (steering, mode preset-nya; sejak 0.
 yang memakai satu prompt). Versi yang gak lolos menghentikan agent-nya, dengan pesan bahwa versi itu gak lolos pengecekan
 Nouride dan versi mana untuk kembali, sampai kamu kembali atau update Nouride. Agent lain tetap jalan.
 
-Agent eksternal gak pernah jadi orchestrator: level approval, fixed list, dan saklar tool Nouride gak menjangkau perintah
-CLI-nya sendiri, padahal orchestrator adalah agent yang dijangkau siapa pun di room. Simpanan yang bakal menjadikannya
-orchestrator dikembalikan, dan start yang menemukannya di `[daemon] orchestrator` jalan tanpa orchestrator dan bilang
-begitu. Dia menjawab di channel-nya sendiri,
-di room kalau di-mention, dan lewat `ask_agent`. Pesan yang gak menyebut nama tetap sampai ke agent Nouride.
+Agent eksternal bisa jadi orchestrator (0.8.50), di CLI yang bisa Nouride atur supaya bertanya dulu sebelum menjalankan
+perintah: Claude Code, Codex, atau Antigravity. Tombol **Make orchestrator** di halamannya yang melakukannya.
+Orchestrator adalah agent yang dijangkau siapa pun di room, dan level approval serta fixed list Nouride gak membaca
+perintah milik CLI-nya sendiri. Jadi apa yang ditanyakan CLI-nya cuma admin yang bisa menjawab, di chat
+satu-lawan-satu sekalipun. Tiap admin dapat pertanyaannya di chat mereka sendiri. Seberapa banyak ia bertanya adalah
+setelannya sendiri di tab **Brain**, **Free in its folder** secara default seperti agent lain di coding CLI: di setelan
+itu ia gak bertanya apa-apa, jadi pilih **Ask when risky** untuk orchestrator yang bisa dijangkau orang yang gak kamu
+kenal. Di CLI yang gak bisa Nouride atur
+untuk bertanya (Cursor CLI, Grok Build, CLI tambahanmu yang gak menyebut mode) ini ditolak: simpanan yang bakal menaruh
+orchestrator di sana dikembalikan, dan start yang menemukannya di `[daemon] orchestrator` jalan tanpa orchestrator dan
+bilang begitu.
+
+## Hanya dengan langganan
+
+Nouride bisa jalan tanpa provider model sama sekali (0.8.50): semua agent di coding CLI, login dengan langganan yang
+sudah kamu bayar, tanpa API key. [Setup pertama](/id/docs/start/first-run/) menawarkannya di bawah form key, lewat kartu
+**Use a subscription you already have**, dan `nouride setup --cli <id>` melakukan hal yang sama dari terminal. Agent
+pertama dibuat di CLI yang kamu pilih, dan dialah orchestrator-nya.
+
+Yang bisa dilakukan agent kamu tetap sama, begitu juga yang dikerjakan Nouride di sekitarnya: tanpa provider, modelnya
+adalah model yang dijalankan coding CLI agent itu, yang kamu pilih untuknya.
+
+- **Proses memori malam, belajar skill, dan review mingguan pustaka skill** masing-masing bertanya ke coding CLI milik
+  agent itu, satu prompt per pertanyaan, di sesi tersendiri, tanpa tool Nouride, dan setiap pertanyaan dari CLI-nya
+  dijawab tidak.
+- **Helper yang dimulai lewat `delegate`** jalan lewat CLI yang sama sebagai giliran tersendiri, di sesi di samping
+  sesi chat-nya, dengan tool yang dipinjamkan Nouride ke helper dan approval yang sama.
+- **Semuanya dibayar dari paket akunnya.** Jumlah yang dilaporkan CLI untuk satu prompt ikut dihitung, ke batas malam
+  proses memori dan batas harian kamu; kalau CLI gak menyebut angka, perkiraan Nouride yang dipakai, ditandai sebagai
+  perkiraan.
+- **Gak ada yang menjawab selama CLI-nya gak bisa.** Kalau belum login, atau paketnya kena limit, agent menyampaikan
+  apa yang dikatakan CLI-nya dan menjawab lagi begitu CLI-nya bisa: CLI itu satu-satunya modelnya.
+  [Beberapa akun](#kalau-sebuah-akun-kena-limit) membuatnya tetap menjawab setelah limit satu paket.
+
+Halaman **Models** bilang begitu saat daftar provider-nya kosong. Provider yang ditambahkan di sana belakangan
+diberikan ke agent lewat **Nouride's own model** di tab **Brain**-nya: pekerjaan itu lalu jalan di sana, dan ia yang
+menjawab saat CLI-nya gak bisa.
+
+**Satu langganan menjawab semua orang.** Orchestrator mengambil setiap pesan yang gak menyebut agent, termasuk dari
+grup dan room, jadi siapa pun yang kamu izinkan menjangkaunya dijawab dari paket satu akun tempat CLI-nya login, dan
+ikut memakai limitnya. Halaman **Access** dan **Models → Coding CLIs** bilang begitu selama orchestrator ada di
+coding CLI, dengan link ke ketentuan pembuatnya: boleh dipakai untuk apa sebuah langganan itu urusan mereka, dan
+layak dibaca sebelum kamu memasangkan orang kedua atau memasukkan bot ke grup.
+
+**Codex, kalau sandbox-nya sendiri gak bisa start.** Kalau disetel untuk bertanya, Codex menjalankan perintahnya di
+sandbox-nya sendiri. Di satu virtual machine sandbox itu gak start (`bwrap: loopback: Failed RTM_NEWADDR: Operation not
+permitted`), dan setiap perintah gagal sebelum Codex sempat bertanya: orchestrator di Codex yang disetel untuk bertanya
+gak punya shell yang jalan di sana. Container bisa berperilaku sama. Claude Code sebagai orchestrator, disetel untuk
+bertanya, menjalankan perintahnya di Mac, tiap perintah ditanyakan dulu.
 
 ## Di dalam misi
 

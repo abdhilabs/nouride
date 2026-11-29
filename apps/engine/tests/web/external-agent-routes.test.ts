@@ -16,11 +16,11 @@ import type { ExternalAgents } from "@/modules/external-agents/index.ts";
 const TOKEN = "control-token-for-tests-0000000000";
 
 /** `wayBack`: the version its CLI's update check offers back, where a new version failed it (0.8.24). */
-function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: string; moveAt?: number; saysUse?: boolean }) {
+function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: string; moveAt?: number; saysUse?: boolean; permissions?: "folder" | "risky" | "all"; orchestrator?: string; sharesUser?: boolean; llm?: { provider: string; model: string } }) {
   const seen: string[] = [];
   const audits: { action: string; actor?: string; details?: Record<string, unknown> }[] = [];
   const agents: Record<string, LoadedAgent> = {
-    coder: { config: { id: "coder", external: { cli: "codex", profile: "work", ...(moved?.accounts ? { accounts: moved.accounts } : {}), ...(moved?.moveAt !== undefined ? { moveAt: moved.moveAt } : {}) }, llm: { effort: "high" } } } as unknown as LoadedAgent,
+    coder: { config: { id: "coder", external: { cli: "codex", profile: "work", ...(moved?.accounts ? { accounts: moved.accounts } : {}), ...(moved?.moveAt !== undefined ? { moveAt: moved.moveAt } : {}), ...(moved?.permissions ? { permissions: moved.permissions } : {}) }, llm: { effort: "high", provider: "main", model: "m-default", ...moved?.llm } } } as unknown as LoadedAgent,
     nouva: { config: { id: "nouva" } } as unknown as LoadedAgent,
   };
   const login = { running: true, output: "Open https://x.test", links: ["https://x.test"], exitCode: null };
@@ -32,7 +32,11 @@ function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: 
     updates: { wayBack: () => wayBack },
     models: { of: () => [{ value: "gpt-5.5-codex" }, { value: "gpt-5.5-mini", name: "GPT-5.5 mini" }] },
     efforts: { of: () => [{ value: "low" }, { value: "high", current: "high" }] },
-    preset: () => "risky",
+    // As the service answers: the orchestrator's CLI never free in its folder, whatever its pack says.
+    preset: (chosen?: string) => chosen ?? (moved?.sharesUser ? "risky" : "folder"),
+    sharesUser: () => moved?.sharesUser === true,
+    letGoOffered: (agentId: string) => void seen.push(`let go ${agentId}`),
+    asksAdmin: (agentId?: string) => agentId !== undefined && agentId === moved?.orchestrator,
     login: (key: string) => (key.startsWith("@") ? (seen.push(`view ${key}`), login) : null),
     accountList: async (agents: LoadedAgent[], fresh: boolean) => (seen.push(`accounts ${agents.length}${fresh ? " fresh" : ""}`), [{ id: "claude-code", accounts: [] }]),
     accounts: {
@@ -54,7 +58,15 @@ function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: 
   } as unknown as ExternalAgents;
   const setup = {
     setExternal: async (input: { agentId: string; settings: Record<string, unknown> }) => (seen.push(`set ${input.agentId} ${JSON.stringify(input.settings)}`), { ok: true as const }),
-    setAnsweredBy: async (input: { agentId: string; cli: string | null; profile?: string }) => (seen.push(`answered ${input.agentId} ${input.cli} ${input.profile ?? ""}`.trim()), { ok: true as const }),
+    setAnsweredBy: async (input: { agentId: string; cli: string | null; profile?: string }) => {
+      if (input.profile === "refused") return { ok: false as const, field: "cli" as const, error: "it has no model of its own to answer with" };
+      seen.push(`answered ${input.agentId} ${input.cli} ${input.profile ?? ""}`.trim());
+      // As the pack's reload leaves the agent: on that CLI, or on none.
+      const config = agents[input.agentId]!.config as { external?: { cli: string; profile?: string } };
+      if (input.cli === null) delete config.external;
+      else config.external = { cli: input.cli, ...(input.profile ? { profile: input.profile } : {}) };
+      return { ok: true as const };
+    },
     setEffort: async (input: { agentId: string; effort: string }) => (seen.push(`effort ${input.agentId} ${input.effort}`), { ok: true as const }),
   };
   const scoped = new Hono();
@@ -64,6 +76,7 @@ function app(wayBack: string | null = null, moved?: { accounts?: string[]; on?: 
     token: TOKEN,
     registry: { get: (id: string) => agents[id], all: () => Object.values(agents) } as unknown as AgentRegistry,
     externalAgents,
+    pipeline: { forgetChoicesOf: (agentId: string) => void seen.push(`chats of ${agentId} back on its own`) },
     audit: { record: (entry: (typeof audits)[number]) => void audits.push(entry) },
   } as unknown as ControlDeps);
   const call = (method: string, path: string, body?: unknown) =>
@@ -84,7 +97,7 @@ describe("an external agent's CLI routes", () => {
   test("show its settings and status, and run its sign-in", async () => {
     const { call, seen } = app();
     // Why it cannot answer, in its CLI's words, and that it cannot, in the page's (0.8.23).
-    expect(await (await call("GET", "/agents/coder/cli")).json()).toEqual({ cli: "codex", profile: "work", permissions: "risky", model: null, models: [{ value: "gpt-5.5-codex" }, { value: "gpt-5.5-mini", name: "GPT-5.5 mini" }], effort: "high", efforts: [{ value: "low" }, { value: "high", current: "high" }], effortChoices: ["low", "medium", "high", "xhigh", "max"], effortDefault: "medium", unavailable: "Codex is not signed in", plain: "It cannot answer right now. Whoever runs the server can see why under Details.", wayBack: null, login: null });
+    expect(await (await call("GET", "/agents/coder/cli")).json()).toEqual({ cli: "codex", profile: "work", permissions: "folder", model: null, models: [{ value: "gpt-5.5-codex" }, { value: "gpt-5.5-mini", name: "GPT-5.5 mini" }], effort: "high", efforts: [{ value: "low" }, { value: "high", current: "high" }], effortChoices: ["low", "medium", "high", "xhigh", "max"], effortDefault: "medium", unavailable: "Codex is not signed in", plain: "It cannot answer right now. Whoever runs the server can see why under Details.", wayBack: null, login: null });
     expect((await call("POST", "/agents/coder/cli/login")).status).toBe(200);
     expect((await call("POST", "/agents/coder/cli/login/answer", { text: "CODE-1" })).status).toBe(200);
     expect((await call("POST", "/agents/coder/cli/login/stop")).status).toBe(200);
@@ -105,6 +118,14 @@ describe("an external agent's CLI routes", () => {
     expect(seen).toEqual(["profiles coder fresh", "start coder on spare"]);
   });
 
+  test("one whose pack names no model of Nouride's says so, for a page that would promise its own model answers meanwhile", async () => {
+    const noModel = async (llm?: { provider: string; model: string }) => ((await (await app(null, llm ? { llm } : {}).call("GET", "/agents/coder/cli")).json()) as { noModel?: true }).noModel;
+    expect(await noModel()).toBeUndefined();
+    expect(await noModel({ provider: "", model: "" })).toBe(true);
+    // A provider with no model is no model either: nothing could answer.
+    expect(await noModel({ provider: "main", model: "" })).toBe(true);
+  });
+
   test("its settings reach the pack's writer as text, the preset only as one of the three", async () => {
     const { call, seen } = app();
     expect((await call("POST", "/agents/coder/cli", { permissions: "all", model: "" })).status).toBe(200);
@@ -117,6 +138,27 @@ describe("an external agent's CLI routes", () => {
     expect((await call("POST", "/agents/coder/cli", { effort: "default" })).status).toBe(200);
     expect((await call("POST", "/agents/coder/cli", { effort: "huge", model: "x" })).status).toBe(400);
     expect(seen).toEqual(["set coder {}", "effort coder xhigh", "set coder {}", "effort coder default"]);
+  });
+
+  test("the orchestrator's is shown as its pack says, as any other's is, with the word that an admin answers", async () => {
+    const view = async (moved: NonNullable<Parameters<typeof app>[1]>) => {
+      const body = (await (await app(null, moved).call("GET", "/agents/coder/cli")).json()) as Record<string, unknown>;
+      return { permissions: body.permissions, asksAdmin: body.asksAdmin };
+    };
+    expect(await view({ permissions: "folder", orchestrator: "coder" })).toEqual({ permissions: "folder", asksAdmin: true });
+    expect(await view({ permissions: "all", orchestrator: "coder" })).toEqual({ permissions: "all", asksAdmin: true });
+    expect(await view({ permissions: "folder", orchestrator: "nouva" })).toEqual({ permissions: "folder", asksAdmin: undefined });
+    expect(await view({ permissions: "folder" })).toEqual({ permissions: "folder", asksAdmin: undefined });
+  });
+
+  test("where the agents share the daemon's user the page is told so, and shown what was picked, asking where nothing was", async () => {
+    const view = async (moved: NonNullable<Parameters<typeof app>[1]>) => {
+      const body = (await (await app(null, moved).call("GET", "/agents/coder/cli")).json()) as Record<string, unknown>;
+      return { permissions: body.permissions, sharesUser: body.sharesUser };
+    };
+    expect(await view({ sharesUser: true })).toEqual({ permissions: "risky", sharesUser: true });
+    expect(await view({ sharesUser: true, permissions: "folder" })).toEqual({ permissions: "folder", sharesUser: true });
+    expect(await view({})).toEqual({ permissions: "folder", sharesUser: undefined });
   });
 
   test("show the accounts it moves through, and the one it is on now where it has moved", async () => {
@@ -175,7 +217,7 @@ describe("an external agent's CLI routes", () => {
       registerExternalAgentRoutes(scoped as never, {
         registry: { get: () => ({ config: { id: "coder", external: { cli: "codex" } } }) },
         ctx: { config: { llm: { defaults: {} } } },
-        externalAgents: { preset: () => "risky", models: { of: () => [] }, efforts: { of: () => [] }, unavailable: () => null, login: () => login, row: () => undefined },
+        externalAgents: { preset: () => "risky", asksAdmin: () => false, sharesUser: () => false, models: { of: () => [] }, efforts: { of: () => [] }, unavailable: () => null, login: () => login, row: () => undefined },
       } as never);
       return (await (await scoped.request("/agents/coder/cli")).json()) as { login: unknown; cli: string };
     };
@@ -252,7 +294,25 @@ describe("which CLI answers an agent that exists (0.8.1)", () => {
     expect(refused.status).toBe(400);
     expect(((await refused.json()) as { error: string }).error).toContain("Codex is not installed on this machine");
     expect((await call("POST", "/agents/coder/answered-by", { cli: null })).status).toBe(200);
-    expect(seen).toEqual(["answered coder null"]);
+    // And what the one before offered, and what the agent's chats picked of it, are let go with the change: its page
+    // and its chats went on naming Gemini's models after the agent was moved from Antigravity to Claude Code.
+    expect(seen).toEqual(["answered coder null", "let go coder", "chats of coder back on its own"]);
+  });
+
+  test("moved to a coding CLI, that CLI is asked at once for what it offers: its page lists its models before its first message", async () => {
+    // The list of the one before was let go and nothing asked the new one: the Brain tab said "lists its models here
+    // once a profile is signed in" under a signed-in account, until the agent had answered a message.
+    const { call, seen } = app();
+    expect((await call("POST", "/agents/nouva/answered-by", { cli: "claude-code", profile: "team" })).status).toBe(200);
+    expect(seen).toEqual(["answered nouva claude-code team", "let go nouva", "chats of nouva back on its own", "profiles nouva"]);
+  });
+
+  test("a change the daemon refuses lets nothing go: the agent is answered as before", async () => {
+    const { call, seen } = app();
+    const refused = await call("POST", "/agents/coder/answered-by", { cli: null, profile: "refused" });
+    expect(refused.status).toBe(400);
+    expect(((await refused.json()) as { error: string }).error).toBe("it has no model of its own to answer with");
+    expect(seen).toEqual([]);
   });
 });
 

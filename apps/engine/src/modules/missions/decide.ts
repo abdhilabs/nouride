@@ -57,6 +57,10 @@ function overlaps(a: string, b: string): boolean {
  * open. Slots count missions with a turn or a job: one waiting for a person holds none. One repository, one mission at
  * a time: its folder's repository against every one started and not ended — one waiting for a person still has
  * its work there, and counted with the slots, a second was started over it.
+ *
+ * Its own parent holds nothing against it: a parent takes no turn until the piece it handed out ends (`afterTurn`), so
+ * a piece held behind its parent — handed to the parent's own agent at `per_agent` 1, or to any on a box that runs one
+ * at once — stayed queued while its parent waited for it, and neither ever moved.
  */
 export function blockedBy(
   mission: Mission,
@@ -64,7 +68,8 @@ export function blockedBy(
   settings: Pick<MissionsInForce, "perAgent" | "maxRunning" | "auto" | "slotsOf">,
   repoOf: (workdir: string) => string = repositoryOf,
 ): string | null {
-  const busy = open.filter((other) => other.status === "running" || other.status === "checking");
+  const others = open.filter((other) => other.id !== mission.parentId);
+  const busy = others.filter((other) => other.status === "running" || other.status === "checking");
   // An agent's own slot is its turns' (0.8.11): one being checked runs its checks and a reviewer, a helper, not the agent,
   // and held the slot — a fourth mission waited out msn_b97876's review on 2026-10-31. The box's count still has it.
   const mine = busy.filter((other) => other.agentId === mission.agentId && other.status === "running");
@@ -79,7 +84,7 @@ export function blockedBy(
     return `the box already runs ${busy.map((other) => other.id.slice(0, 10)).join(", ")} (${limit})`;
   }
   const repo = repoOf(mission.workdir);
-  const same = open.find((other) => other.startedAt !== null && !isFinal(other.status) && overlaps(repoOf(other.workdir), repo));
+  const same = others.find((other) => other.startedAt !== null && !isFinal(other.status) && overlaps(repoOf(other.workdir), repo));
   if (same) return `${same.id.slice(0, 10)} is working in the same folder (${repo})`;
   return null;
 }

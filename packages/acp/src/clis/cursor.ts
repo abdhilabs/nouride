@@ -37,7 +37,7 @@ export const cursor: CliRow = {
   install: "nouride agents install cursor",
   // Its installer names it `agent` in `~/.local/bin`, a link into a folder of its version holding `cursor-agent` and
   // what it runs on: the whole folder is the CLI, linked by its own name (seen on Linux, 2026.11.22).
-  script: { url: "https://cursor.com/install", binary: ".local/bin/agent", folder: true },
+  script: { url: "https://cursor.com/install", binary: ".local/bin/agent", folder: true, leaves: [".local/bin/cursor-agent", ".local/share/cursor-agent"] },
   versionArgs: ["--disable-auto-update", "--version"],
   // Its sign-in prints a link and waits, with no browser opened on the box.
   env: { NO_OPEN_BROWSER: "1" },

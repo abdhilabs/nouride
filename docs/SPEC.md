@@ -256,8 +256,10 @@ model = "sonnet"           # as the CLI names it; absent: the CLI's default
   `send_message`, `send_file`, `agent_configure`, `persona`, `skill_root`, `agent_create`, the skill tools, `mcp_search`,
   `secret_save`, `attachment_read` and the agent's own MCP servers — each call run through the executor's own path,
   gated and audited, and marked lent (`ToolContext.lent`): `attachment_read` answers it with a path in the agent's own
-  folder, since the reply carries text alone. Its files, shell and web are the CLI's; `nouride`, `update` and
-  `session_status` stay a Nouride agent's (0.8.11). Its shell keeps the environment its process started with: a
+  folder, since the reply carries text alone. Its files, shell and web are the CLI's; `update` and `session_status`
+  stay a Nouride agent's (0.8.11), and `nouride` is lent to the orchestrator alone (0.8.50): its `restart --now` and
+  `update --now` are refused there, as they would stop its own CLI under the turn that asked, and an update, install or
+  uninstall of the CLI it answers through runs in the background and waits for that turn to end. Its shell keeps the environment its process started with: a
   credential's handle is not in it, and the CLI is started again at a turn where the secrets it starts with changed
   and nothing else of the agent is at work.
 - **What it reads about itself:** a block between Nouride's markers in the CLI's instruction file — in its profile where
@@ -277,9 +279,13 @@ model = "sonnet"           # as the CLI names it; absent: the CLI's default
   is lent. A claude.ai account's connectors stay off in Claude Code: they reach outside the gate.
 - **The models it offers:** the CLI's model option, as a session that opened listed it, kept per agent across a
   restart (`daemon_state`; `external-models.json` before 0.8.18) and suggested on the Brain tab.
-- **Never the orchestrator:** `setOrchestrator` refuses one, and a save of a pack that would make the orchestrator
-  external is put back, saying why. A start that finds one anyway — a hand edit — runs with no orchestrator and says
-  so, rather than refusing to start (`boot/preflight.ts`).
+- **The orchestrator, on a CLI that asks** (0.8.50): an external agent may be the orchestrator where Nouride can set
+  its CLI to ask before a command (a row with a `risky` mode: Claude Code, Codex, Antigravity). Its CLI then runs in
+  that mode whatever its pack says, never free in its folder (`ExternalAgents.preset`), and what it asks is an admin's
+  alone to answer, in a one-to-one chat too (`orchestrator-cli`, `external-agents/permission.ts`), put in front of each
+  admin. On a CLI with no such mode `setOrchestrator` refuses it, a save of a pack that would put the orchestrator on
+  one is put back, saying why, and a start that finds one anyway — a hand edit — runs with no orchestrator and says
+  so, rather than refusing to start (`boot/preflight.ts`). Every CLI was refused before.
 - **Unavailable, saying why:** not installed (with how to install it), not signed in, failing to start — on its status.
   A CLI at a version that has not passed yet answers a one-line prompt first ("OK"); one that does not makes the agent
   unavailable naming the version, the other agents untouched.
@@ -2419,7 +2425,7 @@ are the authority; everything below is a description of them.
 | `interactive` | | The `session` tool: `start`, and every `send` into a running program. When what is about to run or be typed has a more specific class, that class is reported instead |
 | `force-push` | | A remote's history rewritten: `git push --force\|-f\|--force-with-lease\|--mirror`, `+ref`, `:ref`, `--delete` — to any branch. An ordinary push is not |
 | `unwatched` | ✔ | What the second look held in work nobody watches (0.8.0, `tools/second-look.ts`): a mission by the level, an automation's run only where `[security] model_guard` names a model, since a person turned the automation on and that is their yes to what its runs send, to its own chat or any other. Asked under `trusted` too: nobody is there to see it happen. *Always* to it allows that destination for that job's runs (`Job.allowed`), never the agent |
-| `shared-tools` | ✔ | A program installed or updated for every agent, as the daemon's user (0.8.1): `nouride tools run -- <installer …>`. Its install scripts run as the user that owns every pack, the database and the secret store, so it is asked under `trusted` too, *allow once* only, and in a chat only an admin answers it (0.8.9). Through the `nouride` tool it is the orchestrator's alone, and only an installer runs (§7.1) |
+| `shared-tools` | ✔ | A program installed, updated or taken off for every agent, as the daemon's user (0.8.1): `nouride tools run -- <installer …>`, and a coding CLI by its own row, `nouride agents install`, `update` or `uninstall <cli>` (an install and an uninstall from 0.8.50: the install went unasked while an update asked, and an uninstall stops every agent on that CLI). Its install scripts run as the user that owns every pack, the database and the secret store, so it is asked under `trusted` too, *allow once* only, and in a chat only an admin answers it (0.8.9). Through the `nouride` tool it is the orchestrator's alone, and only an installer runs (§7.1) |
 | `system-packages` | ✔ | This machine's packages changed, as root, through `nouride-pkg` (0.8.15): `nouride pkg install\|remove\|upgrade`; `check`, `status` and `refresh` change nothing and are not on the list. *Allow once* only, and in a chat only an admin answers it. `trusted` does not ask: the agent says what it installs. The 0.8.0 list had left it out, and an agent at `balanced` changed packages unasked until 0.8.15 |
 | `persona` | ✔ | An agent's own `SOUL.md`, `IDENTITY.md` or `AGENTS.md` changed, through the `persona` tool (0.8.8), or a folder added to or taken from its skill roots, through `skill_root` (0.8.24). Asked under `trusted` too, and answered in a chat by an admin only, in a one-to-one chat as well |
 | `people` | ✔ | Who People says a person is, changed (0.8.9, N5): `nouride people set\|remove`, and `nouride access approve <code> --as <key>\|--me\|--new`, which puts the code's sender on a person (taking their id off whoever held it). A sender is an admin when the person holding their id holds an admin's dashboard account (`senderIsAdmin`), so a chat linked to an admin answers as one. Asked under `trusted` too; the class is stored with the approval row (`hardline_class`), and only an admin answers it — in a chat, in a one-to-one chat too, on the dashboard (an operator's account is refused) and never another agent's `nouride approvals` (`approval-answerers.ts`) |

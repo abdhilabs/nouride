@@ -55,7 +55,7 @@ export function gatewaySwitch(
 }
 
 /**
- * The setup wizard's "Use Nougate": where the gateway is reached, and whether it has to be turned on first — or null
+ * The setup wizard's "Through Nougate": where the gateway is reached, and whether it has to be turned on first — or null
  * where there is nothing to offer: no gateway, or one that is off where only the server can turn it on.
  */
 export function gatewayOffer(state: SetupState | null | undefined): { mount: string; on: boolean } | null {

@@ -49,7 +49,7 @@ sh /tmp/install.sh --tarball /tmp/nouride-linux-x64.tar.gz
 ```
 
 That is the free edition: WhatsApp and the LLM gateway compiled in (the gateway off until
-`[nougate] in_process = true`, which setup's **Use Nougate** and the LLM Gateway page write), one account, no
+`[nougate] in_process = true`, which setup's **Use a subscription you already have → Through Nougate** and the LLM Gateway page write), one account, no
 external sign-in. Built from a clone without `internals/nougate`, it has no gateway. `pro` adds multi-user
 accounts, Nouverse sign-in and Box pairing.
 

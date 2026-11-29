@@ -72,6 +72,13 @@ function render(node: Node, ctx: Context): string {
 
     case "p": case "div": case "section": case "article": case "main":
     case "blockquote": case "dl": case "dt": case "dd": case "figure": case "figcaption": {
+      // Inside `<pre>` a block is one line of the code, as highlighters draw them (Expressive Code's `div.ec-line`,
+      // Prism's `div.token-line`): ended by one newline, its indentation and an empty line's emptiness kept. As a
+      // paragraph it put a blank line under every line of the block and took the indentation off.
+      if (ctx.pre) {
+        const line = inner();
+        return line.endsWith("\n") ? line : `${line}\n`;
+      }
       const text = inner().trim();
       if (!text) return "";
       if (node.name === "blockquote") {
@@ -285,8 +292,13 @@ function renderTable(table: ElementNode, ctx: Context): string {
  * is indentation this file put there on purpose.
  */
 function tidy(markdown: string): string {
+  // A fenced block is left as the page wrote it: two blank lines in a block of code are the code's.
   return markdown
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
+    .split(FENCED_BLOCK)
+    .map((part, index) => (index % 2 === 1 ? part : part.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n")))
+    .join("")
     .trim();
 }
+
+/** A fenced block as `render` writes one for a `<pre>`, captured so `split` keeps it. */
+const FENCED_BLOCK = /((?<=^|\n)```[^\n]*\n[\s\S]*?\n```(?=\n|$))/;

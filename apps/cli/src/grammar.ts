@@ -41,7 +41,7 @@ export const GRAMMAR: Readonly<Record<string, CommandGrammar>> = {
   start: { forms: { "": NONE } },
   stop: { forms: { "": NONE } },
   setup: {
-    forms: { "": ["--config <file>", "--yes", "--provider <kind>", "--base-url <url>", "--api-key-from-env <var>", "--agent <id>", "--name <name>", "--model <model>", "--prompt <text>", "--headline <text>"] },
+    forms: { "": ["--config <file>", "--yes", "--provider <kind>", "--base-url <url>", "--api-key-from-env <var>", "--agent <id>", "--name <name>", "--model <model>", "--prompt <text>", "--headline <text>", "--cli <id>"] },
   },
   service: {
     forms: {
@@ -57,7 +57,7 @@ export const GRAMMAR: Readonly<Record<string, CommandGrammar>> = {
   tools: { forms: { "": NONE, run: NONE } },
   chat: { forms: { "": NONE, "*": NONE } },
   status: { forms: { "": NONE } },
-  agents: { forms: { "": NONE, scan: NONE, login: NONE, install: NONE, update: NONE } },
+  agents: { forms: { "": NONE, scan: NONE, login: NONE, install: NONE, update: NONE, uninstall: NONE } },
   acp: { forms: { "": ["--agent <id>"] } },
   // `pause` and `resume`, what asleep was called before 0.8.0: kept, untaught.
   agent: {

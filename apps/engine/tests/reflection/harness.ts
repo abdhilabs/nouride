@@ -57,6 +57,8 @@ export interface HarnessOptions {
   conversations?: Record<string, ChatMessage[]>;
   /** Made to wait before each triage answer: a pass still in flight when the next thing happens. */
   triageWaits?: () => Promise<void>;
+  /** The agent's coding CLI answers what names no profile, as the daemon wires it (`ProviderRegistry.throughCli`). */
+  throughCli?: boolean;
 }
 
 export function learning(options: HarnessOptions = {}) {
@@ -82,6 +84,7 @@ export function learning(options: HarnessOptions = {}) {
       return { text: triage ? pick(options.triage, createAnswer(), nth) : pick(options.written, SKILL_ANSWER, nth), toolCalls: [], stopReason: "stop" as const, usage: { inputTokens: 1, outputTokens: 1 } };
     },
   } as unknown as LLMProvider;
+  const throughCli = { calls: 0 };
   const base = fakeAgent();
   const agent = fakeAgent({ config: { ...base.config, llm: { ...base.config.llm, ...(options.smallModel ? { smallModel: options.smallModel } : {}) } } });
   const config: SkillLearningSection = { mode: options.mode ?? "ask", model: options.model ?? "", notifyChat: false };
@@ -96,13 +99,21 @@ export function learning(options: HarnessOptions = {}) {
     conversationKept: (sessionId) => (options.conversations?.[sessionId]?.length ?? 0) > 0,
     skillChanged: (path) => void changed.push(path),
     registry: { get: (id: string) => (id === agent.config.id ? agent : undefined), reloadAll: async () => {} } as unknown as AgentRegistry,
-    providers: { get: () => provider } as unknown as ProviderRegistry,
+    providers: {
+      get: (name: string) => {
+        if (!name) throw new Error('provider profile "" is not defined (known: test)');
+        return provider;
+      },
+      ...(options.throughCli ? { throughCli: () => ({ ...provider, chat: async (request: never) => ((throughCli.calls += 1), provider.chat(request)) }) } : {}),
+    } as unknown as ProviderRegistry,
     agentsDir,
     audit: { record: (entry: AuditEntry) => void audited.push(entry) } as unknown as AuditPort,
     now: () => clock,
   });
   return {
     engine,
+    /** How many calls went to the agent's coding CLI. */
+    throughCli,
     drafts,
     candidates,
     asked,

@@ -55,7 +55,7 @@ describe("a question that waits for its answer", () => {
     const notices = h.told.filter((one) => one.text.includes("Keep the old sheet?"));
     expect(notices).toHaveLength(1);
     expect(notices[0]!.text).toBe(
-      `❓ write the report (${short(mission)}) asks: Keep the old sheet?\n\nA) keep it\nB) drop it\n\nAnswer: reply to this in your own words, or /mission answer ${short(mission)} <your answer> · or accept it as it is: /mission accept ${short(mission)}`,
+      `❓ write the report (${short(mission)}) asks:\n\nKeep the old sheet?\n\nA) keep it\nB) drop it\n\nAnswer: reply to this in your own words, or /mission answer ${short(mission)} <your answer> · or accept it as it is: /mission accept ${short(mission)}`,
     );
     expect(notices[0]!.buttons!.map((button) => button.label)).toEqual(["A: keep it", "B: drop it"]);
     const waiting = h.store.get(mission.id)!;
@@ -96,7 +96,7 @@ describe("a question asked with keep_working", () => {
     });
     const notice = h.told.find((one) => one.text.includes(QUESTION))!;
     expect(notice.text).toBe(
-      `❓ write the report (${short(mission)}) asks, and works on meanwhile: ${QUESTION}\n\nA) take it\nB) leave it out\n\nAnswer: reply to this in your own words, or /mission answer ${short(mission)} <your answer>`,
+      `❓ write the report (${short(mission)}) asks, and works on meanwhile:\n\n${QUESTION}\n\nA) take it\nB) leave it out\n\nAnswer: reply to this in your own words, or /mission answer ${short(mission)} <your answer>`,
     );
     expect(notice.buttons!.map((button) => button.label)).toEqual(["A: take it", "B: leave it out"]);
   });
@@ -135,7 +135,7 @@ describe("a question asked with keep_working", () => {
     expect(h.told.filter((one) => one.text.includes("asks"))).toHaveLength(1);
     const waits = h.told.filter((one) => one.text.includes("waits for it now"));
     expect(waits).toHaveLength(1);
-    expect(waits[0]!.text).toStartWith(`⏸ write the report (${short(mission)}) has done what it could without your answer, and waits for it now: ${QUESTION}`);
+    expect(waits[0]!.text).toStartWith(`⏸ write the report (${short(mission)}) has done what it could without your answer, and waits for it now:\n\n${QUESTION}`);
     expect(waits[0]!.buttons!.map((button) => button.label)).toEqual(["A: take it", "B: leave it out"]);
 
     expect(h.missions.answer(mission.id, "take it", "Gading")).not.toHaveProperty("said");
@@ -197,7 +197,7 @@ describe("one question at a time", () => {
       expect(h.missions.ask(mission.id, { question: "And the gallery?", meanwhile: true })).toMatchObject({ asked: "And the gallery?" });
     });
     // Sent once as a question. The turn then ended with it open, which is said as that and not as the question again.
-    expect(h.told.filter((one) => one.text.includes("asks, and works on meanwhile: And the gallery?"))).toHaveLength(1);
+    expect(h.told.filter((one) => one.text.includes("asks, and works on meanwhile:\n\nAnd the gallery?"))).toHaveLength(1);
     expect(h.told.filter((one) => one.text.includes("And the gallery?"))).toHaveLength(2);
   });
 
@@ -215,7 +215,7 @@ describe("one question at a time", () => {
     const stuck = h.store.get(mission.id)!;
     expect(stuck).toMatchObject({ status: "waiting", waitKind: "stuck", reason: 'it asked the same question 3 times in a row, going round in circles: "Which sheet?"' });
     // Twice in the chat, and twice on its record: the third never left.
-    expect(h.told.filter((one) => one.text.includes("asks: Which sheet?"))).toHaveLength(2);
+    expect(h.told.filter((one) => one.text.includes("asks:\n\nWhich sheet?"))).toHaveLength(2);
     expect(stuck.answers).toHaveLength(2);
     expect(openQuestion(stuck)).toBeNull();
   });
@@ -246,7 +246,7 @@ describe("a question and what else a turn's end finds", () => {
     const finished = h.told.filter((one) => one.text.includes("has finished everything else"));
     expect(finished).toHaveLength(1);
     expect(finished[0]!.text).toBe(
-      `⏸ write it (${short(mission)}) has finished everything else, and waits for your answer before it says it is done: ${QUESTION}\n\nA) take it\nB) leave it out\n\nAnswer: reply to this in your own words, or /mission answer ${short(mission)} <your answer> · or accept it as it is: /mission accept ${short(mission)}`,
+      `⏸ write it (${short(mission)}) has finished everything else, and waits for your answer before it says it is done:\n\n${QUESTION}\n\nA) take it\nB) leave it out\n\nAnswer: reply to this in your own words, or /mission answer ${short(mission)} <your answer> · or accept it as it is: /mission accept ${short(mission)}`,
     );
     expect(finished[0]!.buttons!.map((button) => button.label)).toEqual(["A: take it", "B: leave it out"]);
     // Not also the line for a mission that only ran out of other work.

@@ -11,11 +11,13 @@
 import { join, type SqliteDb } from "@nouride/runtime";
 import type { AgentRegistry } from "@nouride/persona";
 import type { SecretStore } from "@nouride/secrets";
-import type { Gateway, GlobalConfig } from "@nouride/shared";
+import type { Gateway, GlobalConfig, LoadedAgent } from "@nouride/shared";
 import { BoxLoad } from "@/commons/box-load.ts";
 import type { LogStore } from "@/commons/logs.store.ts";
 import type { Notifier } from "@/commons/notify.ts";
 import { RoomWait } from "@/commons/room-wait.ts";
+import type { ExternalAgents } from "@/modules/external-agents/index.ts";
+import { promptOnce } from "@/modules/external-agents/helper-prompt.ts";
 import type { Memory } from "@/modules/memory/index.ts";
 import { MemoryStateStore } from "@/modules/memory/memory-state.store.ts";
 import type { SqliteApprovalGate } from "@/modules/tools/approvals.store.ts";
@@ -95,6 +97,8 @@ export function startUpkeep(
     skillReview: Parameters<typeof startRetentionSweep>[0]["skillReview"];
     /** The knowledge base's wait for room, filled in here once the box's load is sampled (0.8.20). */
     knowledgeRoom: { wait?: () => Promise<unknown> };
+    /** The agents' coding CLIs: one prompt of a helper job is answered there for an agent with no model of Nouride's. */
+    externalAgents?: Pick<ExternalAgents, "connection">;
     /** The pipeline, read when a morning line is sent: it is built after the timers. */
     pipeline: Parameters<typeof startMorning>[0]["pipeline"];
   },
@@ -125,7 +129,9 @@ export function startUpkeep(
   const loadTimer = load.start();
   // Embedding new documents waits while the box is busy, as the night's pass does, for at most two hours a run.
   input.knowledgeRoom.wait = () => new RoomWait(load, { what: "embedding the knowledge base", ceilingMs: 2 * 3_600_000, now: Date.now }).wait();
-  const memoryPass = startMemoryPass({ config, registry: input.registry, providers: stores.providers, usage, turns, memory, db, load });
+  const clis = input.externalAgents;
+  const cli = clis ? { cli: async (agent: LoadedAgent, text: string) => promptOnce(await clis.connection(agent), text) } : {};
+  const memoryPass = startMemoryPass({ config, registry: input.registry, providers: stores.providers, usage, turns, memory, db, load, ...cli });
   // Each person's morning line, at the time they set (0.8.0): what happened while they were away.
   const morningTimer = startMorning({
     config: () => config,

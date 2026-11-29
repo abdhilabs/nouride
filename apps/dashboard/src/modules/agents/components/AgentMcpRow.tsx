@@ -13,6 +13,7 @@ import { Details } from "@/commons/components/ui/Details";
 import { formatBytes } from "@/commons/lib/format";
 import { useSaved } from "@/commons/hooks/use-saved";
 import { McpServerLogin } from "@/commons/components/mcp/McpServerLogin";
+import { McpServerFailure } from "@/commons/components/mcp/McpServerFailure";
 import { AgentMcpTools } from "./AgentMcpTools";
 import { McpSecretEnv, secretEnvPayload, secretEnvProblem, secretEnvRows, type SecretEnvRow } from "@/commons/components/mcp/McpSecretEnv";
 
@@ -76,6 +77,8 @@ export function AgentMcpRow({ agentId, server, admin, onChanged }: { agentId: st
           )
         ) : null}
       </div>
+
+      {server.on && !server.connected && !server.needsLogin ? <McpServerFailure error={server.error} /> : null}
 
       {server.on ? (
         <div className="space-y-3 border-t border-base-content/[0.06] pt-3">

@@ -9,13 +9,13 @@
  * a model. `/stop` and a shutdown are a `session/cancel`.
  */
 
-import { type CliRow, type McpServer, type PlanEntry, type PromptAnswer, type RequestPermissionParams, type StopReason as AcpStopReason } from "@nouride/acp";
+import { type CliRow, type CliUse, type McpServer, type PlanEntry, type PromptAnswer, type RequestPermissionParams, type StopReason as AcpStopReason } from "@nouride/acp";
 import { contained, createLogger, NourideError, type ChatMessage, type ExternalPermissions, type LoadedAgent, type StopReason } from "@nouride/shared";
 import type { ExecutorDeps, TurnRequest, TurnResult } from "@/modules/llm/executor/types.ts";
 import { clockNote, withReminders } from "@/modules/llm/executor/reminders.ts";
 import type { PlanStep } from "@/modules/notes/store.ts";
 import { writeInstruction } from "./instruction.ts";
-import { askPermission } from "./permission.ts";
+import { askPermission, lentToolNamed } from "./permission.ts";
 import { failedInPrompt, promptFailed, signedOut, unavailableReason, type CliConnection } from "./connection.ts";
 import { offeredEfforts, offeredModels, pickedNote, type OfferedModels } from "./models.ts";
 import { folderReady } from "./launch.ts";
@@ -43,11 +43,15 @@ export interface RunnerHost {
   forTurn?(agent: LoadedAgent, signal?: AbortSignal, model?: string): Promise<{ cli: CliConnection; notYet: string[] }>;
   /** The agent's CLI as this install knows it, and the accounts at a limit: a refused message may move the agent (`rotation.ts`). */
   row?(id: string): CliRow | undefined;
-  rotation?: Pick<AccountRotation, "refused" | "early" | "used" | "freeAt">;
+  rotation?: Pick<AccountRotation, "refused" | "refusedAt" | "early" | "used" | "freeAt">;
+  /** The use of the account the agent is on, asked of its maker now, for a message just refused. */
+  useNow?(row: CliRow, agentId: string): Promise<CliUse | null>;
   /** The account's use as the agent's CLI last said it; null where it said none (`use.ts`). */
   accountUse?(agentId: string): AccountUse | null;
   /** After a turn: what the CLI changed of its account's sign-in (a refreshed token) kept as the account's (`account-sign-in.ts`). */
   keepSignIn?(agentId: string): Promise<void>;
+  /** Whether the agent's account has had its sign-in renewed by another agent's CLI since this one's started. */
+  signInRenewed?(agentId: string): boolean;
   /**
    * The session a conversation kept from before, for a CLI that reopens sessions; and keeping a new one, with the
    * fingerprint of the instructions it opened on (`writeInstruction`) — null where they could not be written.
@@ -56,8 +60,8 @@ export interface RunnerHost {
   keepSession(agentId: string, key: string, sessionId: string, instructions: string | null): void;
   /** The fingerprint of the instructions the conversation's session opened on; none where it is not known (0.8.8). */
   instructedWith(agentId: string, key: string): string | undefined;
-  /** A conversation's session let go, open or kept, so its next one is new. */
-  forgetSession(agentId: string, gatewayId: string, chatId: string): void;
+  /** A conversation's session let go, open or kept, so its next one is new: by its key (`cliSessionKey`, or a helper's own). */
+  forgetKey(agentId: string, key: string): void;
   /** Told the processes the CLI started for a session opened here, where the conversation's work is followed. */
   born?(agentId: string, gatewayId: string, chatId: string): ((pids: number[] | null) => void) | undefined;
   /** Whether an open session still owes its chat words it said by itself, or a command it left running. */
@@ -80,12 +84,18 @@ export interface RunnerHost {
   lend?(agentId: string, key: string, req: TurnRequest, deps: ExecutorDeps): () => void;
   /** What the conversation's lent calls made that a page follows, handed over once (`LentTools.takeMade`). */
   made?(agentId: string, key: string): { page?: string; liveEdit?: string } | null;
+  /** Whether this tool of Nouride's is lent to the conversation's turn now. */
+  lends?(agentId: string, key: string, tool: string): boolean;
   /** Nouride's MCP server as this conversation's session is given it, or none. */
   mcpServers?(agentId: string, key: string, connection: CliConnection): McpServer[];
   /** The agent's skills copied where its CLI reads them; returns those it could not read. */
   syncSkills(agent: LoadedAgent, row: CliRow): Promise<string[]>;
-  /** The preset the CLI runs in: the pack's, or `folder` where it says none — and never `folder` where agents are not their own users. */
+  /**
+   * The preset the CLI runs in: the pack's, or `folder` where it says none — and never `folder` where agents are not
+   * their own users. The orchestrator's too; what its CLI does ask is an admin's to answer (`asksAdmin`).
+   */
   preset(chosen?: ExternalPermissions): ExternalPermissions;
+  asksAdmin?(agentId: string): boolean;
   /** What each CLI session was last told of who is here (`situation.ts`), by its id. Kept in memory: told again after a restart. */
   readonly told?: Map<string, Situation>;
   /** What each CLI session said between turns, by itself (`own-words.ts`). */
@@ -163,6 +173,7 @@ export class ExternalTurnRunner {
     const early = row && agent ? this.host.rotation?.early(row, agent, model) : null;
     if (early) tell(early);
     let ask = req;
+    let renewed = false;
     // Each move marks an account, so the moves end by themselves; counted all the same, so nothing can move for ever.
     for (let moves = accountsOf(external ?? { cli: "" }).length; ; moves -= 1) {
       this.worked = false;
@@ -172,9 +183,19 @@ export class ExternalTurnRunner {
         if (row && agent) this.host.rotation?.used(row, agent, this.host.accountUse?.(agent.id) ?? null);
         return moved ? { ...answered, text: `${moved}${answered.text}` } : answered;
       } catch (err) {
+        // Signed out on a sign-in its account has since renewed: another agent's CLI on the account renewed the token
+        // while this one ran on the older, which its maker then refused. Its CLI is started again on the account's
+        // (`connection`), and the message sent again, once: a person was asked to sign in again for it before.
+        if (!renewed && !req.signal?.aborted && row && this.host.signInRenewed?.(this.agent.config.id) && signedOut(row, err instanceof NourideError && err.cause !== undefined ? err.cause : err)) {
+          renewed = true;
+          moves += 1;
+          log.info("an agent's CLI was signed out on a sign-in its account has renewed since: started again on the newer one", { agent_id: this.agent.config.id, cli: row.id });
+          if (this.worked) ask = { ...req, userMessage: { ...req.userMessage, content: GO_ON } };
+          continue;
+        }
         let note: string | null;
         try {
-          note = req.signal?.aborted || moves <= 0 ? null : this.movedBy(err, model);
+          note = req.signal?.aborted || moves <= 0 ? null : (this.movedBy(err, model) ?? (await this.movedByUse(model)));
         } catch (spent) {
           throw this.held(spent, model);
         }
@@ -196,6 +217,19 @@ export class ExternalTurnRunner {
   }
 
   /**
+   * A message refused by nothing the CLI's connector marks as a limit, for an agent with another account to go on
+   * with: its account's use is asked of its maker then, and a window of it used up was the limit (`refusedAt`). One read
+   * a failed message, and none for an agent with the one account, which has nowhere to move.
+   */
+  private async movedByUse(model: string): Promise<string | null> {
+    const external = this.agent.config.external;
+    const row = external && this.host.row?.(external.cli);
+    if (!row || !external || !this.host.useNow || accountsOf(external).length < 2) return null;
+    const use = await this.host.useNow(row, this.agent.config.id).catch(() => null);
+    return this.host.rotation?.refusedAt(row, { id: this.agent.config.id, name: this.agent.config.displayName, external }, use, model) ?? null;
+  }
+
+  /**
    * A turn refused for its account's limit, where every account it has is at one that said its end: thrown again with
    * the first end, so the turn is held until then (`pipeline/provider-resume.ts`). Any other failure as it was.
    */
@@ -208,6 +242,12 @@ export class ExternalTurnRunner {
     return at ? new NourideError(err.code, err.message, err.userMessage, { cause: err.cause, retryAt: at }) : err;
   }
 
+  /** Whether a CLI's question is about a tool of Nouride's own that this turn is lent: Nouride's gate decides that call. */
+  private asksOfLent(request: RequestPermissionParams, agentId: string, key: string): boolean {
+    const own = lentToolNamed(request.toolCall.name?.trim() || request.toolCall.title?.trim().split(/\s+/)[0]);
+    return own !== null && this.host.lends?.(agentId, key, own) === true;
+  }
+
   /** The model a turn runs on, by the word its CLI takes: this chat's, else the pack's, else the CLI's own. */
   private modelOf(req: TurnRequest): string {
     return req.model ?? this.agent.config.external?.model ?? OWN_MODEL;
@@ -217,7 +257,8 @@ export class ExternalTurnRunner {
     const external = this.agent.config.external;
     if (!external) throw new NourideError("external_agent", `${this.agent.config.id} is not an external agent`);
     const agentId = this.agent.config.id;
-    const key = cliSessionKey(req.gatewayId, req.chatId);
+    // A helper's turn has a conversation of its own in the CLI: its parent's prompt is waiting in the chat's.
+    const key = req.cliSession ?? cliSessionKey(req.gatewayId, req.chatId);
     const turnMessages: ChatMessage[] = [req.userMessage];
     const empty = (paused: boolean): TurnResult => this.result(req, "", turnMessages, [], 0, 0, "stop", paused);
     if (req.pause?.()) return empty(true);
@@ -294,10 +335,13 @@ export class ExternalTurnRunner {
      * and the folder itself are kept — deleting those is the person's call.
      */
     const deleteScope = req.gatewayId === MISSION_GATEWAY_ID && req.privateDir ? missionDeleteScope(ownFolderOf(req.privateDir, req.chatId), req.workdir) : null;
-    const free = this.host.preset(this.agent.config.external!.permissions) === "folder";
+    const preset = this.host.preset(this.agent.config.external!.permissions);
+    const free = preset === "folder";
+    const admin = this.host.asksAdmin?.(agentId) === true;
     /** What the CLI asks permission for, asked as the turn's approval, its step announced above the question. */
     const permit = (read: UpdateReader) => async (request: RequestPermissionParams) => {
       read.announce(request.toolCall.toolCallId, request.toolCall.title);
+      const lent = preset !== "all" && this.asksOfLent(request, agentId, key);
       const outcome = await askPermission({
         cli: cli.row.id,
         cliName: cli.row.name,
@@ -315,6 +359,8 @@ export class ExternalTurnRunner {
         },
         waiting: (approvalId, tool) => inOrder(() => this.deps.onActivity?.("waiting", `waiting for approval: ${tool}`, { callId: request.toolCall.toolCallId, name: tool, approvalId })),
         ...(free ? { free } : {}),
+        ...(lent ? { lent } : {}),
+        ...(admin ? { admin } : {}),
         ...(deleteScope ? { deleteScope } : {}),
         allowedAlone: (tool, command, targets) => {
           log.info("a delete inside the mission's folder allowed without asking", { agent_id: agentId, mission: req.chatId, tool, command, targets });
@@ -467,6 +513,8 @@ export class ExternalTurnRunner {
       release();
       this.host.spending?.clear(agentId, key);
       letSession?.();
+      // A helper's conversation ends with its turn: kept, each would be a session nobody comes back to.
+      if (req.cliSession) this.host.forgetKey(agentId, key);
       endLending?.();
       req.signal?.removeEventListener("abort", cancel);
     }
@@ -493,7 +541,7 @@ export class ExternalTurnRunner {
     // Before the session: a CLI reads its instruction file when one opens. In the agent's own folder or the CLI's
     // profile, never a mission's — that may be a person's repository, whose files are theirs. A file it cannot write
     // leaves the CLI as it was, and the turn goes on — said, not fatal.
-    const instructions = await writeInstruction(this.agent, cli, own, { missions: lent(req, "mission"), work: lent(req, "work"), memory: lent(req, "memory_write"), links: lent(req, "work") || lent(req, "mission") || lent(req, "schedule") }).catch((err: unknown) => {
+    const instructions = await writeInstruction(this.agent, cli, own, { missions: lent(req, "mission"), work: lent(req, "work"), memory: lent(req, "memory_write"), links: lent(req, "work") || lent(req, "mission") || lent(req, "schedule"), admin: this.host.asksAdmin?.(agentId) === true && lent(req, "nouride") }).catch((err: unknown) => {
       this.deps.onActivity?.("note", `could not write ${cli.row.instructionFile}: ${String(err)}`);
       return null;
     });
@@ -509,7 +557,7 @@ export class ExternalTurnRunner {
      */
     const open = cli.sessionOf(key);
     if (instructions !== null && (open ?? this.host.keptSession(agentId, key)) && this.host.instructedWith(agentId, key) !== instructions && !(open && this.host.owes(agentId, cli, open))) {
-      this.host.forgetSession(agentId, req.gatewayId, req.chatId);
+      this.host.forgetKey(agentId, key);
     }
     // Its Nouride skills, where its CLI reads its own — in any folder, a mission's too.
     await this.host.syncSkills(this.agent, cli.row)
@@ -558,7 +606,9 @@ export class ExternalTurnRunner {
     if (!row) {
       const message = err instanceof Error ? err.message : String(err);
       this.host.setUnavailable(this.agent.config.id, message);
-      return new NourideError("external_agent", message, message);
+      // With what its CLI itself said, where a start failed: whether that was a sign-in refused is read from it, not
+      // from the sentence made of it.
+      return new NourideError("external_agent", message, message, { cause: err instanceof NourideError && err.cause !== undefined ? err.cause : err });
     }
     // Its stderr says "not installed" only of a CLI that never answered: an old "server not found" line in a running
     // CLI's tail turned a later failure into "not installed here" (0.8.1).

@@ -6,7 +6,7 @@
 
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Plus, Settings } from "lucide-react";
 import { api } from "@/commons/lib/api";
 import type { AgentSummary } from "@nouride/wire";
@@ -25,7 +25,7 @@ import { looksOf } from "@/commons/cat/look";
 import { useTextFilter } from "@/commons/lib/use-text-filter";
 import { PAGE_ASKS } from "@/commons/components/agents/page-asks";
 
-export default function AgentListPage() {
+export default function AgentListPage({ asked }: { /** The agent its address names (`?agent=`): shown as one picked in the Office is. */ asked?: string } = {}) {
   // Polled while the page is open, so what each agent is doing stays true; not in a hidden tab.
   const status = useQuery({ queryKey: ["status"], queryFn: api.status, refetchInterval: 10_000 });
   const gateways = useQuery({ queryKey: ["gateways"], queryFn: api.gateways, retry: false });
@@ -49,8 +49,18 @@ export default function AgentListPage() {
    * a row pressed opens under that row. One at a time: the same agent's actions are never on the page twice.
    */
   const [shown, setShown] = useState<{ agentId: string; at: "office" | "row" } | null>(null);
-  const pick = (agentId: string | null) => setShown(agentId ? { agentId, at: "office" } : null);
-  const openRow = (agentId: string | null) => setShown(agentId ? { agentId, at: "row" } : null);
+  // Arrived from a chat's head: that agent is shown as one picked in the Office is, its card under the Office and its
+  // cat marked where the Office has room for it. Past the Office's seats it has no cat there, and its card all the
+  // same. The address lets go of it at the next pick or close, so the same link opens it again.
+  useEffect(() => {
+    if (asked) setShown({ agentId: asked, at: "office" });
+  }, [asked]);
+  const show = (next: { agentId: string; at: "office" | "row" } | null) => {
+    setShown(next);
+    if (asked) void navigate({ to: "/agents", search: {}, replace: true });
+  };
+  const pick = (agentId: string | null) => show(agentId ? { agentId, at: "office" } : null);
+  const openRow = (agentId: string | null) => show(agentId ? { agentId, at: "row" } : null);
   const platformsOf = (agentId: string) => (gateways.data?.gateways ?? []).filter((gateway) => gateway.agent === agentId).map((gateway) => gateway.platform);
   // On a phone a cat's press and a row's both open the agent's sheet; from a tablet up, where they always did.
   const wide = useWide();
@@ -147,7 +157,7 @@ export default function AgentListPage() {
         <>
           {/* The office first: who is doing what, at a glance. Picking a cat shows that agent right under it. */}
           <OfficeView selected={picked ? picked.id : (sheetAgent?.id ?? null)} onSelect={pick} />
-          {picked ? <PickedAgent row={{ agent: picked, platforms: platformsOf(picked.id) }} orchestrator={orchestrator} look={looks.get(picked.id)} onClose={() => setShown(null)} /> : null}
+          {picked ? <PickedAgent row={{ agent: picked, platforms: platformsOf(picked.id) }} orchestrator={orchestrator} look={looks.get(picked.id)} onClose={() => show(null)} /> : null}
           {/* The filter and the search stay at the top of the window while the list scrolls under them. */}
           <StickyBar
             label="Which agents"
@@ -179,7 +189,7 @@ export default function AgentListPage() {
               row={sheetAgent ? { agent: sheetAgent, platforms: platformsOf(sheetAgent.id) } : undefined}
               orchestrator={orchestrator}
               look={sheetAgent ? looks.get(sheetAgent.id) : undefined}
-              onClose={() => setShown(null)}
+              onClose={() => show(null)}
             />
           )}
         </>

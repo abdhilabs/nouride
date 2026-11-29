@@ -18,12 +18,15 @@ export function CliUpdateBadge({ agents }: { agents: readonly { external?: { cli
   // The server looks at each CLI at most once a minute and asks what is out once a day: ten minutes here is plenty.
   // Asked only where an agent works in a CLI. Who is told is `clisToUpdate`'s to say, in one place.
   const scan = useQuery({ queryKey: ["external-clis"], queryFn: () => api.externalClis(), staleTime: 10 * 60_000, retry: false, enabled: agents.some((agent) => agent.external) });
-  const words = cliUpdateWords(clisToUpdate(scan.data?.clis ?? [], agents, admin));
+  const out = clisToUpdate(scan.data?.clis ?? [], agents, admin);
+  const words = cliUpdateWords(out);
   if (!words) return null;
+  // One CLI: its row opens. Several: the list, each row saying its own update.
+  const only = out.length === 1 ? out[0]!.id : undefined;
   return (
     <Link
       to="/models"
-      search={{ tab: "clis" }}
+      search={only ? { tab: "clis", cli: only } : { tab: "clis" }}
       data-cli-update
       className="flex items-center gap-2 rounded-full border border-info/40 bg-info/10 px-3 py-1.5 text-xs font-semibold text-info shadow-xs transition-colors hover:bg-info/15 max-sm:min-h-8"
     >

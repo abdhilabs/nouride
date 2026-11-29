@@ -124,8 +124,9 @@ export function registerAgentToolRoutes(control: ControlApp, deps: ControlDeps):
     if (!atLeast(principal, "admin")) return c.json({ error: "admin only" }, 403);
     const result = await deps.setup.setOrchestrator({ agentId: c.req.param("id"), actor: principal.actor });
     if (result.ok) return c.json({ ok: true } satisfies { ok: true });
-    // Not found only when there is no such agent: an external one refused, or a config that would not save, was a 404
-    // too (0.8.10, the live box) — said for an agent that is there.
-    return c.json({ error: result.error, plain: "This agent cannot be the main agent. Nothing was changed." }, deps.registry.get(c.req.param("id")) ? 409 : 404);
+    // Not found only when there is no such agent: one refused, or a config that would not save, was a 404 too (0.8.10,
+    // the live box) — said for an agent that is there.
+    const plain = result.field === "cli" ? "This agent works through a coding CLI that Nouride cannot set to ask first, so it cannot be the main agent. Nothing was changed." : "This agent cannot be the main agent. Nothing was changed.";
+    return c.json({ error: result.error, plain }, deps.registry.get(c.req.param("id")) ? 409 : 404);
   });
 }

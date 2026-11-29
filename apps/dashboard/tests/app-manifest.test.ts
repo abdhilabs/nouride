@@ -229,11 +229,13 @@ describe("index.html", () => {
   });
 });
 
-describe("no service worker", () => {
-  test("none is registered and none is shipped: nothing can hold an installed dashboard on an old build", () => {
+describe("the shell's service worker", () => {
+  test("is registered in one place, and only the build writes it: a worker that names no build could hold an old one", () => {
+    // `commons/lib/shell-worker.ts` registers `sw.js`, which the build writes with the build's name in it
+    // (`apps/dashboard/scripts/shell-worker.ts`); a hand-written worker in `public/` would keep one name across builds.
     const sources = (readdirSync(join(ROOT, "src"), { recursive: true }) as string[]).filter((file) => /\.(ts|tsx)$/.test(file));
-    const registering = sources.filter((file) => readFileSync(join(ROOT, "src", file), "utf8").includes("serviceWorker"));
-    expect(registering).toEqual([]);
+    const registering = sources.filter((file) => readFileSync(join(ROOT, "src", file), "utf8").includes("serviceWorker.register"));
+    expect(registering.map((file) => file.replaceAll("\\", "/"))).toEqual(["commons/lib/shell-worker.ts"]);
     expect(readdirSync(join(ROOT, "public")).filter((file) => /(^sw|worker)\.js$/i.test(file))).toEqual([]);
     expect(html).not.toContain("serviceWorker");
   });

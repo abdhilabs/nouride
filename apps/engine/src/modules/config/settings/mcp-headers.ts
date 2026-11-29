@@ -7,12 +7,11 @@
  * the library's, as its `auth_secret` is. A literal is the server's, the same for every agent on it.
  */
 
-import { parseToml } from "@nouride/runtime";
-import { mcpLibraryPath, parseMcpLibrary, readMcpLibrary } from "@nouride/persona";
+import { mcpLibraryPath, parseMcpLibraryText } from "@nouride/persona";
 import { createLogger, type McpServerConfig } from "@nouride/shared";
 import { editPackFile } from "@/modules/config/config-file.ts";
 import { upsertMcpServer, type McpServerEdit } from "@/modules/config/edit-blocks.ts";
-import { reloadAll, users, writeChoices, type McpField, type McpPacks } from "./mcp.ts";
+import { libraryLoads, libraryServer, reloadAll, users, writeChoices, type McpField, type McpPacks } from "./mcp.ts";
 import type { SaveResult, SettingsDeps } from "./types.ts";
 
 const log = createLogger("config.mcp");
@@ -41,8 +40,8 @@ export async function changeServerHeader(deps: Pick<SettingsDeps, "secrets" | "a
   if (change.secret !== undefined && !deps.secrets.inventory().some((entry) => entry.name === change.secret)) {
     return { ok: false, field: "token", error: `no secret "${change.secret}": store it first (nouride secrets set ${change.secret})` };
   }
-  const server = (await readMcpLibrary(change.packs.agentsDir)).servers.find((entry) => entry.name === change.server);
-  if (!server) return { ok: false, field: "name", error: `no MCP server "${change.server}" in the library` };
+  const server = await libraryServer(change.packs.agentsDir, change.server);
+  if ("error" in server) return { ok: false, field: "name", error: server.error };
   if (server.transport === "stdio") return { ok: false, field: "name", error: `"${change.server}" is a stdio server, which has no headers: its credential is a variable (--env)` };
 
   const saved = change.agentId ? await agentHeader(change, header) : await libraryHeader(change, server, header);
@@ -72,9 +71,10 @@ async function libraryHeader(change: HeaderChange, server: McpServerConfig, head
     path: mcpLibraryPath(change.packs.agentsDir),
     reload: () => reloadAll(change.packs, users(change.packs, server.name).map((agent) => agent.id)),
     edit: (text) => {
+      libraryLoads(text);
       const next = upsertMcpServer(text, edit);
       // The loader's own reading: a header another key already sets, or a literal that looks like a key, is refused.
-      parseMcpLibrary(parseToml<Record<string, unknown>>(next));
+      parseMcpLibraryText(next);
       return next;
     },
   });

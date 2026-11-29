@@ -1,7 +1,8 @@
 /**
- * The orchestrator made external while the daemon runs (0.8.1). A Files-tab save adding `[external]` to its config.toml
- * was taken, and the next start refused the file — a restart or the nightly update crash-looped every agent. A save is
- * put back now, saying why; a hand edit that still gets there is said at start, which runs with no orchestrator.
+ * The orchestrator put on a coding CLI while the daemon runs. On one Nouride can set to ask before a command it
+ * loads. On one it cannot, a Files-tab save adding `[external]` to its config.toml was taken, and the next start
+ * refused the file — a restart or the nightly update crash-looped every agent (0.8.1, when every CLI was refused). Such
+ * a save is put back, saying why; a hand edit that still gets there is said at start, which runs with no orchestrator.
  * A real registry over packs on disk, with the `refuse` boot gives it, and the real file editor and preflight.
  */
 
@@ -18,6 +19,8 @@ import { stateRows } from "../helpers.ts";
 
 const PACK = '[agent]\ndisplay_name = "Nouva"\n';
 const EXTERNAL = '\n[external]\ncli = "codex"\n';
+/** A CLI with no mode Nouride can set: it runs as its own settings say. */
+const NEVER_ASKS = '\n[external]\ncli = "cursor"\n';
 
 let root: string;
 let config: GlobalConfig;
@@ -34,7 +37,7 @@ async function registry(): Promise<AgentRegistry> {
   return await AgentRegistry.create({
     agentsDir: config.daemon.agentsDir,
     llmDefaults: { ...DEFAULT_CONFIG.llm.defaults, provider: "p", model: "m" },
-    knownClis: ["codex", "claude-code"],
+    knownClis: ["codex", "claude-code", "cursor"],
     refuse: refusingExternalOrchestrator(config),
   });
 }
@@ -54,43 +57,61 @@ beforeEach(() => {
 
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-describe("a save that makes the orchestrator external", () => {
-  test("from the Files tab is put back, saying why, and the running agent stays a Nouride one", async () => {
+const REFUSAL =
+  "nouva works through Cursor CLI, which Nouride cannot set to ask before it runs a command, and the orchestrator is the agent anyone in a room reaches. " +
+  "Make an agent on a model the orchestrator, or one on a coding CLI that asks (Claude Code, Codex, Antigravity).";
+
+describe("a save that puts the orchestrator on a coding CLI", () => {
+  test("on one that asks, from the Files tab, is taken: the orchestrator answers through it", async () => {
     const agents = await registry();
     const files = new FileService({ agentsDir: config.daemon.agentsDir, configPath: join(root, "config.toml"), registry: agents, config });
-    const saved = await files.write({ agentId: "nouva", name: "config.toml", content: PACK + EXTERNAL, actor: "admin" });
-    expect({ ok: saved.ok, error: saved.ok ? "" : saved.error }).toEqual({
-      ok: false,
-      error:
-        "Saved nothing: with that change the agent no longer loads. agents/nouva/config.toml [external]: nouva is an external agent: " +
-        "Nouride's approval level, fixed list and tool switches do not reach its coding CLI's own commands, and the orchestrator is the agent anyone in a room reaches. Make a Nouride agent the orchestrator, and hand work to nouva with ask_agent.",
-    });
+    expect(await files.write({ agentId: "nouva", name: "config.toml", content: PACK + EXTERNAL, actor: "admin" })).toMatchObject({ ok: true });
+    expect({ file: configOf("nouva"), external: agents.get("nouva")?.config.external }).toEqual({ file: PACK + EXTERNAL, external: { cli: "codex" } });
+  });
+
+  test("on one Nouride cannot set to ask, is put back, saying why, and the running agent stays as it was", async () => {
+    const agents = await registry();
+    const files = new FileService({ agentsDir: config.daemon.agentsDir, configPath: join(root, "config.toml"), registry: agents, config });
+    const saved = await files.write({ agentId: "nouva", name: "config.toml", content: PACK + NEVER_ASKS, actor: "admin" });
+    expect({ ok: saved.ok, error: saved.ok ? "" : saved.error }).toEqual({ ok: false, error: `Saved nothing: with that change the agent no longer loads. agents/nouva/config.toml [external]: ${REFUSAL}` });
     expect({ file: configOf("nouva"), external: agents.get("nouva")?.config.external }).toEqual({ file: PACK, external: undefined });
-    // Any other agent is its own to hand to a CLI.
-    expect(await files.write({ agentId: "nix", name: "config.toml", content: `[agent]\ndisplay_name = "Nix"\n${EXTERNAL}`, actor: "admin" })).toMatchObject({ ok: true });
-    expect(agents.get("nix")?.config.external).toEqual({ cli: "codex" });
+    // Any other agent is its own to hand to that CLI.
+    expect(await files.write({ agentId: "nix", name: "config.toml", content: `[agent]\ndisplay_name = "Nix"\n${NEVER_ASKS}`, actor: "admin" })).toMatchObject({ ok: true });
+    expect(agents.get("nix")?.config.external).toEqual({ cli: "cursor" });
   });
 
   test("by hand, then reloaded, is refused the same way — every save of a pack ends in that reload", async () => {
     const agents = await registry();
-    writeFileSync(join(root, "agents", "nouva", "config.toml"), PACK + EXTERNAL);
-    await expect(agents.reload("nouva")).rejects.toThrow("Make a Nouride agent the orchestrator");
+    writeFileSync(join(root, "agents", "nouva", "config.toml"), PACK + NEVER_ASKS);
+    await expect(agents.reload("nouva")).rejects.toThrow("which Nouride cannot set to ask before it runs a command");
     expect(agents.get("nouva")?.config.external).toBeUndefined();
   });
 });
 
-describe("a start with an external orchestrator on disk", () => {
-  test("says so and runs with no orchestrator, rather than refusing to start", async () => {
-    pack("nouva", PACK + EXTERNAL);
+describe("a start with the orchestrator on a coding CLI on disk", () => {
+  const start = async (external: string) => {
+    pack("nouva", PACK + external);
     const agents = await registry();
     const said: string[] = [];
     addLogSink((entry) => {
       if (entry.level === "warn") said.push(entry.message);
     });
     runPreflightChecks({ config, registry: agents, providers: { available: () => [] } as never, credentialsDir: join(root, ".credentials"), state: stateRows() });
-    expect(config.daemon.orchestrator).toBeUndefined();
-    expect(said).toContain("config.toml [daemon] orchestrator names nouva, an external agent, so this start runs with no orchestrator");
-    // The agent itself loads and answers through its CLI.
+    return { agents, said };
+  };
+
+  test("on one that asks, it is the orchestrator, and nothing is said", async () => {
+    const { agents, said } = await start(EXTERNAL);
+    expect(config.daemon.orchestrator).toBe("nouva");
+    expect(said.filter((line) => line.includes("orchestrator"))).toEqual([]);
     expect(agents.get("nouva")?.config.external).toEqual({ cli: "codex" });
+  });
+
+  test("on one Nouride cannot set to ask, says so and runs with no orchestrator, rather than refusing to start", async () => {
+    const { agents, said } = await start(NEVER_ASKS);
+    expect(config.daemon.orchestrator).toBeUndefined();
+    expect(said).toContain("config.toml [daemon] orchestrator names nouva, on a coding CLI that cannot be set to ask, so this start runs with no orchestrator");
+    // The agent itself loads and answers through its CLI.
+    expect(agents.get("nouva")?.config.external).toEqual({ cli: "cursor" });
   });
 });

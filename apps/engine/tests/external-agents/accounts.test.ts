@@ -208,9 +208,16 @@ describe("coding-CLI accounts", () => {
     await service.keepSignIn("coder");
     expect(readFileSync(join(dir, ".cli-accounts", "solo", "work", "profile", "auth.json"), "utf8")).toBe("solo-token-2, refreshed");
     expect(await service.connection(coder)).toBe(coders);
+    // Nox's CLI runs on the older one, which the account has renewed since: said, so a turn of its refused as signed
+    // out is started again on the newer one and not left for a person to sign in. Coder's own is the newest.
+    expect([service.signInRenewed("coder"), service.signInRenewed("nox")]).toEqual([false, true]);
+    // Nox's turn ends on its older copy, unchanged: it is not written over what Coder's CLI renewed.
+    await service.keepSignIn("nox");
+    expect(readFileSync(join(dir, ".cli-accounts", "solo", "work", "profile", "auth.json"), "utf8")).toBe("solo-token-2, refreshed");
     // Nox's CLI started with the older one: started again, and given the newest.
     expect(await service.connection(nox)).not.toBe(noxes);
     expect(readFileSync(join(privateWorkspace(dir, "nox"), ".cli", "solo", "work", "auth.json"), "utf8")).toBe("solo-token-2, refreshed");
+    expect(service.signInRenewed("nox")).toBe(false);
   });
 
   test("a sign-in that fails leaves the account's sign-in as it was", async () => {
@@ -251,6 +258,14 @@ describe("coding-CLI accounts", () => {
     expect(file.load()).toEqual({ fake: [] });
   });
 
+  test("each account's kept token is named as the secret store names it, with whose sign-in it is; one with no token is not", () => {
+    // What the Secrets page says uses it: unsaid, the token read as a secret nothing needs.
+    const accounts = new CliAccounts({ file: { load: () => ({ fake: ["default", "work"] }), save: () => {} }, tokens: { get: (name) => (name === "cli-fake-default" ? "fk-tok-x" : undefined), set: async () => {}, delete: async () => true } });
+    const row = { id: "fake", name: "Fake CLI", install: "", sharedLogin: { args: [], env: "FAKE_TOKEN", tokenPrefix: "fk-" } } as unknown as CliRow;
+    const files = { id: "other", name: "Other CLI", install: "" } as unknown as CliRow;
+    expect(accounts.tokenSecrets([row, files])).toEqual([{ name: "cli-fake-default", usedBy: "Fake CLI's sign-in (account default)" }]);
+  });
+
   test("listed: every account an agent moves through, the limits each is at, and where an agent is now", async () => {
     const accounts = new CliAccounts({ file: { load: () => ({ fake: ["spare"] }), save: () => {} }, tokens: { get: (name) => (name === "cli-fake-work" ? undefined : "fk-tok-x"), set: async () => {}, delete: async () => true } });
     const row = { id: "fake", name: "Fake CLI", install: "", sharedLogin: { args: [], env: "FAKE_TOKEN", tokenPrefix: "fk-" } } as unknown as CliRow;
@@ -266,6 +281,10 @@ describe("coding-CLI accounts", () => {
       // Named only in an agent's list: an account of the CLI all the same, here not signed in.
       { name: "work", signedIn: false, agents: [] },
     ]);
+    // Its maker's terms are said where its row names the page, and not where it names none.
+    expect(view!.terms).toBeUndefined();
+    const [termed] = await accounts.list([{ ...row, terms: "https://maker.example/terms" }], [], [nox], async () => []);
+    expect(termed!.terms).toBe("https://maker.example/terms");
     // With nothing that says: as it was listed before.
     const [plain] = await accounts.list([row], [], [nox], async () => [{ name: "rina", inUse: true, signedIn: true, reason: null }]);
     expect(plain!.accounts).toEqual([{ name: "rina", signedIn: true, agents: [{ id: "nox", name: "Nox", signedIn: true }] }, { name: "spare", signedIn: true, agents: [] }]);

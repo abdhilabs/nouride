@@ -37,6 +37,8 @@ export interface CliAccountsView {
   name: string;
   /** Who makes it: "Anthropic". */
   maker?: string;
+  /** Its maker's terms for the account it signs in with (`CliRow.terms`). */
+  terms?: string;
   installed: boolean;
   version?: string;
   /** The package `version` is of, and where that version stands against the ones this Nouride was tested with (0.8.24). */
@@ -47,10 +49,21 @@ export interface CliAccountsView {
   install: string;
   /** Signed in once for every agent on an account, or once per agent. */
   shared: boolean;
+  /**
+   * A limit of its accounts is told: its connector marks a message refused for one, or its use is read. So an agent
+   * given several accounts moves to its next when one is used up (`rotation.ts`). Absent: nothing would ever move it.
+   */
+  moves?: true;
   /** Whether Nouride can run its sign-in here, and what to know beside it. */
   canLogin: boolean;
   loginNote?: string;
   accounts: CliAccountView[];
+  /** Nouride installs it itself, from its card: a package, or its maker's script. */
+  installs?: true;
+  /** Nouride installed the one that is there, and its card takes it off (`ScannedCli.uninstalls`). */
+  uninstalls?: true;
+  /** Its version failed its check and this one passed before it: offered back. */
+  wayBack?: string;
 }
 
 export interface AccountsDeps {
@@ -80,6 +93,11 @@ export class CliAccounts {
     if (!this.deps.tokens) throw new Error("this daemon keeps no secrets");
     await this.deps.tokens.set(tokenSecretName(row.id, account), token);
     this.add(row.id, account);
+  }
+
+  /** Each account's token as the secret store names it, with whose sign-in it is: what the Secrets page says uses it. */
+  tokenSecrets(rows: readonly CliRow[]): { name: string; usedBy: string }[] {
+    return rows.flatMap((row) => this.names(row.id).filter((account) => this.token(row, account) !== undefined).map((account) => ({ name: tokenSecretName(row.id, account), usedBy: `${row.name}'s sign-in (account ${account})` })));
   }
 
   /** The accounts added for a CLI on the Models page, which any of its agents may pick. */
@@ -148,6 +166,7 @@ export class CliAccounts {
         name: row.name,
         ...(row.experimental ? { experimental: true as const } : {}),
         ...(row.maker ? { maker: row.maker } : {}),
+        ...(row.terms ? { terms: row.terms } : {}),
         installed: scan?.installed ?? false,
         ...(scan?.version ? { version: scan.version } : {}),
         ...(row.package ? { package: row.package } : {}),
@@ -155,9 +174,12 @@ export class CliAccounts {
         ...(scan?.parts ? { parts: scan.parts } : {}),
         install: row.install,
         shared: Boolean(row.sharedLogin),
+        ...(row.limit || row.readUse || row.use ? { moves: true as const } : {}),
         canLogin: Boolean(row.sharedLogin ?? row.login?.length),
         ...(row.loginNote ? { loginNote: row.loginNote } : {}),
         accounts,
+        ...(scan?.installs ? { installs: true as const } : {}),
+        ...(scan?.uninstalls ? { uninstalls: true as const } : {}),
       });
     }
     return views;

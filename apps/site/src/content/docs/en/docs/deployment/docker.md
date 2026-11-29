@@ -142,7 +142,7 @@ that turns it on: the code is not in there.
 
 ### Nougate in the container
 
-Nougate is off until you choose **Use Nougate** in setup or turn it on from its page (**Open Nougate** on
+Nougate is off until you choose **Use a subscription you already have → Through Nougate** in setup or turn it on from its page (**Open Nougate** on
 **Models**). Its dashboard is that page, behind the same sign-in, and it keeps its state, its accounts, providers and
 `nougate.db`, in `./nouride/nougate/data/`, inside the same single volume mount. Publish port `18256` as well only
 for what calls the gateway directly: other tools with a gateway key, or its standalone console at

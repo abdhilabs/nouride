@@ -153,6 +153,8 @@ export function Composer(props: ComposerProps) {
           </button>
           <textarea
             ref={textareaRef}
+            // What a new build's reload waits on (`shell-worker.ts`): a message half written here, focused or not.
+            data-composer
             // One line is 40px, its text centred on the 20px the 32px buttons beside it centre on (`mb-1`): at 42px
             // with a 1.625 line height the text sat 5px above the icons.
             className="w-full bg-transparent border-0 resize-none max-h-40 min-h-10 px-3 py-[9px] text-sm leading-[22px] text-base-content placeholder:text-base-content/65 max-sm:placeholder:truncate focus:outline-none disabled:opacity-50"

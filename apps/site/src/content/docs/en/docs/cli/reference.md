@@ -151,8 +151,9 @@ nouride chat [agent]              # interactive chat, no bot token needed
 nouride agents                    # list: waiting for you, working, asleep or idle
 nouride agents scan               # the coding CLIs this box has for external agents, and what each runs on
 nouride agents login <id>         # sign an external agent's CLI in: run on the box, answered here
-nouride agents install <cli>      # Antigravity, Cursor or Grok Build, by its maker's own installer, for every agent
+nouride agents install <cli>      # a built-in coding CLI, by npm or its maker's own installer, for every agent
 nouride agents update <cli> [<version>]   # to the newest version out, or to <version>
+nouride agents uninstall <cli>    # the program taken off; its accounts stay signed in
 nouride agent sleep <id>          # takes no work until wake, through a restart too (pause works too)
 nouride agent wake  <id>          # (resume works too)
 nouride agent reload <id>
@@ -169,9 +170,12 @@ nouride acp [--agent <id>]        # an agent in Zed or another ACP editor; the e
 `agents scan` looks again each time, and prints each CLI by its own version (Claude Code 2.1.323) with the command
 Nouride starts and, under it, everything it runs on: Node, the ACP adapter, the CLI the adapter carries, and the
 adapter's other packages (0.8.38). Under each built-in CLI it says where its version stands against the newest out,
-which it asks the npm registry at most once a day, and the versions this Nouride was tested with; a newer version is
-offered whether or not it was tested, and says which. `nouride doctor` says the same. `agents update` with no version
-installs the one on offer. `agents login` runs the CLI's sign-in on the box, in
+which it asks the npm registry at most once a day, and the oldest this Nouride supports; a newer version is offered
+as soon as it is out. `nouride doctor` says the same. `agents update` with no version
+installs the one on offer. `agents install`, `agents update` and `agents uninstall` are run by the server, as the
+buttons on **Models → Coding CLIs** have them run (0.8.50), and the command prints how it goes. `agents uninstall`
+removes a CLI Nouride installed, never one that is on the server some other way, and ends by naming the agents that
+cannot answer until it is installed again. `agents login` runs the CLI's sign-in on the box, in
 that agent's own profile, and shows here what it prints; a line you type is its next input, and Ctrl-D stops it.
 `agent external` and `agent internal` are an admin's, as signing in is. `acp` is started by an editor, not typed: it
 speaks the Agent Client Protocol on stdin and stdout, and without `--agent` the orchestrator answers.
@@ -457,6 +461,13 @@ agents it reaches, so nothing restarts. `mcp add` with no flags prints the rest:
 `--sse`, `--header` (`name=value` once per header of an http server, `name=secret:<secret>` for one the store
 holds; a bare name is where `--token` goes), `--env-secret`, `--per-agent` and `--from`.
 
+`nouride mcp` shows **needs login** only for a server that asked for an OAuth login (a 401 with a Bearer challenge);
+for any other failure it prints, under the agent, what the server answered, its own code with it, or what is missing.
+A server's `[servers.identity]` header is sent on `tools/call` only, never on `initialize` or `tools/list`, so a server
+resolves the sender where the tool acts, not in middleware that checks every request; in `{accounts}` the platform's
+own id comes first (on WhatsApp the hidden id, then the phone number), so match against every comma-separated entry.
+The page on [agents](/en/docs/architecture/agents/) has the rest.
+
 Nouride can also be an MCP server for other tools (Claude Code, Cursor), serving memory as a person:
 
 ```bash
@@ -480,7 +491,8 @@ nouride config explain <path>     # e.g. nouride config explain security.web.sea
 
 `check` exits 1 when an enabled agent pack will not load (since 0.7.11): the daemon would start, but
 without that agent, so each one is named with why. A disabled pack that would not load is said and
-fails nothing.
+fails nothing. It also exits 1 when `agents/mcp.toml` does not load, read with the loader the agents use: every agent
+would start without its MCP servers.
 
 ## Updating
 

@@ -211,6 +211,8 @@ async function list(client: Client): Promise<void> {
       const large = (state?.schemaBytes ?? 0) > MCP_SCHEMA_WARN_BYTES ? ` ${YELLOW}(large, see nouride doctor)${RESET}` : "";
       const count = state?.toolsTotal === undefined ? `${state?.tools ?? 0} tool(s)` : `${state.tools} of ${state.toolsTotal} tools`;
       say(`  ${mark} ${agent.id} ${DIM}· ${count}${schema}${agent.own ? " · its own credential" : ""}${RESET}${large}`);
+      // Why it is not up, where a login would not fix it: the server's own answer, or the secret or key it lacks.
+      if (state?.error && !state.connected) say(`    ${RED}${state.error}${RESET}`);
     }
   }
   // A server that failed to start is not connected, not "connected, no tools" — said so an empty row is read right.

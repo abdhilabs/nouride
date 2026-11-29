@@ -6,7 +6,7 @@
 
 import type { ProjectSkills } from "@nouride/persona";
 import type { GlobalConfig } from "@nouride/shared";
-import { join, totalMemoryBytes, type CommandIsolation } from "@nouride/runtime";
+import { dirname, join, totalMemoryBytes, type CommandIsolation } from "@nouride/runtime";
 import type { SecretStore } from "@nouride/secrets";
 import { cliAccountsState, cliLeftRunningState, cliLimitsState, cliNewestState, externalEffortsState, externalInstructionsState, externalModelsState, externalSessionsState, externalVersionsState } from "@/commons/daemon-state.ts";
 import type { StateRows } from "@/commons/daemon-state.store.ts";
@@ -16,6 +16,7 @@ import { ExternalAgents } from "@/modules/external-agents/index.ts";
 import { NewestVersions } from "@/modules/external-agents/newest.ts";
 import { MISSION_GATEWAY_ID } from "@/modules/missions/gateway.ts";
 import type { NotesStore } from "@/modules/notes/store.ts";
+import { runShared } from "@/modules/toolchain/run-shared.ts";
 import type { ChildEnv } from "@/modules/tools/exec-secrets.ts";
 
 export function startExternalAgents(params: { config: GlobalConfig; state: StateRows; childEnv: ChildEnv; notes: () => NotesStore; port?: () => number | undefined; commands: CommandIsolation; secrets: SecretStore; audit: AuditPort; projectSkills: ProjectSkills; agentsOn: (cliId: string) => string[] }): ExternalAgents {
@@ -24,6 +25,8 @@ export function startExternalAgents(params: { config: GlobalConfig; state: State
     rows: () => cliRows(params.config.externalClis),
     agentsOn: params.agentsOn,
     workspaceDir: () => params.config.daemon.workspaceDir,
+    // Read at each use: the orchestrator is changed while the daemon runs.
+    orchestrator: () => params.config.daemon.orchestrator || undefined,
     // An account's sign-in of a CLI that has no token to share: in the data folder, which no agent reads.
     signInsDir: () => join(params.config.daemon.dataDir, "cli-accounts"),
     secretsFor: (agentId, argv) => params.childEnv.forCommand(agentId, argv).env,
@@ -42,6 +45,9 @@ export function startExternalAgents(params: { config: GlobalConfig; state: State
       tokens: { get: (name) => params.secrets.resolve(name), set: (name, value) => params.secrets.set(name, value), delete: (name) => params.secrets.delete(name) },
     },
     audit: params.audit,
+    // A CLI installed or updated from its card, as `nouride tools run` installs: the install's shared folders, the
+    // daemon's proxy settings passed on (`run-shared.ts`).
+    installShared: (command, onOutput) => runShared(dirname(params.config.daemon.dataDir), command, { onOutput: (_stream, text) => onOutput(text) }),
     keepPlan: (key, task, steps) => params.notes().keepPlan(key, task, steps),
     mcpUrl: () => agentMcpUrl(params.config.dashboard.host, params.port?.()),
     room: () => params.commands.commandsMaxBytes ?? totalMemoryBytes(),

@@ -120,6 +120,33 @@ start. Endpoint model, kredensialnya, dan agent pertama kamu semuanya diatur lew
    penyimpanan secret, `data/secrets.enc`, terenkripsi, dengan mode `0600`. Itulah sebabnya file config
    aman untuk di-commit, dicetak, dan ditampilkan di UI.
 
+   **Gak punya API key sama sekali? Pakai langganan yang sudah kamu punya** (0.8.50). Di bawah form key,
+   kartu **Use a subscription you already have** membuka langkah tersendiri, yang menjelaskan dua cara
+   memakai langganan:
+
+   - **Through a coding app**, yang terpilih di awal: aplikasi resmi pembuatnya (Claude Code, Codex, atau
+     Antigravity) jalan di server ini, login dengan akun kamu sendiri, dan agent kamu bekerja di dalamnya.
+     Gak ada provider yang diminta. Aplikasi itu butuh memori sendiri di luar milik Nouride, jadi gak
+     disarankan kalau server-nya pas-pasan, misalnya box dengan RAM 512 MB.
+   - **Through Nougate**, di build yang membawanya: Nouride sendiri yang login ke langganan kamu dan agent
+     memakainya sebagai model. Lebih ringan di server, gak ada yang dipasang. Dinyalakan dulu lewat
+     tombolnya sendiri, lalu kamu login ke satu akun. Selengkapnya di
+     [halaman Nougate](/id/docs/providers/nougate/).
+
+   Lewat coding app:
+
+   1. Pilih aplikasi coding yang langganannya kamu punya. Tiap baris bilang posisinya: belum ada di server
+      ini, sudah ada di server ini, atau sudah login.
+   2. **Install**, kalau belum ada. Server yang mengunduh dan memasangnya, dan langkah itu menampilkan
+      jalannya. Claude Code dan Codex dipasang lewat npm, jadi server butuh Node.js; kalau belum ada,
+      langkah itu bilang begitu.
+   3. **Sign in**. Aplikasi coding-nya memberi link untuk dibuka, di perangkat mana pun. Login di sana, lalu
+      tempel kode yang ditampilkannya di tempat yang diminta.
+   4. **Continue**, ke agent pertama kamu.
+
+   Apa yang tetap beda kalau hanya memakai langganan, dan apa artinya kalau orang lain ikut memakai agent
+   kamu, ada di manual: [Hanya dengan langganan](/id/docs/manual/external-agents/#hanya-dengan-langganan).
+
 4. ### Buat agent pertama kamu
 
    Nama tampilan, id, model, headline, dan kepribadian, gak lebih. Agent pertama adalah **Nourider**,
@@ -135,6 +162,9 @@ start. Endpoint model, kredensialnya, dan agent pertama kamu semuanya diatur lew
    saat kamu mengetik atau dari panah di ujung kolom. Kepribadian menjadi isi `SOUL.md`-nya, dan seluruh
    file itu bisa kamu tulis ulang nanti dari tab **Files** milik agent itu.
 
+   Dengan langganan, gak ada model yang dipilih di sini: agent menjawab dengan model yang dipilih aplikasi
+   coding-nya, dan kamu bisa memilih yang lain di tab **Brain** setelah ia menjawab.
+
 5. ### Biarkan agent mengenal kamu
 
    Langkah terakhir menanyakan cara memori bekerja, dengan semua sakelar menyala secara default:
@@ -148,7 +178,8 @@ start. Endpoint model, kredensialnya, dan agent pertama kamu semuanya diatur lew
 
    ![Langkah terakhir wizard: mengingat percakapan, belajar tentang kamu, dan pengetahuan bersama](/media/setup-wizard-memory.png)
 
-   Matikan yang tidak kamu mau, lalu **Finish setup**. Biayanya satu panggilan model per percakapan, sekali semalam;
+   Matikan yang tidak kamu mau, lalu **Finish setup**. Biayanya satu panggilan model per percakapan, sekali semalam
+   (kalau hanya memakai langganan: satu prompt ke aplikasi coding kamu, dari paket kamu);
    sisanya, termasuk semantic search, ada di **Knowledge & Memory** di dashboard. Cara kerjanya ada di halaman
    [Memori](/id/docs/architecture/memory/).
 
@@ -198,6 +229,14 @@ Secara default ia interaktif. Untuk script provisioning, berikan semuanya dan le
   --prompt "Kamu asisten yang membantu."
 ```
 
+Tanpa API key, `--cli` membuat agent pertama di sebuah coding CLI, dengan langganan kamu sendiri, dan gak
+meminta provider. Setup lalu menyebut dua perintah yang tersisa setelah Nouride jalan: instalasi CLI-nya dan
+login agent-nya.
+
+```bash
+./nouride setup --yes --cli claude-code
+```
+
 <Aside type="caution" title="Sengaja gak ada flag --api-key">
 Key di baris perintah masuk ke riwayat shell kamu, ke output `ps` selama prosesnya jalan, dan ke log
 CI mana pun yang menampilkan perintahnya. `--api-key-from-env` menyebut nama variabel; prompt
@@ -214,6 +253,7 @@ kamu.
 | `--provider` | `anthropic` (default) atau `openai`: wire format-nya |
 | `--base-url` | Endpoint. Default ke yang umum untuk wire format itu |
 | `--api-key-from-env` | Nama environment variable yang memuat key |
+| `--cli` | Tanpa API key: `claude-code`, `codex`, atau `antigravity`. Agent pertama menjawab lewat coding CLI itu, dan gak ada provider yang diminta |
 | `--agent` | Id agent. Default `nourider` |
 | `--name` | Nama tampilan. `Nourider` untuk id default, selain itu id-nya |
 | `--model` | Model yang dipakai. Default ke model pertama yang didaftarkan endpoint |

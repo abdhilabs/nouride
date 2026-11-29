@@ -96,7 +96,10 @@ Halaman khusus admin **gak muncul** di menu maupun di Settings bagi yang gak bol
 menolak.
 
 Di bagian bawah sidebar, **Your box** menunjukkan apakah box-nya jalan dengan baik dan versi berapa yang jalan, plus
-keterangan kalau ada versi yang lebih baru. Seluruh kartunya membuka halaman Update, ada versi baru atau tidak.
+keterangan kalau ada versi yang lebih baru. Seluruh kartunya membuka halaman Update, ada versi baru atau tidak. Di
+bawahnya, di samping namamu: tampilan siang atau malam, **Reload** (0.8.50), dan Sign out. Reload memuat ulang
+dashboard, seperti reload di browser, untuk tempat yang gak punya tombol itu: jendela Nouride Home, dashboard yang
+dipasang di HP. Kamu kembali ke halaman yang tadi kamu buka.
 
 Judul tab browser menghitung semua yang menunggu kamu, `(2) Nouride`, jadi tab yang ditinggal di belakang tetap
 memberi tahu.
@@ -277,6 +280,14 @@ untuk admin, dan **Edit look**. Filter di atas daftar menyaringnya ke agent yang
 kerja.
 
 ![Para agent sebagai baris di bawah Office, dengan baris Wren terbuka: Details, Open chat, Sleep, Workspace, Edit look](/media/dashboard-agents.png)
+
+### Mengganti nama agent
+
+Nama agent diganti di bagian atas tab **Settings**-nya (0.8.50): namanya di chat dan di dashboard, disimpan dengan
+**Save name** dan berlaku mulai pesan berikutnya. Nama itu ditulis di pack-nya dan sebagai baris `Name:` di
+IDENTITY.md, jadi agent menyebut dirinya dengan nama itu. ID-nya gak pernah berubah: itu tag-nya di room (`@id`),
+alamat halamannya, dan kunci semua yang disimpan untuknya, dan kedua form pembuat agent bilang begitu di tempat ID
+dipilih. Nama bot di Telegram atau Discord diatur di sana, bukan di sini.
 
 ### Menghapus agent
 
@@ -557,6 +568,10 @@ dan **Logs**, karena path atau filter di atas daftarnya harus tetap terlihat; ka
 dan tombol chat mengambang di sudutnya. Chat menggulir percakapannya sendiri. Sebelumnya, kebanyakan halaman menahan
 daftarnya di kartu pendek yang bergulir di dalam halaman.
 
+**Halaman terbuka dari atas** (0.8.50). Halaman lain, tab lain dari satu halaman, dan langkah lain di setup
+masing-masing ditampilkan dari atas, di mana pun yang sebelumnya sedang digulir. Pencarian, filter, atau baris yang
+dibuka di tab yang sama gak memindahkan halaman dari tempatmu.
+
 **Aksi destruktif bertanya, dan menyebutkan akibatnya.** Item mana, berapa agent yang terpengaruh, dan
 bahwa gak ada yang bisa membatalkannya. Tombolnya memuat kata kerjanya, "Delete", bukan "OK".
 
@@ -583,6 +598,10 @@ Users kalau ternyata orang yang sudah ada.
 
 **Chats** adalah satu daftar di sebelah percakapan yang sedang kamu buka. Di HP, daftarnya tampil dulu, dan percakapan
 terbuka memenuhi layar dengan panah untuk kembali ke daftar.
+
+Di kepala percakapan dengan satu agent, kucing dan namanya membawa ke agent itu di halaman **Agents** (0.8.50):
+terbuka di sana seperti agent yang dipilih di Office, kartunya di bawah Office dan kucingnya tersorot. Agent yang gak
+dapat tempat di Office tetap terbuka. Alamatnya menyebut agent itu (`/agents?agent=<id>`), jadi link-nya bisa disimpan.
 
 Daftarnya punya dua bagian, dipilih di atasnya:
 
@@ -662,6 +681,11 @@ bloknya sebagai kode.
 **File dari satu balasan adalah satu set** (0.8.39). Gambar yang dikirim dalam satu balasan terbuka bersama: tombol
 panah di keyboard, tombol di tiap sisi dan geseran pindah ke gambar berikutnya, dan "4 / 8" bilang kamu di mana. Di
 bawah balasan dengan dua file atau lebih, **Download all** menyimpannya sebagai satu `.zip`.
+
+**Dua gambar dan video atau lebih dalam satu pesan jadi satu album** (0.8.50): kotak-kotak persegi, paling banyak
+empat, dan kotak terakhir bilang berapa lagi sisanya ("+4"). Menekan satu kotak membuka set itu di gambar tersebut,
+dan video diputar di sana. Satu gambar atau satu video saja digambar seperti sebelumnya, video dengan pemutarnya di
+tempat.
 
 **Chat kamu milik kamu.** Tiap akun melihat miliknya sendiri: percakapannya dengan tiap agent di sini, chat pribadinya
 dengan agent di Telegram, Discord, dan WhatsApp (lewat orang yang jadi akun itu di People), grup tempat orang itu pernah

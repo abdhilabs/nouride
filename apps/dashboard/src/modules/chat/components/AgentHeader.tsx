@@ -66,12 +66,29 @@ export function AgentHeader({
       <Link to="/chat" className="btn btn-ghost btn-square size-11 shrink-0 rounded-[14px] md:hidden" aria-label="Back to chats">
         <ChevronLeft size={22} aria-hidden="true" />
       </Link>
-      {look ? <AgentAvatar look={look} name={name} size="sm" /> : null}
+      {/* Its cat and its name lead to it on the Agents page, opened there: what it is, with its page one press on.
+          A deleted agent has no page to lead to. The cat's link is the name's twice over, so it is the name's alone
+          to a keyboard and a screen reader. */}
+      {look ? (
+        gone ? (
+          <AgentAvatar look={look} name={name} size="sm" />
+        ) : (
+          <Link to="/agents" search={{ agent: agentId }} tabIndex={-1} aria-hidden="true" className="shrink-0 rounded-2xl transition-opacity hover:opacity-80" data-agent-link="face">
+            <AgentAvatar look={look} name={name} size="sm" />
+          </Link>
+        )
+      ) : null}
       <div className="flex min-w-0 flex-1 flex-col gap-0.5 pl-1">
         <div className="flex min-w-0 items-center gap-2">
           {/* Cut short on a narrow phone, where the buttons take the row: whole on a pointer's rest. */}
           <h2 className="min-w-0 truncate font-display text-lg font-medium tracking-tight text-base-content" title={name}>
-            {name}
+            {gone ? (
+              name
+            ) : (
+              <Link to="/agents" search={{ agent: agentId }} className="rounded-md hover:underline" data-agent-link="name">
+                {name}
+              </Link>
+            )}
           </h2>
           {gone ? (
             <span className="hidden shrink-0 items-center gap-1.5 sm:flex">

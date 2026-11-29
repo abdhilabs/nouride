@@ -41,6 +41,10 @@ export interface ScannedCli {
   standing?: CliVersionView;
   /** What it runs on, the CLI itself first; absent where nothing of it could be read. */
   parts?: CliPart[];
+  /** Nouride installs it itself, from its card: a package, or its maker's script. Absent: some other way. */
+  installs?: true;
+  /** Installed, and by Nouride, in the install's own folders: what its card's Uninstall takes off. Absent: not Nouride's to remove. */
+  uninstalls?: true;
 }
 
 /** Where a coding CLI's version stands (`cliStanding` in `@nouride/acp`). */
@@ -97,6 +101,20 @@ export interface AgentCli {
   /** Its CLI says how much of an account's limits is used as it works, so moving on early can be set for it. */
   saysUse?: boolean;
   permissions: CliPreset;
+  /**
+   * It is the orchestrator: what its CLI asks, an admin alone answers.
+   */
+  asksAdmin?: true;
+  /**
+   * The agents here run as the daemon's own user (a Mac, a container without theirs): nothing holds a CLI to its
+   * folder, so Free in its folder is free of the folder too.
+   */
+  sharesUser?: true;
+  /**
+   * Its pack names no model of Nouride's (an install on a subscription alone): while its CLI cannot answer, signed out
+   * or at its account's limit, nothing answers in its place.
+   */
+  noModel?: true;
   model: string | null;
   /** The models its CLI offered when its last session opened, suggested in the model field; none before its first. */
   models: { value: string; name?: string }[];
@@ -145,6 +163,8 @@ export interface CliAccountsView {
   experimental?: true;
   /** Who makes it: "Anthropic". */
   maker?: string;
+  /** Its maker's terms for the account it signs in with, where its row names the page. */
+  terms?: string;
   installed: boolean;
   version?: string;
   package?: string;
@@ -154,7 +174,47 @@ export interface CliAccountsView {
   install: string;
   /** Signed in once for every agent on an account, or once per agent. */
   shared: boolean;
+  /** A limit of its accounts is told (a refusal's shape, or a read of its use): an agent with several moves to its next. */
+  moves?: true;
   canLogin: boolean;
   loginNote?: string;
   accounts: CliAccountView[];
+  /** Nouride installs it itself (`ScannedCli.installs`). */
+  installs?: true;
+  /** Nouride installed the one that is there, and takes it off (`ScannedCli.uninstalls`). */
+  uninstalls?: true;
+  /** Its version failed its check and this one passed before it: offered back. */
+  wayBack?: string;
+}
+
+/** Where a coding CLI's install, update or uninstall stands. */
+export type CliJobPhase = "waiting" | "installing" | "removing" | "checking" | "done" | "failed";
+
+/**
+ * A coding CLI installed, updated or uninstalled by the daemon, as its card and `nouride agents
+ * install|update|uninstall` read it (`external-agents/cli-jobs.ts`). Kept for a while after it ends, so a page opened
+ * again says how it went.
+ */
+export interface CliJobView {
+  cli: string;
+  action: "install" | "update" | "uninstall";
+  phase: CliJobPhase;
+  /** The version it installs, where one is named. */
+  to?: string;
+  /** The version there before, where there was one. */
+  from?: string;
+  /** False where there was nothing to do: installed already, at that version already, or not there to take off. */
+  changed: boolean;
+  /** The installer's last lines, and how many it printed in all: a reader prints only those it has not seen. */
+  output: string[];
+  lines: number;
+  startedAt: number;
+  endedAt?: number;
+  /** Done: the version there now, where it was read. */
+  version?: string;
+  /** Failed: why, in plain words for the page and in the installer's or the check's own. */
+  plain?: string;
+  problem?: string;
+  /** Failed with a version that passed before: the way back. */
+  wayBack?: string;
 }

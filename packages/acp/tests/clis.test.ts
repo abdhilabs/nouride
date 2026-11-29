@@ -40,6 +40,22 @@ describe("the built-in coding CLIs", () => {
     }
   });
 
+  test("the one whose handshake names no MCP transport takes Nouride's server on its row's word", () => {
+    // Antigravity's `initialize` answer has no `mcpCapabilities`, and it reaches a server given over HTTP all the same.
+    expect(BUILT_IN_CLIS.filter((row) => row.mcpHttp).map((row) => row.id)).toEqual(["antigravity"]);
+  });
+
+  test("one the orchestrator may be on, a CLI with a mode that asks, names its maker's terms: a page of the maker's own, over HTTPS", () => {
+    // Linked where the dashboard says one person's subscription answers everyone who reaches the orchestrator.
+    const asks = BUILT_IN_CLIS.filter((row) => row.modes?.risky);
+    expect(asks.map((row) => row.id).sort()).toEqual(["antigravity", "claude-code", "codex"]);
+    expect(Object.fromEntries(asks.map((row) => [row.id, row.terms]))).toEqual({
+      antigravity: "https://antigravity.google/terms",
+      "claude-code": "https://www.anthropic.com/legal/consumer-terms",
+      codex: "https://openai.com/policies/terms-of-use/",
+    });
+  });
+
   test("a tried one names its package and the versions it ran; an experimental one, or one its maker's script installs, names none", () => {
     for (const row of BUILT_IN_CLIS) {
       // A script installs its maker's newest, so there is no version to offer an update to: updated by running it again.
@@ -53,7 +69,7 @@ describe("the built-in coding CLIs", () => {
     }
   });
 
-  test("a use reader asks over HTTPS, or by a method of the CLI's own, and parses what it is answered", () => {
+  test("a use reader asks over HTTPS, by a method of the CLI's own, or by words of its own, and parses what it is answered", () => {
     for (const row of BUILT_IN_CLIS) {
       const reader = row.readUse;
       if (!reader) continue;
@@ -61,9 +77,62 @@ describe("the built-in coding CLIs", () => {
       if (reader.kind === "http") {
         expect(reader.url).toStartWith("https://");
         expect(reader.token.length).toBeGreaterThan(0);
-      } else expect(reader.method.length).toBeGreaterThan(0);
+      } else if (reader.kind === "acp") expect(reader.method.length).toBeGreaterThan(0);
+      else expect(reader.args.length).toBeGreaterThan(0);
       // Nothing it understands is no use, not a failure.
-      expect(reader.parse({}, 0)).toBeNull();
+      if (reader.kind === "command") expect([reader.parse("{}", 0), reader.parse("not json", 0), reader.parse("", 0)]).toEqual([null, null, null]);
+      else expect(reader.parse({}, 0)).toBeNull();
     }
+  });
+
+  test("every built-in CLI but those never run on an account says how its account's limit is told: by a refusal's shape, or by a read of its use", () => {
+    // What moves an agent to its next account: without either, nothing ever would (`external-agents/rotation.ts`).
+    expect(BUILT_IN_CLIS.map((row) => [row.id, Boolean(row.limit), row.readUse?.kind ?? null])).toEqual([
+      ["claude-code", true, "http"],
+      ["codex", true, "http"],
+      ["antigravity", false, "command"],
+      ["cursor", false, "http"],
+      ["grok", false, "acp"],
+    ]);
+    // Codex's, as its connector's own code marks it.
+    expect(BUILT_IN_CLIS.find((row) => row.id === "codex")!.limit).toEqual({ key: "codexErrorInfo", value: "usageLimitExceeded" });
+  });
+
+  /** Antigravity's use as its row reads it: what its own usage words printed, parsed. */
+  const antigravityUse = (printed: string, now: number) => {
+    const reader = BUILT_IN_CLIS.find((row) => row.id === "antigravity")!.readUse!;
+    if (reader.kind !== "command") throw new Error("Antigravity's use is read by its own words");
+    expect(reader.args).toEqual(["--print", "/usage", "--output-format", "json"]);
+    return reader.parse(printed, now);
+  };
+
+  test("Antigravity's own usage command, as it printed on a real account: each group's windows, by the models it names", () => {
+    const now = Date.parse("2026-11-28T22:00:00Z");
+    // What `agy --print "/usage" --output-format json` printed on the live box, 1.5.18, its sentences shortened.
+    const printed = JSON.stringify({
+      conversation_id: "", status: "SUCCESS", response: "Gemini Models\tWeekly Limit Remaining\t89%\t2026-12-03T10:07:26Z\n", duration_seconds: 0, num_turns: 0,
+      usage: { input_tokens: 0, output_tokens: 0, total_tokens: 0 },
+      command: { name: "usage", data: { description: "Within each group, models share a weekly limit and a 5-hour limit.", groups: [
+        { name: "Gemini Models", description: "Models within this group: Gemini 4 Hydrogen, Gemini 3.8 Flash", buckets: [{ id: "gemini-weekly", name: "Weekly Limit Remaining", window: "weekly", remaining_fraction: 0.8919904232025146, reset_time: "2026-12-03T10:07:26Z" }] },
+        { name: "Claude and GPT models", description: "Models within this group: Claude Sonnet 4.6, Claude Opus 4.6, GPT-OSS 120B", buckets: [
+          { id: "3p-weekly", name: "Weekly Limit Remaining", window: "weekly", remaining_fraction: 1, reset_time: "1970-01-01T00:00:00Z" },
+          { id: "3p-5h", name: "Five Hour Limit Remaining", window: "5h", remaining_fraction: 1, reset_time: "1970-01-01T00:00:00Z" },
+        ] },
+      ] } },
+    });
+    const use = antigravityUse(printed, now)!;
+    // Nothing is said of credits: a Google plan may go on past a limit on AI credits, and its usage words do not say.
+    expect("creditsLeft" in use).toBe(false);
+    expect(use.limits.map((limit) => [limit.id, limit.label, limit.models, limit.windows[0]!.minutes, Math.round(limit.windows[0]!.usedPercent * 10) / 10, limit.windows[0]!.resetsAt])).toEqual([
+      ["gemini-weekly", "Gemini Models, weekly", ["Gemini 4 Hydrogen", "Gemini 3.8 Flash"], 10_080, 10.8, Date.parse("2026-12-03T10:07:26Z")],
+      // A window that has not begun says 1970: no end is known, and none is made up.
+      ["3p-weekly", "Claude and GPT models, weekly", ["Claude Sonnet 4.6", "Claude Opus 4.6", "GPT-OSS 120B"], 10_080, 0, null],
+      ["3p-5h", "Claude and GPT models, 5-hour", ["Claude Sonnet 4.6", "Claude Opus 4.6", "GPT-OSS 120B"], 300, 0, null],
+    ]);
+  });
+
+  test("a group whose models it does not name is a limit of the group's own name, which no turn's model is: nothing is held for it", () => {
+    const printed = JSON.stringify({ command: { data: { groups: [{ name: "New models", description: "Some other sentence.", buckets: [{ id: "new-weekly", window: "monthly", remaining_fraction: 0, reset_time: "2027-01-01T00:00:00Z" }, { id: "", remaining_fraction: 0 }, { id: "bad", remaining_fraction: "x" }] }, { name: "", buckets: [] }, { buckets: [] }] } } });
+    expect(antigravityUse(printed, 0)!.limits).toEqual([{ id: "new-weekly", label: "New models", models: ["New models"], windows: [{ usedPercent: 100, minutes: null, resetsAt: Date.parse("2027-01-01T00:00:00Z") }] }]);
   });
 });

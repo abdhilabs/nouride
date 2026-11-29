@@ -22,6 +22,21 @@ import type { Mission } from "./types.ts";
 export const GAP = "\n\n";
 
 /**
+ * A notice's own sentence, then what the agent or a person wrote, as a paragraph of its own. Joined by a colon, the
+ * daemon's words and the agent's question read as one block in a chat: where the one ended and the other began was for
+ * the person to find.
+ */
+const then = (sentence: string, words: string): string => `${sentence}${GAP}${words}`;
+
+/** What follows who accepted it in the reason of a mission closed as done outside its checks, before the note. */
+const OUTSIDE = ", done outside its checks";
+
+/** That reason: who closed it, then the note saying where the work is (`person.ts` `acceptOutside`). */
+export function outsideReason(by: string, where: string): string {
+  return `accepted by ${by}${OUTSIDE}: ${where}`;
+}
+
+/**
  * A mission as a notice names it: its title, then the id its commands take. The id alone told a person with three
  * missions nothing of which one had spoken, and the goal in its place was an instruction. One with no title, by its id.
  */
@@ -73,11 +88,11 @@ export function needsYouNotice(mission: Pick<Mission, "id" | "title" | "checks" 
     case "input":
       // In words first: a reply reaches the agent, which answers the mission for the person (`work` answer) — live on
       // Discord, "blue" did. Only the command was said, so a person took it for the one way (0.8.12).
-      return `❓ ${name} asks: ${questionShown(id, detail)}${GAP}Answer: reply to this in your own words, or /mission answer ${id} <your answer> · or accept it as it is: /mission accept ${id}`;
+      return `${then(`❓ ${name} asks:`, questionShown(id, detail))}${GAP}Answer: reply to this in your own words, or /mission answer ${id} <your answer> · or accept it as it is: /mission accept ${id}`;
     case "approval":
       return `✋ ${name} needs you: nothing else can move until you answer ${detail}.`;
     case "limit":
-      return `⏸ ${name} reached ${detail}. It is waiting: /mission continue ${id} ${gives ? `gives it ${gives}` : "lets it go on"}, /mission accept ${id} accepts it as it is, /mission stop ${id} ends it.`;
+      return `⏸ ${name} reached ${detail}, and waits.${GAP}/mission continue ${id} ${gives ? `gives it ${gives}` : "lets it go on"}, /mission accept ${id} accepts it as it is, /mission stop ${id} ends it.`;
     case "accept": {
       // What it passed, not a stock line: one with no checks passed none. Then its result (its whole report follows as
       // `report.md`), what else the person decides on — the reviewer's notes, words told and not read — and in a
@@ -89,13 +104,13 @@ export function needsYouNotice(mission: Pick<Mission, "id" | "title" | "checks" 
         .join(GAP);
     }
     case "unknown_outcome":
-      return `⚠ ${name} was cut off by a restart in the middle of ${detail}, and whether it ran is unknown. Check, then /mission continue ${id} or /mission stop ${id}.`;
+      return `⚠ ${name} was cut off by a restart in the middle of ${detail}, and whether it ran is unknown.${GAP}Check, then /mission continue ${id} or /mission stop ${id}.`;
     case "stuck":
-      return `⚠ ${name} is stuck: ${clip(detail.trim(), 600)}${GAP}/mission continue ${id} to try again, /mission accept ${id} to accept it as it is, /mission stop ${id} to end it.`;
+      return `${then(`⚠ ${name} is stuck:`, clip(detail.trim(), 600))}${GAP}/mission continue ${id} to try again, /mission accept ${id} to accept it as it is, /mission stop ${id} to end it.`;
     case "retry":
       // Said once, when it is held up: each try after is quiet, and only its going on again or a person's turn is told.
       // "Paused" is not its word: that is a mission someone paused, which does nothing until someone says to go on.
-      return `⏳ ${name} is held up because its model could not answer: ${clip(detail.trim(), 400)}${GAP}It tries again by itself, ${retryRhythm()}, for about a day. /mission continue ${id} to try now, /mission stop ${id} to end it.`;
+      return `${then(`⏳ ${name} is held up because its model could not answer:`, clip(detail.trim(), 400))}${GAP}It tries again by itself, ${retryRhythm()}, for about a day. /mission continue ${id} to try now, /mission stop ${id} to end it.`;
     case "paused":
       // `detail` says who paused it ("paused by Sam"). What it keeps is said, since a stop keeps none of it going.
       return `⏸ ${name} is ${detail}. Its work so far and its folder are kept, and the time it is paused is not counted.${GAP}/mission continue ${id} goes on from its checklist, whenever you like · /mission stop ${id} ends it.`;
@@ -118,13 +133,13 @@ function questionShown(id: string, question: string): string {
  */
 export function asksMeanwhileNotice(mission: Pick<Mission, "id" | "title">, question: string): string {
   const id = shortId(mission.id);
-  return `❓ ${called(mission)} asks, and works on meanwhile: ${questionShown(id, question)}${GAP}Answer: reply to this in your own words, or /mission answer ${id} <your answer>`;
+  return `${then(`❓ ${called(mission)} asks, and works on meanwhile:`, questionShown(id, question))}${GAP}Answer: reply to this in your own words, or /mission answer ${id} <your answer>`;
 }
 
 /** Its turn ended with that question still open: what it could do without the answer is done, and it waits now. Said once. */
 export function nowWaitsNotice(mission: Pick<Mission, "id" | "title">, question: string): string {
   const id = shortId(mission.id);
-  return `⏸ ${called(mission)} has done what it could without your answer, and waits for it now: ${clip(question.trim(), 400)}${GAP}Answer: reply to this in your own words, or /mission answer ${id} <your answer> · or accept it as it is: /mission accept ${id}`;
+  return `${then(`⏸ ${called(mission)} has done what it could without your answer, and waits for it now:`, clip(question.trim(), 400))}${GAP}Answer: reply to this in your own words, or /mission answer ${id} <your answer> · or accept it as it is: /mission accept ${id}`;
 }
 
 /**
@@ -133,7 +148,7 @@ export function nowWaitsNotice(mission: Pick<Mission, "id" | "title">, question:
  */
 export function finishedWaitsNotice(mission: Pick<Mission, "id" | "title">, question: string): string {
   const id = shortId(mission.id);
-  return `⏸ ${called(mission)} has finished everything else, and waits for your answer before it says it is done: ${clip(question.trim(), 400)}${GAP}Answer: reply to this in your own words, or /mission answer ${id} <your answer> · or accept it as it is: /mission accept ${id}`;
+  return `${then(`⏸ ${called(mission)} has finished everything else, and waits for your answer before it says it is done:`, clip(question.trim(), 400))}${GAP}Answer: reply to this in your own words, or /mission answer ${id} <your answer> · or accept it as it is: /mission accept ${id}`;
 }
 
 /** A mission held up for its model answered again (`retry`): said once, so the person knows it is no longer stalled. */
@@ -150,10 +165,15 @@ export function doneNotice(mission: Pick<Mission, "id" | "title" | "summary" | "
   // A done mission has a reason only when a person closed it without its checks passing — done outside them, or
   // accepted as it stood (`person.ts`): the reason says which, and by whom. Saying they passed would be the one claim
   // the notice must not make.
-  const how = mission.reason ?? [mission.checks.length > 0 ? "checks passed" : "", mission.reviewed ? "reviewed" : "", accepted ? "accepted" : ""].filter(Boolean).join(", ");
+  const reason = mission.reason ?? [mission.checks.length > 0 ? "checks passed" : "", mission.reviewed ? "reviewed" : "", accepted ? "accepted" : ""].filter(Boolean).join(", ");
+  // Closed as done outside its checks: the note saying where is whoever closed it's own words, and long. In the
+  // brackets with the rest, the first line ran on for a paragraph before the result began.
+  const at = reason.indexOf(`${OUTSIDE}: `);
+  const how = at < 0 ? reason : reason.slice(0, at + OUTSIDE.length);
+  const note = at < 0 ? "" : reason.slice(at + OUTSIDE.length + 2).trim();
   // A mission in a worktree of its own ends with its branch: where its work is, whether or not it was merged.
   const branch = worktreeBranch(mission);
-  return [`✓ ${called(mission)} done${how ? ` (${how})` : ""}.`, mission.summary?.trim() ?? "", branch ? `Branch: ${branch}` : ""].filter(Boolean).join(GAP);
+  return [`✓ ${called(mission)} done${how ? ` (${how})` : ""}.`, note, mission.summary?.trim() ?? "", branch ? `Branch: ${branch}` : ""].filter(Boolean).join(GAP);
 }
 
 /**
@@ -180,6 +200,11 @@ export function warnNotice(mission: Pick<Mission, "id" | "title">, what: string)
   return `${called(mission)} has used 80% of ${what}.`;
 }
 
-export function followUpNotice(mission: Pick<Mission, "id" | "title">, waitingFor: string): string {
-  return `⏰ ${called(mission)} is still waiting for you: ${clip(waitingFor.trim(), 400)}`;
+/**
+ * A wait followed up. `asked` is what it waits on in somebody's words, its question above all; where there is none,
+ * `waitsFor` says it in the daemon's ("your answer").
+ */
+export function followUpNotice(mission: Pick<Mission, "id" | "title">, asked: string | null | undefined, waitsFor: string): string {
+  const words = asked?.trim();
+  return words ? then(`⏰ ${called(mission)} is still waiting for you:`, clip(words, 400)) : `⏰ ${called(mission)} is still waiting for ${waitsFor}.`;
 }

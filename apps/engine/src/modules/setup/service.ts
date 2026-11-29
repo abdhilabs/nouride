@@ -27,7 +27,8 @@ import type { AutoApprovePort } from "@/modules/tools/auto-approve.store.ts";
 import { upsertTomlTable } from "@/modules/config/edit.ts";
 import { probeProvider, type ProbeResult, type ProviderKind } from "@/modules/setup/probe.ts";
 import { STARTER_AGENTS, STARTER_MEMORY, STARTER_README } from "@/modules/setup/starter-pack.ts";
-import { namingOrchestrator, setAgentAccess, setAgentTools, setOrchestrator } from "./agent-access.ts";
+import { namingOrchestrator, orchestratorOnCliRefusal, setAgentAccess, setAgentTools, setOrchestrator } from "./agent-access.ts";
+import { cliRows } from "@/modules/config/global/external-clis.ts";
 import { closeAgent, openAgent, type Opened } from "./open-agent.ts";
 import { externalAgentLlm, setAnsweredBy, setExternal, type ExternalSettings } from "./external-agent.ts";
 import { setEffort } from "./agent-effort.ts";
@@ -89,6 +90,8 @@ export interface SetupState {
   hasAgent: boolean;
   /** True once all three are done — what the dashboard routes on. */
   complete: boolean;
+  /** Every agent there is answers through a coding CLI and names no model: the memory pass is asked of the CLI. */
+  nightlyOnCli?: true;
 }
 
 export interface SetupDeps {
@@ -181,7 +184,7 @@ export class SetupService {
   }
 
   /** Make one agent the default (`agent-access.ts`). */
-  async setOrchestrator(input: { agentId: string; actor: string }): Promise<{ ok: true } | { ok: false; error: string }> {
+  async setOrchestrator(input: { agentId: string; actor: string }): Promise<{ ok: true } | { ok: false; error: string; field?: "cli" }> {
     return await setOrchestrator(this.deps, input);
   }
 
@@ -191,13 +194,18 @@ export class SetupService {
    * was then refused the id by `createAgent`, and could not be run again to give another.
    */
   agentIdProblem(raw: string): string | null {
+    return this.idRefusal(raw)?.error ?? null;
+  }
+
+  /** Why an id cannot be a new agent's, with which of the form's mistakes it is (`why`), where it is one. */
+  private idRefusal(raw: string): { error: string; why?: "id" | "reserved" | "taken" } | null {
     const id = raw.trim().toLowerCase();
-    if (!VALID_AGENT_ID.test(id)) return "An agent id is 2–32 characters: lowercase letters, digits and hyphens, starting with a letter.";
-    if (RESERVED_AGENT_IDS.has(id)) return `"${id}" is reserved.`;
-    if (this.deps.registry.get(id)) return `An agent called "${id}" already exists.`;
+    if (!VALID_AGENT_ID.test(id)) return { error: "An agent id is 2–32 characters: lowercase letters, digits and hyphens, starting with a letter.", why: "id" };
+    if (RESERVED_AGENT_IDS.has(id)) return { error: `"${id}" is reserved.`, why: "reserved" };
+    if (this.deps.registry.get(id)) return { error: `An agent called "${id}" already exists.`, why: "taken" };
     // On disk but not in the registry: a pack that failed to load, or somebody's files. Overwriting would destroy
     // whatever is there — including a MEMORY.md that exists nowhere else — while looking like a fresh create.
-    if (listDir(join(this.deps.agentsDir, id)).length > 0) return `agents/${id}/ already exists on disk but did not load. Fix or remove it first.`;
+    if (listDir(join(this.deps.agentsDir, id)).length > 0) return { error: `agents/${id}/ already exists on disk but did not load. Fix or remove it first.` };
     return null;
   }
 
@@ -206,12 +214,26 @@ export class SetupService {
     // "Configured" means a profile whose credential actually resolves. A profile with a missing key is
     // the state a half-finished setup leaves behind, and treating it as done sends the operator to a
     // chat window that fails on the first message.
-    const hasProvider = this.deps.providers.available().some((p) => p.hasCredential);
     // Any agent there is, asleep or switched off: the wizard is for an install with none. Counted as only those taking
     // work, an install whose agents were all put to sleep for the night sent every page of the dashboard to setup.
     const hasAgent = this.deps.registry.all().length > 0;
+    // The gateway this daemon hosts, running with no account signed in, is not a provider yet: a new install is given
+    // its profiles at its first start and their key resolves the moment it runs, so the wizard, told a provider was
+    // there, went on to the agent with no sign-in and no model to offer, and did again at each reload. Only while
+    // there is no agent: an install that has one is set up, whatever its gateway's accounts are doing today.
+    const gateway = hasAgent ? null : (this.deps.bundledGateway?.() ?? null);
+    const emptyGateway = gateway !== null && gateway.connectedModels().length === 0 ? gateway.url : null;
+    const hasProvider = this.deps.providers.available().some((p) => p.hasCredential && !(emptyGateway !== null && p.baseUrl.startsWith(emptyGateway)));
+    // An agent a coding CLI answers needs no provider: an install with one and no key is set up, where it was sent
+    // back to the first step for good.
+    const onCli = this.deps.registry.all().some((agent) => agent.config.external !== undefined);
 
-    return { hasUser, hasProvider, hasAgent, complete: hasUser && hasProvider && hasAgent };
+    // What the nightly pass is asked of, said by the agents themselves and not by `hasProvider`: with the hosted
+    // gateway on and no account in it, a provider's key resolves, and the setup's last step said "Uses your model" to
+    // a person whose one agent was on a coding app.
+    const all = this.deps.registry.all();
+    const nightlyOnCli = all.length > 0 && all.every((agent) => agent.config.external !== undefined && !agent.config.llm?.model);
+    return { hasUser, hasProvider, hasAgent, complete: hasUser && hasAgent && (hasProvider || onCli), ...(nightlyOnCli ? { nightlyOnCli: true as const } : {}) };
   }
 
   /**
@@ -276,7 +298,7 @@ export class SetupService {
   }
 
   /**
-   * Point the daemon at the gateway it hosts, with a key it mints itself — the wizard's "Use Nougate".
+   * Point the daemon at the gateway it hosts, with a key it mints itself — the wizard's "Through Nougate".
    *
    * The person signs in to an account (Claude, ChatGPT, Copilot…) through the gateway's own dashboard
    * API first; that is what makes a model answer, and it is theirs to do. Everything after it is
@@ -452,22 +474,29 @@ export class SetupService {
      * of the work Nouride does for it, a mission's review — and is the install's default model where none is given.
      */
     external?: { cli: string; profile?: string };
-  }): Promise<{ ok: true; id: string; provider: string } | { ok: false; error: string }> {
+  }): Promise<{ ok: true; id: string; provider: string } | { ok: false; error: string; why?: "id" | "reserved" | "taken" | "model" | "headline" }> {
     const id = input.id.trim().toLowerCase();
-    const refused = this.agentIdProblem(id);
-    if (refused) return { ok: false, error: refused };
+    // `why`: a refusal a person corrects on the form, which the page then says in its own words.
+    const refused = this.idRefusal(id);
+    if (refused) return { ok: false, ...refused };
     const dir = join(this.deps.agentsDir, id);
 
     const displayName = input.displayName.trim() || id;
     const orchestrator = this.deps.config.daemon.orchestrator ? this.deps.registry.get(this.deps.config.daemon.orchestrator) : undefined;
     const fallback = input.external && !input.model.trim() ? externalAgentLlm(this.deps.config.llm.defaults, orchestrator?.config.llm) : null;
     const model = input.model.trim() || (fallback?.model ?? "");
-    if (!model) return { ok: false, error: input.external ? "A model is required: the install has no default model, and its orchestrator none, for Nouride's own work for it." : "A model is required." };
+    // An agent a coding CLI answers is made with no model of Nouride's where none was given and the install has none to
+    // give it: its pack then names none, and what would need one says so where it is asked. Whatever providers the
+    // install has, and whatever its gateway is doing: it was held to name a model wherever a provider's key resolved,
+    // and on a new install the hosted gateway's does from its first start, with no account in it. The setup then
+    // answered that the agent was not made, to a person who had picked a coding app and signed it in.
+    const cliAlone = input.external !== undefined && !model;
+    if (!model && !cliAlone) return { ok: false, error: "A model is required.", why: "model" };
 
     const withoutShell = input.allowExec === false ? SHELL_TOOLS : new Set<string>();
     // Checked before anything is written: a headline too long is a form to correct, not a pack half made.
     const headline = input.headline?.trim() ? cleanHeadline(input.headline) : null;
-    if (input.headline?.trim() && !headline) return { ok: false, error: `A headline is one short line, ${HEADLINE_MAX} characters at most.` };
+    if (input.headline?.trim() && !headline) return { ok: false, error: `A headline is one short line, ${HEADLINE_MAX} characters at most.`, why: "headline" };
     const preset = presetOf(input.preset ?? "nourider");
     const tools = toolsFor(preset.id, this.availableTools(), input.tools).filter((name) => !withoutShell.has(name));
     /**
@@ -477,14 +506,14 @@ export class SetupService {
      */
     const written = preset.tools === "all" && withoutShell.size === 0 ? ["*"] : tools;
 
-    const profile = input.provider?.trim() || fallback?.provider || this.usableProfile();
-    if (!profile) {
+    const profile = cliAlone ? "" : (input.provider?.trim() || fallback?.provider || this.usableProfile() || "");
+    if (!profile && !cliAlone) {
       return {
         ok: false,
         error: "No provider profile has a usable credential yet. Configure one first.",
       };
     }
-    if (!this.deps.providers.names().includes(profile)) {
+    if (profile && !this.deps.providers.names().includes(profile)) {
       return {
         ok: false,
         error: `Provider profile "${profile}" is not configured. Available: ${this.deps.providers
@@ -520,7 +549,8 @@ export class SetupService {
     // Not loaded by anything: orientation for whoever edits this pack, at no cost in the prompt.
     await writeTextFileAtomic(join(dir, "README.md"), STARTER_README);
 
-    const installs = await this.followInstall(profile, model);
+    // With no model of Nouride's, the pack names none and there is no default to write for it to follow.
+    const installs = profile ? await this.followInstall(profile, model) : { follows: true, undo: async () => {} };
     const followsInstall = installs.follows;
 
     // Not through `editPackFile`: a new pack, written whole — and removed whole when it does not load.
@@ -582,8 +612,8 @@ export class SetupService {
     // The first agent becomes the orchestrator, so a message with no mention reaches somebody — and, this being a new
     // install, groups ask for a mention: written out, so the file says what the daemon does (0.7.18). An install that
     // never set it keeps reading it as off. Written to the config file, and live with it, or a restart would forget it.
-    // Never an external agent: Nouride's gate does not reach its CLI's own commands (`externalOrchestratorRefusal`).
-    if (!this.deps.config.daemon.orchestrator && !input.external) {
+    // One on a coding CLI too, where Nouride can set that CLI to ask before a command (`orchestratorOnCliRefusal`).
+    if (!this.deps.config.daemon.orchestrator && !(input.external && orchestratorOnCliRefusal(id, input.external.cli, cliRows(this.deps.config.externalClis)))) {
       const saved = await editDaemonConfig(this.configPath(), this.deps.config, (existing) => {
         const named = namingOrchestrator(existing, id);
         const agents = (parseToml(named) as Record<string, unknown>).agents;
