@@ -15,7 +15,7 @@ import type { ExecutorDeps, TurnRequest, TurnResult } from "@/modules/llm/execut
 import { clockNote, withReminders } from "@/modules/llm/executor/reminders.ts";
 import type { PlanStep } from "@/modules/notes/store.ts";
 import { writeInstruction } from "./instruction.ts";
-import { askPermission } from "./permission.ts";
+import { askPermission, lentToolNamed } from "./permission.ts";
 import { failedInPrompt, promptFailed, signedOut, unavailableReason, type CliConnection } from "./connection.ts";
 import { offeredEfforts, offeredModels, pickedNote, type OfferedModels } from "./models.ts";
 import { folderReady } from "./launch.ts";
@@ -84,6 +84,8 @@ export interface RunnerHost {
   lend?(agentId: string, key: string, req: TurnRequest, deps: ExecutorDeps): () => void;
   /** What the conversation's lent calls made that a page follows, handed over once (`LentTools.takeMade`). */
   made?(agentId: string, key: string): { page?: string; liveEdit?: string } | null;
+  /** Whether this tool of Nouride's is lent to the conversation's turn now. */
+  lends?(agentId: string, key: string, tool: string): boolean;
   /** Nouride's MCP server as this conversation's session is given it, or none. */
   mcpServers?(agentId: string, key: string, connection: CliConnection): McpServer[];
   /** The agent's skills copied where its CLI reads them; returns those it could not read. */
@@ -240,6 +242,12 @@ export class ExternalTurnRunner {
     return at ? new NourideError(err.code, err.message, err.userMessage, { cause: err.cause, retryAt: at }) : err;
   }
 
+  /** Whether a CLI's question is about a tool of Nouride's own that this turn is lent: Nouride's gate decides that call. */
+  private asksOfLent(request: RequestPermissionParams, agentId: string, key: string): boolean {
+    const own = lentToolNamed(request.toolCall.name?.trim() || request.toolCall.title?.trim().split(/\s+/)[0]);
+    return own !== null && this.host.lends?.(agentId, key, own) === true;
+  }
+
   /** The model a turn runs on, by the word its CLI takes: this chat's, else the pack's, else the CLI's own. */
   private modelOf(req: TurnRequest): string {
     return req.model ?? this.agent.config.external?.model ?? OWN_MODEL;
@@ -327,11 +335,13 @@ export class ExternalTurnRunner {
      * and the folder itself are kept — deleting those is the person's call.
      */
     const deleteScope = req.gatewayId === MISSION_GATEWAY_ID && req.privateDir ? missionDeleteScope(ownFolderOf(req.privateDir, req.chatId), req.workdir) : null;
-    const free = this.host.preset(this.agent.config.external!.permissions) === "folder";
+    const preset = this.host.preset(this.agent.config.external!.permissions);
+    const free = preset === "folder";
     const admin = this.host.asksAdmin?.(agentId) === true;
     /** What the CLI asks permission for, asked as the turn's approval, its step announced above the question. */
     const permit = (read: UpdateReader) => async (request: RequestPermissionParams) => {
       read.announce(request.toolCall.toolCallId, request.toolCall.title);
+      const lent = preset !== "all" && this.asksOfLent(request, agentId, key);
       const outcome = await askPermission({
         cli: cli.row.id,
         cliName: cli.row.name,
@@ -349,6 +359,7 @@ export class ExternalTurnRunner {
         },
         waiting: (approvalId, tool) => inOrder(() => this.deps.onActivity?.("waiting", `waiting for approval: ${tool}`, { callId: request.toolCall.toolCallId, name: tool, approvalId })),
         ...(free ? { free } : {}),
+        ...(lent ? { lent } : {}),
         ...(admin ? { admin } : {}),
         ...(deleteScope ? { deleteScope } : {}),
         allowedAlone: (tool, command, targets) => {

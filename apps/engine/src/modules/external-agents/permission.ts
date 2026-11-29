@@ -10,6 +10,11 @@
  * least asking still asks before what it cannot undo, and a person's own CLI may have none) asked the person for each
  * file it wrote in its own folder, on an agent set to work without asking.
  *
+ * A call to one of Nouride's own tools, lent for the turn, is answered yes as well: it meets Nouride's own gate when it
+ * arrives, as a model's call does, so the CLI's question about it is a second one about the same call. Under *Ask when
+ * risky* a read of the agents' list waited five minutes for a person, then failed as denied. Not under *Ask for
+ * everything*, where the person asked for every question.
+ *
  * The tool's name and arguments are the CLI's, stable from one ask to the next, so an answer that arrives after a
  * parked question — nobody waiting — is kept, and the CLI's repeat of that call is allowed once (`approvals-kept.ts`).
  */
@@ -32,6 +37,14 @@ export interface AskedIn {
   answerableMs?: number;
 }
 
+/**
+ * The tool of Nouride's that a CLI's own name for a call means, where the call is to the server Nouride lent it:
+ * `mcp__nouride__notes` (Claude Code), `mcp_nouride_notes` (Antigravity), `mcp.nouride.notes` (Codex). Null for any other.
+ */
+export function lentToolNamed(name: string | null | undefined): string | null {
+  return /^mcp(?:__|_|\.)nouride(?:__|_|\.)([a-z][\w-]*)$/i.exec(name?.trim() ?? "")?.[1] ?? null;
+}
+
 /** The tool's name as the gate keeps it: the CLI's, prefixed, so it never matches a Nouride tool's rules or grants. */
 function permissionTool(cli: string, request: RequestPermissionParams): string {
   return `${cli}:${request.toolCall.name?.trim() || request.toolCall.kind || "tool"}`;
@@ -47,6 +60,8 @@ export async function askPermission(input: {
   waiting: (approvalId: string, tool: string) => void | Promise<void>;
   /** The agent is on Free in its folder, as its own user: what the CLI asks is allowed once, nobody asked. */
   free?: boolean;
+  /** The call is to a tool of Nouride's own, lent this turn, on a preset that does not ask for everything: allowed once. */
+  lent?: boolean;
   /**
    * The agent is the orchestrator, which anyone in a room reaches: what its CLI asks is an admin's alone to answer, in
    * a one-to-one chat too, and put in front of each admin (`approval-prompts.ts`). Nouride writes no always for it
@@ -60,7 +75,7 @@ export async function askPermission(input: {
 }): Promise<PermissionOutcome> {
   const { request, asked } = input;
   const tool = permissionTool(input.cli, request);
-  if (input.free) {
+  if (input.free || input.lent) {
     const allow = request.options.find((option) => option.kind === "allow_once") ?? request.options.find((option) => option.kind === "allow_always");
     if (allow) return { outcome: "selected", optionId: allow.optionId };
   }

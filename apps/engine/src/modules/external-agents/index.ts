@@ -508,6 +508,10 @@ export class ExternalAgents implements RunnerHost {
     return this.lent.takeMade(agentId, key);
   }
 
+  lends(agentId: string, key: string, tool: string): boolean {
+    return this.lent.definitions({ agentId, key }).some((definition) => definition.name === tool);
+  }
+
   /**
    * Nouride's MCP server, as a session of this conversation is given it: only to a CLI that speaks MCP over HTTP, by
    * its handshake's word or its row's (`mcpHttp`), and only where this box serves HTTP — without either, the CLI works
