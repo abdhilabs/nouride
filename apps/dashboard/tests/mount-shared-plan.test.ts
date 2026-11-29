@@ -73,11 +73,15 @@ describe("said on the pages", () => {
   test("Models, over the coding CLIs, where the account is; without the list of CLIs it names the CLI and links nothing", async () => {
     answer({ "/status": ok(statusOf("nourider", ON_CLI)), "/cli-accounts": ok({ clis: [cli()] }), "/providers": ok({ providers: [] }), ...JOBS });
     let said = "";
+    // And what a coding app takes to run, over the list of them.
+    let memory = "";
     await renderPage("/models?tab=clis", async (host) => {
       await eventually(() => host.querySelector("[data-shared-plan] a") !== null, 3_000, "the line");
       said = text(host.querySelector("[data-shared-plan]"));
+      memory = host.querySelector("[data-cli-memory-hint]")?.textContent ?? "";
     });
     expect(said).toBe(SAID);
+    expect(memory).toBe("A coding app runs as a program of its own on this server and needs memory of its own, on top of Nouride's. Not recommended where the server has little to spare, for example a box with 512 MB of RAM.");
     answer({ "/status": ok(statusOf("nourider", ON_CLI)), "/cli-accounts": { status: 403, body: { error: "admin only" } }, "/providers": ok({ providers: [] }), ...JOBS });
     let bare = "";
     let links = -1;

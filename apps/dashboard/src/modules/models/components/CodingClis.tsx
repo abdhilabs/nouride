@@ -25,6 +25,7 @@ import { cliLabel } from "@/commons/lib/api.external-agents";
 import type { CliAccountsView, CliAccountView } from "@nouride/wire";
 import { Card, EmptyState, ErrorNote } from "@/commons/components/ui/ui";
 import { AccountSignIn } from "@/commons/components/agents/AccountSignIn";
+import { CliMemoryHint } from "@/commons/components/agents/CliMemoryHint";
 import { AskAgentButton } from "@/commons/components/agents/AskAgentButton";
 import { CODING_CLIS_ASK } from "@/commons/components/agents/page-asks";
 import { CliStanding } from "@/commons/components/agents/CliStanding";
@@ -80,6 +81,7 @@ export function CodingClis({ open: linked, onOpen }: { open?: string | undefined
             Some agents work inside Claude Code or Codex, signed in with your own account. Nouride uses your subscription the
             way its maker allows: it never pretends to be the app or shares your login with another program.
           </p>
+          <CliMemoryHint />
           <AskAgentButton {...CODING_CLIS_ASK} variant="soft" whole />
           <Details>
             <p>

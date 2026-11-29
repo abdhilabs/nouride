@@ -16,6 +16,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, Loader2, LogIn, Terminal } from "l
 import type { CliAccountsView } from "@nouride/wire";
 import { api } from "@/commons/lib/api";
 import { AccountSignIn } from "@/commons/components/agents/AccountSignIn";
+import { CliMemoryHint } from "@/commons/components/agents/CliMemoryHint";
 import { CliJob, CliJobLog, jobHasLog, useCliJob } from "@/commons/components/agents/CliJob";
 import { Details } from "@/commons/components/ui/Details";
 import { ErrorNote } from "@/commons/components/ui/ui";
@@ -105,6 +106,8 @@ export function CliStep({ onBack, onReady }: { onBack: () => void; onReady: (cho
           Your agent answers through a coding app that runs on this server, signed in with your own account. Pick the one you have a subscription for.
         </p>
       </div>
+
+      <CliMemoryHint />
 
       {accounts.isPending ? (
         <p className="flex items-center gap-2 text-sm text-base-content/65"><Loader2 size={15} className="animate-spin" aria-hidden="true" /> Looking at what is on this server…</p>

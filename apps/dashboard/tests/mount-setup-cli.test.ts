@@ -72,6 +72,8 @@ describe("the setup with no API key", () => {
       // Nothing to install, and nothing to sign in: neither button is drawn for it.
       expect([...host.querySelectorAll("[data-cli-step] button")].map((button) => button.textContent?.trim()).filter((label) => label === "Install" || label === "Sign in")).toEqual([]);
       expect(text(host.querySelector<HTMLElement>("[data-cli-sign-in]")!)).toContain("Signed in.");
+      // What a coding app takes to run, said before one is picked.
+      expect(host.querySelector("[data-cli-step] [data-cli-memory-hint]")?.textContent).toBe("A coding app runs as a program of its own on this server and needs memory of its own, on top of Nouride's. Not recommended where the server has little to spare, for example a box with 512 MB of RAM.");
       // The key form is one press back.
       press(host, "Use an API key instead");
       await eventually(() => host.querySelector("[data-cli-step]") === null && host.querySelector("[data-cli-offer]") !== null, 3_000, "back at the key form");
