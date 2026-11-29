@@ -98,7 +98,7 @@ why, and the version before is offered back: **Go back to** that version, where 
 `nouride agents update <cli> <version>`. After an update the models each agent offers are read again from the new
 version, at its next session. The CLIs' own updaters stay off, and an agent a CLI answers cannot run the update itself,
 since the update stops its own CLI: it asks the orchestrator, or tells you to. An orchestrator on a coding CLI starts
-it itself (0.8.51): the update waits for its turn to end, and it is told how it went.
+it itself (0.8.50): the update waits for its turn to end, and it is told how it went.
 
 What the installer printed is under the row's **Details**, with the version numbers, while it runs and for ten minutes
 after. It opens by itself when an install or an update did not finish.
@@ -369,10 +369,10 @@ What each of those does for a CLI that it could not do itself:
   `ask_agent` reaches them and a tag does not. Said once a conversation, and again when the room's agents change.
 
 A helper started with `delegate` runs on the agent's own model, or, for an agent on a
-[subscription alone](#on-a-subscription-alone), through its coding CLI (0.8.51). `update` and `session_status` stay a Nouride agent's: the
+[subscription alone](#on-a-subscription-alone), through its coding CLI (0.8.50). `update` and `session_status` stay a Nouride agent's: the
 first restarts the daemon, and the CLI with it, mid-turn; the second reports the Nouride model's session, none of which
 is the CLI's. `nouride`, Nouride's own command line, is lent
-to one CLI agent alone: the orchestrator (0.8.51), so what you ask your orchestrator to do to the install it can do
+to one CLI agent alone: the orchestrator (0.8.50), so what you ask your orchestrator to do to the install it can do
 whatever answers as it. A restart or an update of Nouride it asks for waits for its turn to end, as for any agent;
 asked to do either at once it is refused, since that would stop its own CLI in the middle of the turn.
 
@@ -416,7 +416,7 @@ installed, Nouride checks its handshake (steering, the presets' modes; since 0.8
 spent a prompt). One that fails stops its agent, saying the version did not pass Nouride's check and which version to go
 back to, until you go back or update Nouride. The other agents go on.
 
-An external agent can be the orchestrator (0.8.51), on a CLI Nouride can set to ask before a command: Claude Code,
+An external agent can be the orchestrator (0.8.50), on a CLI Nouride can set to ask before a command: Claude Code,
 Codex or Antigravity. **Make orchestrator** on its page does it. The orchestrator is the agent anyone in a room
 reaches, and Nouride's approval level and fixed list do not read a coding CLI's own commands, so two things hold for
 it whatever its pack says: its CLI always asks before a risky action, never **Free in its folder**, and only an admin
@@ -427,7 +427,7 @@ orchestrator and says so.
 
 ## On a subscription alone
 
-Nouride runs with no model provider at all (0.8.51): every agent on a coding CLI, signed in with a subscription you
+Nouride runs with no model provider at all (0.8.50): every agent on a coding CLI, signed in with a subscription you
 already pay for, and no API key. The [first-run setup](/en/docs/start/first-run/) offers it under the key form, as
 **Use a subscription you already have**, and `nouride setup --cli <id>` does the same from a terminal. The first agent
 is made on the CLI you pick, and it is the orchestrator.

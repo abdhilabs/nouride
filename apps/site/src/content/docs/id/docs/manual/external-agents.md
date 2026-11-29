@@ -104,7 +104,7 @@ alasannya, dan versi sebelumnya ditawarkan kembali: **Go back to** versi itu, di
 `nouride agents update <cli> <versi>`. Setelah update, daftar model tiap agent dibaca ulang dari versi baru, di sesi
 berikutnya. Updater bawaan CLI-nya tetap mati, dan agent yang dijawab CLI gak bisa menjalankan update itu sendiri,
 karena update menghentikan CLI-nya sendiri: dia minta ke orchestrator, atau menyuruh kamu. Orchestrator yang dijawab
-coding CLI memulainya sendiri (0.8.51): update-nya menunggu giliran dia selesai, lalu dia diberi tahu hasilnya.
+coding CLI memulainya sendiri (0.8.50): update-nya menunggu giliran dia selesai, lalu dia diberi tahu hasilnya.
 
 Apa yang dicetak installer ada di bawah **Details** baris itu, bersama nomor versinya, selama dia jalan dan sepuluh
 menit sesudahnya. Details itu terbuka sendiri kalau install atau update-nya gak selesai.
@@ -388,9 +388,9 @@ Yang bisa dilakukan CLI lewat tool itu, yang tidak bisa ia lakukan sendiri:
   kalau agent di ruang itu berubah.
 
 Helper yang dimulai lewat `delegate` jalan di model milik agent itu sendiri, atau, untuk agent yang
-[hanya memakai langganan](#hanya-dengan-langganan), lewat coding CLI-nya (0.8.51). `update` dan `session_status` tetap milik agent Nouride: yang pertama me-restart daemon, dan CLI ikut mati di
+[hanya memakai langganan](#hanya-dengan-langganan), lewat coding CLI-nya (0.8.50). `update` dan `session_status` tetap milik agent Nouride: yang pertama me-restart daemon, dan CLI ikut mati di
 tengah giliran; yang kedua melaporkan sesi model Nouride, yang bukan milik CLI. `nouride`, command line milik Nouride
-sendiri, dipinjamkan ke satu agent CLI saja: orchestrator (0.8.51), jadi apa pun yang kamu minta orchestrator lakukan
+sendiri, dipinjamkan ke satu agent CLI saja: orchestrator (0.8.50), jadi apa pun yang kamu minta orchestrator lakukan
 pada install ini tetap bisa dia lakukan, siapa pun yang menjawab sebagai dia. Restart atau update Nouride yang dia minta
 menunggu gilirannya selesai, seperti agent lain; kalau diminta langsung saat itu juga, ditolak, karena itu akan
 mematikan CLI-nya sendiri di tengah giliran.
@@ -435,7 +435,7 @@ install-nya, Nouride mengecek handshake-nya (steering, mode preset-nya; sejak 0.
 yang memakai satu prompt). Versi yang gak lolos menghentikan agent-nya, dengan pesan bahwa versi itu gak lolos pengecekan
 Nouride dan versi mana untuk kembali, sampai kamu kembali atau update Nouride. Agent lain tetap jalan.
 
-Agent eksternal bisa jadi orchestrator (0.8.51), di CLI yang bisa Nouride atur supaya bertanya dulu sebelum menjalankan
+Agent eksternal bisa jadi orchestrator (0.8.50), di CLI yang bisa Nouride atur supaya bertanya dulu sebelum menjalankan
 perintah: Claude Code, Codex, atau Antigravity. Tombol **Make orchestrator** di halamannya yang melakukannya.
 Orchestrator adalah agent yang dijangkau siapa pun di room, dan level approval serta fixed list Nouride gak membaca
 perintah milik CLI-nya sendiri. Jadi dua hal berlaku untuknya, apa pun isi pack-nya: CLI-nya selalu bertanya dulu
@@ -447,7 +447,7 @@ bilang begitu.
 
 ## Hanya dengan langganan
 
-Nouride bisa jalan tanpa provider model sama sekali (0.8.51): semua agent di coding CLI, login dengan langganan yang
+Nouride bisa jalan tanpa provider model sama sekali (0.8.50): semua agent di coding CLI, login dengan langganan yang
 sudah kamu bayar, tanpa API key. [Setup pertama](/id/docs/start/first-run/) menawarkannya di bawah form key, lewat kartu
 **Use a subscription you already have**, dan `nouride setup --cli <id>` melakukan hal yang sama dari terminal. Agent
 pertama dibuat di CLI yang kamu pilih, dan dialah orchestrator-nya.

@@ -257,7 +257,7 @@ model = "sonnet"           # as the CLI names it; absent: the CLI's default
   `secret_save`, `attachment_read` and the agent's own MCP servers — each call run through the executor's own path,
   gated and audited, and marked lent (`ToolContext.lent`): `attachment_read` answers it with a path in the agent's own
   folder, since the reply carries text alone. Its files, shell and web are the CLI's; `update` and `session_status`
-  stay a Nouride agent's (0.8.11), and `nouride` is lent to the orchestrator alone (0.8.51): its `restart --now` and
+  stay a Nouride agent's (0.8.11), and `nouride` is lent to the orchestrator alone (0.8.50): its `restart --now` and
   `update --now` are refused there, as they would stop its own CLI under the turn that asked, and an update, install or
   uninstall of the CLI it answers through runs in the background and waits for that turn to end. Its shell keeps the environment its process started with: a
   credential's handle is not in it, and the CLI is started again at a turn where the secrets it starts with changed
@@ -279,7 +279,7 @@ model = "sonnet"           # as the CLI names it; absent: the CLI's default
   is lent. A claude.ai account's connectors stay off in Claude Code: they reach outside the gate.
 - **The models it offers:** the CLI's model option, as a session that opened listed it, kept per agent across a
   restart (`daemon_state`; `external-models.json` before 0.8.18) and suggested on the Brain tab.
-- **The orchestrator, on a CLI that asks** (0.8.51): an external agent may be the orchestrator where Nouride can set
+- **The orchestrator, on a CLI that asks** (0.8.50): an external agent may be the orchestrator where Nouride can set
   its CLI to ask before a command (a row with a `risky` mode: Claude Code, Codex, Antigravity). Its CLI then runs in
   that mode whatever its pack says, never free in its folder (`ExternalAgents.preset`), and what it asks is an admin's
   alone to answer, in a one-to-one chat too (`orchestrator-cli`, `external-agents/permission.ts`), put in front of each

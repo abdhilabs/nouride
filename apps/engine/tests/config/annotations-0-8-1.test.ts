@@ -29,7 +29,7 @@ describe("what the config's own docs say since 0.8.1", () => {
 
   test("the orchestrator may be on a coding CLI that asks; on one that cannot be set to, a start runs without one", () => {
     const orchestrator = said("daemon.orchestrator");
-    expect(orchestrator).toContain("An agent on a coding CLI may be it (0.8.51), where Nouride can set that CLI to ask before a command");
+    expect(orchestrator).toContain("An agent on a coding CLI may be it (0.8.50), where Nouride can set that CLI to ask before a command");
     expect(orchestrator).toContain("its CLI then always asks, whatever its pack says, and only an admin answers");
     expect(orchestrator).toContain("a start that finds one anyway runs with no orchestrator and says so");
     expect(orchestrator).not.toContain("Never an external agent");

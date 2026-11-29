@@ -177,7 +177,7 @@ nouride setup --yes --provider anthropic \
 | `--provider` | `anthropic` or `openai` — the wire format |
 | `--base-url` | defaults to the provider's public endpoint |
 | `--api-key-from-env VAR` | read the key from that environment variable |
-| `--cli` | with no API key (0.8.51): `claude-code`, `codex` or `antigravity`. The first agent answers through that coding CLI, on your own subscription, and no provider is asked for. Setup then says the two commands left, once Nouride runs: `nouride agents install <cli>` and `nouride agents login <agent>` |
+| `--cli` | with no API key (0.8.50): `claude-code`, `codex` or `antigravity`. The first agent answers through that coding CLI, on your own subscription, and no provider is asked for. Setup then says the two commands left, once Nouride runs: `nouride agents install <cli>` and `nouride agents login <agent>` |
 | `--agent`, `--name`, `--model` | the first agent's id, display name and model: `nourider`, `Nourider` unless given |
 | `--prompt` | its persona (→ `SOUL.md`); the Pilot's unless given |
 | `--headline` | one short line, 150 characters at most, that the other agents read to decide whom to ask (→ `IDENTITY.md`); empty is its preset's |
@@ -497,7 +497,7 @@ nouride agent internal coder                            # its model answers it a
 Whether a coding CLI answers an agent that exists (0.8.1): `external` writes `[external] cli` (and `profile`) into
 its pack's `config.toml`, `internal` takes the block out. Its persona files, memory and notes stay. A CLI that is not
 installed on this machine is refused, with the command that installs it — `nouride agents scan` lists them. The
-orchestrator may be put on one too (0.8.51), on a CLI Nouride can set to ask before a command; on any other it is
+orchestrator may be put on one too (0.8.50), on a CLI Nouride can set to ask before a command; on any other it is
 refused. After `external` the agent answers nothing until its CLI is signed in. Admin only; through the `nouride` tool it is a `config.toml` changed (`config`, `SPEC.md` §17.4).
 
 ### `nouride agent skill-root add|rm <id> <path>`
