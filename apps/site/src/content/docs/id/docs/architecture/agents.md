@@ -322,15 +322,31 @@ orangnya, dalam satu header yang diisi daemon di setiap panggilan: `[servers.ide
 Nilainya adalah pengirim giliran itu seperti yang diselesaikan Nouride, bukan argumen tool atau tulisan model, yang bisa
 diubah lewat prompt: `{account}` adalah akun asal pesan (`telegram:555`), `{accounts}` semua alamat yang dikenal platform
 untuk pengirim itu, yang tadi di depan dan dipisah koma (di WhatsApp, nomor telepon di balik ID tersembunyi tempat pesan
-datang), dan `{person_key}` kuncinya di People, dari akun mana pun dia menulis. Giliran tanpa pengirim (jadwal, webhook,
+datang), dan `{person_key}` kuncinya di People, dari akun mana pun dia menulis. Di `{accounts}`, ID milik platform
+selalu paling depan, jadi di WhatsApp entri pertamanya ID tersembunyi (`whatsapp:<lid>@lid`) dan nomor teleponnya di
+belakang: server yang mencocokkan header ini dengan nomor telepon harus memeriksa setiap entri yang dipisah koma, bukan
+cuma yang pertama. Giliran tanpa pengirim (jadwal, webhook,
 misi), atau pengirim yang tidak dikenal People padahal format-nya butuh `{person_key}`, tidak mengirim header dengan
 `on_unknown = "omit"`, dan dengan `"fail"` panggilannya ditolak dan agent diberi tahu alasannya. Header-nya tidak pernah
 dikirim kosong, dan tidak pernah diisi ID agent itu sendiri. Agent yang ditanya agent lain (`ask_agent`) memanggil untuk
 orang yang dilayani giliran penanya.
 
-**Login.** Server jarak jauh yang gak punya kredensial sendiri (tanpa `auth_secret`, tanpa header `Authorization`)
-dicoba tanpa kredensial, dan server yang menjawab dengan minta login, seperti punya Notion dan Linear, tampil sebagai
-**needs login** di kartunya dan di `nouride mcp`. **Connect** membuka halaman login server itu di tab baru. Setelah kamu
+Header ini cuma dikirim di `tools/call`, gak pernah di `initialize` atau `tools/list`: dua itu dibuat sekali per koneksi,
+bukan untuk orang tertentu. Server sebaiknya mencari tahu pengirimnya di tempat tool itu bekerja, dari request panggilan
+itu sendiri. Server yang memeriksa header ini di middleware HTTP, sebelum membaca body, bakal menolak `initialize`, dan
+server-nya gak pernah terhubung.
+
+Blok `[servers.identity]` milik entri `[[servers]]` tepat di atasnya, jadi tulis dia setelah key server itu. Kalau
+ditulis sebelum entri `[[servers]]` mana pun, file-nya gak bisa dimuat, dan pesan error-nya menyebut barisnya dan server
+sesudahnya. `nouride config check` membaca `agents/mcp.toml` dengan loader yang sama dengan agent, jadi kesalahan di
+sana ketahuan sebelum reload.
+
+**Login.** Server jarak jauh yang gak punya kredensial sendiri (tanpa `auth_secret`, tanpa `auth_header`, tanpa header
+`Authorization`, baik ditulis langsung maupun dari secret) dicoba tanpa kredensial, dan server yang menjawab dengan minta
+login (401 dengan challenge Bearer), seperti punya Notion dan Linear, tampil sebagai **needs login** di kartunya dan di
+`nouride mcp`. Penolakan lain bukan soal login: kartunya dan `nouride mcp` menampilkan jawaban server itu, lengkap dengan
+kodenya sendiri (misalnya 401 dengan `{"error":"sender_required"}`), atau apa yang kurang (secret yang belum disimpan,
+`auth_header` tanpa key). **Connect** membuka halaman login server itu di tab baru. Setelah kamu
 mengizinkan akses, browser kembali ke dashboard (`/dashboard/oauth/mcp/callback` di `[dashboard] public_url`, atau di
 loopback mesin ini kalau gak diisi) dan server-nya terhubung. Kalau halaman itu gak bisa dibuka karena browser-nya ada
 di mesin lain, tempel alamat terakhir yang dibuka browser ke kartunya. Login-nya milik library, dipakai setiap agent yang gak punya login sendiri, kecuali agent itu punya

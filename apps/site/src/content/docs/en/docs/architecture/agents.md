@@ -310,15 +310,28 @@ the daemon fills on every call: `[servers.identity]` above, off unless written. 
 Nouride resolved it, never a tool's argument or anything the model wrote, which a prompt could rewrite: `{account}` is
 the account the message arrived from (`telegram:555`), `{accounts}` every address the platform names them by, that one
 first and comma-separated (on WhatsApp the phone number behind the hidden id a message arrives under), and
-`{person_key}` their key in People, whichever of their accounts they wrote from. A turn with no sender (a schedule, a
+`{person_key}` their key in People, whichever of their accounts they wrote from. In `{accounts}` the platform's own id
+comes first, so on WhatsApp the first entry is the hidden id (`whatsapp:<lid>@lid`) and the phone number follows it: a
+server that matches the header against phone numbers has to look at every comma-separated entry, not the first one. A turn with no sender (a schedule, a
 webhook, a mission), or a sender People does not know where the format needs `{person_key}`, sends no header with
 `on_unknown = "omit"`, and with `"fail"` the call is refused and the agent told why. The header is never sent empty,
 and never with the agent's own id in its place. An agent asked by another (`ask_agent`) calls for the person the asking
 turn is for.
 
-**Logging in.** A remote server with no credential of its own (no `auth_secret`, no `Authorization` header) is tried
-with none, and one that answers by asking for a login, as Notion's and Linear's do, shows as **needs login** on its card
-and in `nouride mcp`. **Connect** opens the server's login page in a new tab. Once you allow access, the browser comes
+The header is sent on `tools/call` only, never on `initialize` or `tools/list`: those are made once per connection, for
+no one in particular. A server should resolve the sender where the tool acts, from the call's own request. One that
+checks the header in HTTP middleware, before it reads the body, refuses `initialize`, and the server never connects.
+
+A `[servers.identity]` block belongs to the `[[servers]]` entry right above it, so it goes after that server's keys.
+Written before any `[[servers]]` entry, the file does not load, and the error names the line and the server that
+follows it. `nouride config check` reads `agents/mcp.toml` with the loader the agents use, so a mistake there is found
+before a reload.
+
+**Logging in.** A remote server with no credential of its own (no `auth_secret`, no `auth_header`, no `Authorization`
+header written or from a secret) is tried with none, and one that answers by asking for a login (a 401 with a Bearer
+challenge), as Notion's and Linear's do, shows as **needs login** on its card and in `nouride mcp`. Any other refusal
+is not a login: the card and `nouride mcp` show what the server answered, its own code with it (a 401 with
+`{"error":"sender_required"}`, say), or what is missing (a secret not stored, an `auth_header` with no key). **Connect** opens the server's login page in a new tab. Once you allow access, the browser comes
 back to the dashboard (`/dashboard/oauth/mcp/callback` at `[dashboard] public_url`, or on this machine's loopback
 without one) and the server connects. If that page cannot load because the browser is on another machine, paste the
 address it ended on into the card. A login is the library's, used by every agent with none of its own, unless the agent has `login = "own"`. From a

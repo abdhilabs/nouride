@@ -472,6 +472,13 @@ agent yang terkena, jadi tidak ada yang restart. `mcp add` tanpa flag mencetak s
 `--cwd`, `--sse`, `--header` (`nama=nilai` sekali per header server http, `nama=secret:<secret>` untuk yang disimpan
 di store; nama saja adalah tempat `--token` dikirim), `--env-secret`, `--per-agent` dan `--from`.
 
+`nouride mcp` cuma menampilkan **needs login** untuk server yang minta login OAuth (401 dengan challenge Bearer); untuk
+kegagalan lain, di bawah agent-nya dia mencetak jawaban server itu, lengkap dengan kodenya sendiri, atau apa yang kurang.
+Header `[servers.identity]` sebuah server cuma dikirim di `tools/call`, gak pernah di `initialize` atau `tools/list`,
+jadi server mencari tahu pengirimnya di tempat tool bekerja, bukan di middleware yang memeriksa setiap request; di
+`{accounts}` ID milik platform selalu paling depan (di WhatsApp ID tersembunyi, baru nomor telepon), jadi cocokkan
+dengan setiap entri yang dipisah koma. Sisanya ada di halaman [agent](/id/docs/architecture/agents/).
+
 Nouride juga bisa menjadi server MCP untuk tool lain (Claude Code, Cursor), menyajikan memori sebagai
 seseorang:
 
@@ -496,7 +503,8 @@ nouride config explain <path>     # mis. nouride config explain security.web.sea
 
 `check` keluar dengan 1 kalau pack agent yang aktif gak bisa dimuat (sejak 0.7.11): daemon tetap bisa
 start, tapi tanpa agent itu, jadi tiap pack disebut beserta alasannya. Pack yang dinonaktifkan dan gak bisa
-dimuat tetap disebut, tapi gak menggagalkan apa pun.
+dimuat tetap disebut, tapi gak menggagalkan apa pun. `check` juga keluar dengan 1 kalau `agents/mcp.toml` gak bisa
+dimuat, dibaca dengan loader yang sama dengan agent: semua agent bakal start tanpa server MCP-nya.
 
 ## Update
 

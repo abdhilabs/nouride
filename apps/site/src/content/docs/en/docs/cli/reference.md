@@ -461,6 +461,13 @@ agents it reaches, so nothing restarts. `mcp add` with no flags prints the rest:
 `--sse`, `--header` (`name=value` once per header of an http server, `name=secret:<secret>` for one the store
 holds; a bare name is where `--token` goes), `--env-secret`, `--per-agent` and `--from`.
 
+`nouride mcp` shows **needs login** only for a server that asked for an OAuth login (a 401 with a Bearer challenge);
+for any other failure it prints, under the agent, what the server answered, its own code with it, or what is missing.
+A server's `[servers.identity]` header is sent on `tools/call` only, never on `initialize` or `tools/list`, so a server
+resolves the sender where the tool acts, not in middleware that checks every request; in `{accounts}` the platform's
+own id comes first (on WhatsApp the hidden id, then the phone number), so match against every comma-separated entry.
+The page on [agents](/en/docs/architecture/agents/) has the rest.
+
 Nouride can also be an MCP server for other tools (Claude Code, Cursor), serving memory as a person:
 
 ```bash
@@ -484,7 +491,8 @@ nouride config explain <path>     # e.g. nouride config explain security.web.sea
 
 `check` exits 1 when an enabled agent pack will not load (since 0.7.11): the daemon would start, but
 without that agent, so each one is named with why. A disabled pack that would not load is said and
-fails nothing.
+fails nothing. It also exits 1 when `agents/mcp.toml` does not load, read with the loader the agents use: every agent
+would start without its MCP servers.
 
 ## Updating
 
