@@ -26,13 +26,14 @@ beforeEach(() => {
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
-async function service() {
+/** `provider: false`: an install with no model provider at all, and no default model: a person with a subscription and no API key. */
+async function service(options: { provider?: boolean } = {}) {
   const config = structuredClone(DEFAULT_CONFIG);
   config.daemon.dataDir = join(root, "data");
   config.daemon.agentsDir = join(root, "agents");
   config.daemon.orchestrator = "";
   config.providers = {};
-  config.llm.defaults.model = "gpt-4o";
+  config.llm.defaults.model = options.provider === false ? "" : "gpt-4o";
   const secrets = await SecretStore.open(config.daemon.dataDir, {});
   const providers = new ProviderRegistry(config.providers, secrets);
   const registry = await AgentRegistry.create({
@@ -43,9 +44,58 @@ async function service() {
   });
   const fetchImpl = (async () => new Response(JSON.stringify({ data: [{ id: "gpt-4o" }] }), { status: 200, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
   const setup = new SetupService({ config, configPath: join(root, "config.toml"), dataDir: config.daemon.dataDir, agentsDir: config.daemon.agentsDir, secrets, providers, registry, userCount: () => 1, fetchImpl });
-  await setup.saveProvider({ kind: "openai", baseUrl: "https://x/v1", apiKey: "sk-test-not-a-real-key", actor: "t" });
-  return { config, registry, setup };
+  if (options.provider !== false) await setup.saveProvider({ kind: "openai", baseUrl: "https://x/v1", apiKey: "sk-test-not-a-real-key", actor: "t" });
+  return { config, registry, setup, secrets };
 }
+
+describe("an install with no model provider", () => {
+  test("an agent a coding CLI answers is made with no model of Nouride's, loads, is the orchestrator, and the install is set up", async () => {
+    // The setup sent such an install back to its first step for good: a provider was the only way in.
+    const { config, registry, setup } = await service({ provider: false });
+    expect(setup.state()).toEqual({ hasUser: true, hasProvider: false, hasAgent: false, complete: false });
+    expect(await setup.createAgent({ id: "nourider", displayName: "Nourider", systemPrompt: "", model: "", actor: "t", external: { cli: "claude-code" } })).toEqual({ ok: true, id: "nourider", provider: "" });
+    const pack = (await readTextFileIfExists(join(root, "agents", "nourider", "config.toml"))) ?? "";
+    expect([pack.includes('[external]\ncli = "claude-code"'), pack.includes("[llm]")]).toEqual([true, false]);
+    expect(registry.get("nourider")?.config).toMatchObject({ external: { cli: "claude-code" }, llm: { provider: "", model: "" } });
+    expect(config.daemon.orchestrator).toBe("nourider");
+    expect(setup.state()).toEqual({ hasUser: true, hasProvider: false, hasAgent: true, complete: true });
+    // It still loads after a reload, and after a provider is added beside it.
+    await registry.reload("nourider");
+    await setup.saveProvider({ kind: "openai", baseUrl: "https://x/v1", apiKey: "sk-test-not-a-real-key", actor: "t" });
+    await registry.reload("nourider");
+    expect(registry.get("nourider")?.config.external).toEqual({ cli: "claude-code" });
+  });
+
+  test("an agent a model answers is still refused there, with nothing written; and an install with only such a pack is not set up", async () => {
+    const { registry, setup } = await service({ provider: false });
+    expect(await setup.createAgent({ id: "nouva", displayName: "Nouva", systemPrompt: "", model: "", actor: "t" })).toEqual({ ok: false, error: "A model is required." });
+    expect(await setup.createAgent({ id: "nouva", displayName: "Nouva", systemPrompt: "", model: "gpt-4o", actor: "t" })).toEqual({ ok: false, error: "No provider profile has a usable credential yet. Configure one first." });
+    expect(registry.get("nouva")).toBeUndefined();
+    expect(setup.state().complete).toBe(false);
+  });
+
+  test("an install whose provider lost its key, with an agent a model answers, is still not set up: only an agent on a coding CLI stands in for a provider", async () => {
+    // A profile with a missing key is what a half-finished setup leaves: counted as done, it sent the person to a chat
+    // that failed at its first message.
+    const { setup, secrets } = await service();
+    expect(await setup.createAgent({ id: "nouva", displayName: "Nouva", systemPrompt: "", model: "gpt-4o", actor: "t" })).toMatchObject({ ok: true });
+    expect(setup.state().complete).toBe(true);
+    await secrets.delete("default_api_key");
+    expect(setup.state()).toEqual({ hasUser: true, hasProvider: false, hasAgent: true, complete: false });
+    // One on a coding CLI beside it: something answers, and the install is set up.
+    expect(await setup.createAgent({ id: "coder", displayName: "Coder", systemPrompt: "", model: "gpt-4o", provider: "default", actor: "t", external: { cli: "claude-code" } })).toMatchObject({ ok: true });
+    expect(setup.state().complete).toBe(true);
+  });
+
+  test("where the install has a provider and no model to give, one on a coding CLI is asked for a model as before", async () => {
+    const { config, setup } = await service();
+    config.llm.defaults.model = "";
+    expect(await setup.createAgent({ id: "coder", displayName: "Coder", systemPrompt: "", model: "", actor: "t", external: { cli: "claude-code" } })).toEqual({
+      ok: false,
+      error: "A model is required: the install has no default model, and its orchestrator none, for Nouride's own work for it.",
+    });
+  });
+});
 
 describe("an external agent from the dashboard", () => {
   test("is a pack with [external], on the install's default model; the first one made is the orchestrator, on a CLI that asks", async () => {

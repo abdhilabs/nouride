@@ -81,6 +81,10 @@ export function brainFor(external: ExternalBrains | undefined, agent: LoadedAgen
         // A limit that said when it ends is held until then, as the person is told (`provider-resume.ts`): the model
         // answers only where nothing says when the CLI can again.
         if (said || req.signal?.aborted || (err instanceof NourideError && err.retryAt !== undefined)) throw err;
+        // An agent with no model of Nouride's, on an install set up on a coding CLI alone: nothing else answers, and
+        // what its CLI said (signed out, at its limit, not installed) is what the person is told. Asked of a model that
+        // is not there, the turn failed on "provider profile is not defined" and the CLI's own reason was lost.
+        if (!agent.config.llm.provider || !agent.config.llm.model) throw err;
         const why = err instanceof NourideError ? err.userMessage : err instanceof Error ? err.message : String(err);
         const note = `_${agent.config.external?.cli ?? "Its CLI"} could not answer: ${why.replace(/\.$/, "")}. ${agent.config.displayName}'s own model answered this time._\n\n`;
         deps.onActivity?.("note", `the CLI could not answer; the agent's model answers this turn: ${why}`);

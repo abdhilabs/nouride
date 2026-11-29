@@ -211,8 +211,11 @@ export class SetupService {
     // Any agent there is, asleep or switched off: the wizard is for an install with none. Counted as only those taking
     // work, an install whose agents were all put to sleep for the night sent every page of the dashboard to setup.
     const hasAgent = this.deps.registry.all().length > 0;
+    // An agent a coding CLI answers needs no provider: an install with one and no key is set up, where it was sent
+    // back to the first step for good.
+    const onCli = this.deps.registry.all().some((agent) => agent.config.external !== undefined);
 
-    return { hasUser, hasProvider, hasAgent, complete: hasUser && hasProvider && hasAgent };
+    return { hasUser, hasProvider, hasAgent, complete: hasUser && hasAgent && (hasProvider || onCli) };
   }
 
   /**
@@ -463,7 +466,10 @@ export class SetupService {
     const orchestrator = this.deps.config.daemon.orchestrator ? this.deps.registry.get(this.deps.config.daemon.orchestrator) : undefined;
     const fallback = input.external && !input.model.trim() ? externalAgentLlm(this.deps.config.llm.defaults, orchestrator?.config.llm) : null;
     const model = input.model.trim() || (fallback?.model ?? "");
-    if (!model) return { ok: false, error: input.external ? "A model is required: the install has no default model, and its orchestrator none, for Nouride's own work for it." : "A model is required." };
+    // An agent a coding CLI answers is made with no model of Nouride's where the install has none to give it: a person
+    // with a subscription and no API key. Its pack then names none, and what would need one says so where it is asked.
+    const cliAlone = input.external !== undefined && !model && !input.provider?.trim() && !this.usableProfile();
+    if (!model && !cliAlone) return { ok: false, error: input.external ? "A model is required: the install has no default model, and its orchestrator none, for Nouride's own work for it." : "A model is required." };
 
     const withoutShell = input.allowExec === false ? SHELL_TOOLS : new Set<string>();
     // Checked before anything is written: a headline too long is a form to correct, not a pack half made.
@@ -478,14 +484,14 @@ export class SetupService {
      */
     const written = preset.tools === "all" && withoutShell.size === 0 ? ["*"] : tools;
 
-    const profile = input.provider?.trim() || fallback?.provider || this.usableProfile();
-    if (!profile) {
+    const profile = cliAlone ? "" : (input.provider?.trim() || fallback?.provider || this.usableProfile() || "");
+    if (!profile && !cliAlone) {
       return {
         ok: false,
         error: "No provider profile has a usable credential yet. Configure one first.",
       };
     }
-    if (!this.deps.providers.names().includes(profile)) {
+    if (profile && !this.deps.providers.names().includes(profile)) {
       return {
         ok: false,
         error: `Provider profile "${profile}" is not configured. Available: ${this.deps.providers
@@ -521,7 +527,8 @@ export class SetupService {
     // Not loaded by anything: orientation for whoever edits this pack, at no cost in the prompt.
     await writeTextFileAtomic(join(dir, "README.md"), STARTER_README);
 
-    const installs = await this.followInstall(profile, model);
+    // With no model of Nouride's, the pack names none and there is no default to write for it to follow.
+    const installs = profile ? await this.followInstall(profile, model) : { follows: true, undo: async () => {} };
     const followsInstall = installs.follows;
 
     // Not through `editPackFile`: a new pack, written whole — and removed whole when it does not load.

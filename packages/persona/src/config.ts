@@ -256,7 +256,12 @@ export function parseAgentConfig(
   const { defaults } = options;
 
   const provider = str(llm.provider, `${where} [llm] provider`) ?? defaults.provider;
-  if (options.knownProviders && !options.knownProviders.includes(provider)) {
+  // An agent a coding CLI answers loads with no model of Nouride's: a person with a subscription and no API key has
+  // no provider to name, and the pack of one who added a provider later still names none. What needs a model for it
+  // (the answer when its CLI cannot, a mission's review) says there is none where it is asked. A provider it does
+  // name is held to the list like any pack's.
+  const cliAlone = raw?.external !== undefined && provider === "";
+  if (options.knownProviders && !cliAlone && !options.knownProviders.includes(provider)) {
     throw new ConfigError(
       `${where} [llm] provider "${provider}" is not a configured profile (known: ${options.knownProviders.join(", ")})`,
     );

@@ -38,7 +38,7 @@ export const LONG_FUNCTIONS: Record<string, Record<string, Budget>> = {
   "apps/dashboard/src/modules/users/index.page.tsx": { UsersPage: { lines: 213, why: COMPONENT("the dashboard's users, and the devices that stay signed in") } },
   "apps/dashboard/src/modules/web-search/index.page.tsx": { WebSearchPage: { lines: 172, why: COMPONENT("the web search settings: five services, and the key name each one keeps") } },
   "apps/engine/src/boot/control-plane.ts": { startControlPlane: { lines: 279, why: "boot's wiring of the control API and the dashboard: every port their routes take (the two catalogs, the agents' users, an open agent's count among them), in the order they need each other" } },
-  "apps/engine/src/boot/memory-pass.ts": { startMemoryPass: { lines: 154, why: "the nightly memory pass wired at boot: its clock, its model and its budget, and the run its timer starts" } },
+  "apps/engine/src/boot/memory-pass.ts": { startMemoryPass: { lines: 155, why: "the nightly memory pass wired at boot: its clock, its model and its budget, and the run its timer starts; a line: an agent with no model is asked of its coding CLI" } },
   "apps/engine/src/boot/missions.ts": { buildMissions: { lines: 284, why: "boot's wiring of the missions: the service and every port it takes (the machine its slots follow, another agent's row, a draft's notice, what its commands and CLI left, learning, a file to its chat)" } },
   "apps/cli/src/run.ts": { runCli: { lines: 156, why: "the dispatch from a command's name to its module, one case each in `nouride help`'s order; the commands of one kind in a function of their own is the seam" } },
   "apps/cli/src/commands/chat.ts": { chat: { lines: 151, why: "the interactive chat: a line read, sent through the local gateway and its turn followed to the reply, in one loop over the terminal" } },
@@ -77,6 +77,6 @@ export const LONG_FUNCTIONS: Record<string, Record<string, Budget>> = {
   "internals/pro/packages/appliance/src/ui/features/wifi/WifiTab.tsx": { WifiTab: { lines: 243, why: COMPONENT("the Wi-Fi setup: a network, its password, the poll and why it failed") } },
   "packages/mcp/src/http.ts": { streamableHttpTransport: { lines: 156, why: "MCP's streamable HTTP transport: one endpoint, a JSON or event-stream answer per POST, and the session they share, in one closure" } },
   "packages/mcp/tests/fixtures/oauth-servers.ts": { oauthServers: { lines: 210, why: "a test fixture: an MCP server and the OAuth server in front of it, started together for the tests that sign in" } },
-  "packages/persona/src/config.ts": { parseAgentConfig: { lines: 156, why: "a pack's `config.toml` mapped field by field, so each refusal names its file and field; its readers are helpers beside it already" } },
+  "packages/persona/src/config.ts": { parseAgentConfig: { lines: 157, why: "a pack's `config.toml` mapped field by field, so each refusal names its file and field; its readers are helpers beside it already; a line: a CLI's pack needs no provider" } },
   "scripts/check-arch.ts": { main: { lines: 180, why: "the import rules over every file in one loop that reads each file once; a rule as a function of its own is the seam" } },
 };

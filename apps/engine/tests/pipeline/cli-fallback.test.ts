@@ -41,6 +41,17 @@ describe("an external agent whose CLI cannot answer", () => {
     expect(texts[0]).toStartWith("_claude-code could not answer");
   });
 
+  test("with no model of Nouride's, on an install set up on a coding CLI alone, nothing answers instead: what its CLI said is what is said", async () => {
+    const reason = new NourideError("external_agent", "signed out", "Claude Code is not signed in. Sign in on the agent's Brain tab");
+    for (const llm of [{ provider: "", model: "" }, { provider: "openai", model: "" }]) {
+      const alone = { ...agent, config: { ...agent.config, llm: { ...agent.config.llm, ...llm } } } as unknown as LoadedAgent;
+      const texts: string[] = [];
+      const brain = brainFor(cli(async () => { throw reason; }), alone, deps(texts));
+      await expect(brain.run({ ...request(), agent: alone })).rejects.toBe(reason);
+      expect(texts).toEqual([]);
+    }
+  });
+
   test("not where the CLI had already said something, nor a turn a person stopped", async () => {
     const said = brainFor(cli(async (d) => { d.onText?.("Working on it…"); throw new Error("the CLI exited"); }), agent, deps([]));
     await expect(said.run(request())).rejects.toThrow("the CLI exited");

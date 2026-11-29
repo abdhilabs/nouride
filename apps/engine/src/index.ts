@@ -297,7 +297,7 @@ export async function runDaemon(): Promise<void> {
 
   // The rest of the timers, now what they sweep and alert through exists.
   const upkeep = startUpkeep(stores, {
-    config, registry, gateways, memory, notifier, approvals, missions: missions.store, skillReview: reflection.library, knowledgeRoom: knowledgeAt.room, pipeline: () => pipeline,
+    config, registry, gateways, memory, notifier, approvals, missions: missions.store, skillReview: reflection.library, knowledgeRoom: knowledgeAt.room, pipeline: () => pipeline, externalAgents,
   });
   const { memoryPass } = upkeep;
   // What a previous run left pending: kept when young enough to answer, expired when not — asked again, or said lost,
