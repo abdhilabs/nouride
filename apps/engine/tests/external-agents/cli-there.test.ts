@@ -5,6 +5,7 @@
  */
 
 import { afterEach, describe, expect, test } from "bun:test";
+import { notInstalled } from "@/modules/external-agents/connection.ts";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -46,7 +47,11 @@ describe("a CLI taken off, then put back", () => {
     await service.jobs.uninstall("fake", "admin:mira");
     await ended();
     expect(service.jobs.view("fake")).toMatchObject({ action: "uninstall", phase: "done" });
-    expect([service.unavailable("coder"), service.unavailable("writer")]).toEqual(["Fake CLI is not installed here: npm i -g @fake/acp", "Fake CLI is not installed here: npm i -g @fake/acp"]);
+    // One Nouride installs itself names the page with the button, not a command: said in a chat, "npm i -g …" was for nobody there.
+    const missing = "Fake CLI is not installed on this server. An admin can install it on the Models page, under Coding CLIs";
+    expect([service.unavailable("coder"), service.unavailable("writer")]).toEqual([missing, missing]);
+    // One a person installs their own way still says how.
+    expect(notInstalled({ name: "Mine", install: "brew install mine" })).toBe("Mine is not installed here: brew install mine");
     await service.jobs.install("fake", "admin:mira");
     await ended();
     expect(service.jobs.view("fake")).toMatchObject({ action: "install", phase: "done" });
