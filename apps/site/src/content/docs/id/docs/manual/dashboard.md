@@ -666,6 +666,11 @@ bloknya sebagai kode.
 panah di keyboard, tombol di tiap sisi dan geseran pindah ke gambar berikutnya, dan "4 / 8" bilang kamu di mana. Di
 bawah balasan dengan dua file atau lebih, **Download all** menyimpannya sebagai satu `.zip`.
 
+**Dua gambar dan video atau lebih dalam satu pesan jadi satu album** (0.8.50): kotak-kotak persegi, paling banyak
+empat, dan kotak terakhir bilang berapa lagi sisanya ("+4"). Menekan satu kotak membuka set itu di gambar tersebut,
+dan video diputar di sana. Satu gambar atau satu video saja digambar seperti sebelumnya, video dengan pemutarnya di
+tempat.
+
 **Chat kamu milik kamu.** Tiap akun melihat miliknya sendiri: percakapannya dengan tiap agent di sini, chat pribadinya
 dengan agent di Telegram, Discord, dan WhatsApp (lewat orang yang jadi akun itu di People), grup tempat orang itu pernah
 bicara, dan room yang ia buat atau pernah bicara di dalamnya. Dua akun yang bicara dengan agent yang sama masing-masing

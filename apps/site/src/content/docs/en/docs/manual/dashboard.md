@@ -641,6 +641,10 @@ is written in the page. A page larger than 2 MB is not drawn, and a mission's re
 each side and a swipe go to the next, and "4 / 8" says where you are. Under a reply with two files or more,
 **Download all** saves them as one `.zip`.
 
+**Two or more pictures and videos in one message are an album** (0.8.50): a grid of square tiles, four at most, the
+last one saying how many more there are ("+4"). A tile opens the set where it is, and a video plays there. One
+picture or one video alone is drawn as before, a video with its player in place.
+
 **Your chats are yours.** Each account sees its own: its conversations with each agent here, its private chats with the
 agents on Telegram, Discord and WhatsApp (by the person it is under People), the groups that person spoke in, and the
 rooms it made or spoke in. Two accounts talking to the same agent each have their own conversation. An operator or a

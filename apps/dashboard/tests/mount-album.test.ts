@@ -1,0 +1,140 @@
+/**
+ * Two or more pictures and videos of one message are an album: a grid of four tiles at most, the last saying how many
+ * more there are, each opening the gallery where it is. A video plays in the gallery, where its controls take a drag
+ * and the arrow keys themselves. A file the browser cannot draw leaves the album, and what is neither stays below it.
+ *
+ * Ten pictures were ten rows on a phone, one screen each.
+ */
+
+import { afterEach, describe, expect, test } from "bun:test";
+import { dom, useMountHarness } from "./mount-harness.ts";
+import { eventually } from "./wait.ts";
+
+useMountHarness();
+
+const picture = (name: string) => ({ name, mimeType: "image/png", kind: "image", direction: "out" as const, url: `files/${name}` });
+const clip = (name: string) => ({ name, mimeType: "video/mp4", kind: "video", direction: "out" as const, url: `files/${name}` });
+const paper = { name: "notes.pdf", mimeType: "application/pdf", kind: "document", direction: "out" as const, url: "files/notes.pdf" };
+const SEVEN = [picture("a.png"), clip("b.mp4"), picture("c.png"), paper, picture("d.png"), picture("e.png"), clip("f.mp4"), picture("g.png")];
+
+let unmount: (() => void) | null = null;
+afterEach(() => {
+  unmount?.();
+  unmount = null;
+});
+
+async function mount(files: unknown[]) {
+  const React = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { AttachmentList } = await import("@/commons/components/chat/Attachments");
+  const host = dom.document.createElement("div") as unknown as HTMLElement;
+  dom.document.body.appendChild(host as never);
+  const root = createRoot(host);
+  root.render(React.createElement(AttachmentList, { sessionId: "ses_1", files: files as never }));
+  unmount = () => (root.unmount(), host.remove());
+  await eventually(() => host.querySelector("img, video") !== null, 2_000, "the files");
+  return host;
+}
+
+const doc = () => dom.document as unknown as Document;
+const dialog = () => doc().querySelector<HTMLElement>('[role="dialog"]');
+const shownName = () => dialog()?.getAttribute("aria-label") ?? null;
+const counter = () => dialog()?.querySelector("[aria-live]")?.textContent ?? null;
+const album = (host: HTMLElement) => host.querySelector<HTMLElement>("[data-album]");
+const tiles = (host: HTMLElement) => [...(album(host)?.querySelectorAll<HTMLButtonElement>("button") ?? [])];
+
+describe("a message's pictures and videos", () => {
+  test("seven are four tiles, the last saying three more, and the file among them stays below", async () => {
+    const host = await mount(SEVEN);
+    expect(album(host)!.dataset.album).toBe("7");
+    expect(tiles(host).map((tile) => tile.getAttribute("aria-label"))).toEqual(["a.png", "b.mp4", "c.png", "d.png, and 3 more"]);
+    expect(album(host)!.querySelector("[data-album-more]")!.textContent).toBe("+3");
+    // Nothing of the album is drawn a second time outside it, and the clip in it has no player of its own.
+    expect(host.querySelectorAll("img").length).toBe(3);
+    expect(host.querySelectorAll("video").length).toBe(1);
+    expect(host.querySelector("video")!.controls).toBe(false);
+    expect(album(host)!.querySelectorAll("[data-album-video]").length).toBe(1);
+    expect(host.textContent).toContain("notes.pdf");
+    expect(album(host)!.textContent).not.toContain("notes.pdf");
+  });
+
+  test("the last tile opens the gallery on the fourth of seven, and the ones not drawn are gone through there", async () => {
+    const host = await mount(SEVEN);
+    tiles(host)[3]!.click();
+    await eventually(() => shownName() === "d.png", 2_000, "the gallery");
+    expect(counter()).toBe("4 / 7");
+    dialog()!.querySelector<HTMLButtonElement>('[aria-label="The next picture"]')!.click();
+    await eventually(() => shownName() === "e.png", 1_000, "the fifth");
+    dialog()!.querySelector<HTMLButtonElement>('[aria-label="The next picture"]')!.click();
+    await eventually(() => shownName() === "f.mp4", 1_000, "the clip");
+    const video = dialog()!.querySelector<HTMLVideoElement>("video")!;
+    expect(video.controls).toBe(true);
+    expect(video.getAttribute("src")).toMatch(/files\/f\.mp4$/);
+    expect(dialog()!.querySelector("img")).toBeNull();
+  });
+
+  test("in the gallery a drag and an arrow key on a clip are the clip's, and elsewhere they turn the set", async () => {
+    const host = await mount([picture("a.png"), clip("b.mp4"), picture("c.png"), picture("d.png")]);
+    tiles(host)[1]!.click();
+    await eventually(() => shownName() === "b.mp4", 2_000, "the clip");
+    const video = dialog()!.querySelector<HTMLVideoElement>("video")!;
+    const pointer = (on: Element, type: string, x: number) => on.dispatchEvent(new dom.PointerEvent(type, { clientX: x, clientY: 400, pointerType: "touch", bubbles: true }) as never);
+    pointer(video, "pointerdown", 300);
+    pointer(video, "pointerup", 100);
+    video.dispatchEvent(new dom.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }) as never);
+    // Had either turned the set, one step back would not land on the first.
+    dom.dispatchEvent(new dom.KeyboardEvent("keydown", { key: "ArrowLeft" }) as never);
+    await eventually(() => shownName() === "a.png", 1_000, "the first, one step back from the clip");
+    // The same two, not on the clip.
+    dom.dispatchEvent(new dom.KeyboardEvent("keydown", { key: "ArrowRight" }) as never);
+    await eventually(() => shownName() === "b.mp4", 1_000, "the next by key");
+    pointer(dialog()!, "pointerdown", 300);
+    pointer(dialog()!, "pointerup", 100);
+    await eventually(() => shownName() === "c.png", 1_000, "the next by a swipe");
+    // Escape closes it from the clip too.
+    dom.dispatchEvent(new dom.KeyboardEvent("keydown", { key: "ArrowLeft" }) as never);
+    await eventually(() => shownName() === "b.mp4", 1_000, "back on the clip");
+    dialog()!.querySelector("video")!.dispatchEvent(new dom.KeyboardEvent("keydown", { key: "Escape", bubbles: true }) as never);
+    await eventually(() => dialog() === null || dialog()!.closest("[data-leaving]") !== null, 1_000, "closed");
+  });
+
+  test("two are an album of two with no count, three are one row, and four are all drawn", async () => {
+    const two = await mount([picture("a.png"), clip("b.mp4")]);
+    expect(tiles(two).length).toBe(2);
+    expect(album(two)!.querySelector("[data-album-more]")).toBeNull();
+    expect(album(two)!.className).toContain("grid-cols-2");
+    unmount!();
+    const three = await mount([picture("a.png"), picture("b.png"), picture("c.png")]);
+    expect(album(three)!.className).toContain("grid-cols-3");
+    unmount!();
+    const four = await mount([picture("a.png"), picture("b.png"), picture("c.png"), picture("d.png")]);
+    expect(tiles(four).length).toBe(4);
+    expect(album(four)!.querySelector("[data-album-more]")).toBeNull();
+    expect(album(four)!.className).toContain("grid-cols-2");
+  });
+
+  test("one video alone plays where it is, and one picture with a file is no album", async () => {
+    const alone = await mount([clip("only.mp4")]);
+    expect(album(alone)).toBeNull();
+    expect(alone.querySelector("video")!.controls).toBe(true);
+    unmount!();
+    const withFile = await mount([picture("only.png"), paper]);
+    expect(album(withFile)).toBeNull();
+    expect(withFile.querySelector("img")!.className).toContain("max-h-48");
+  });
+
+  test("a tile the browser cannot draw leaves the album, which counts what is left", async () => {
+    const host = await mount([picture("a.png"), picture("b.png"), clip("c.mp4"), picture("d.png"), picture("e.png")]);
+    expect(album(host)!.querySelector("[data-album-more]")!.textContent).toBe("+1");
+    album(host)!.querySelector("video")!.dispatchEvent(new dom.Event("error") as never);
+    await eventually(() => album(host)!.dataset.album === "4", 1_000, "the clip out of the album");
+    expect(tiles(host).map((tile) => tile.getAttribute("aria-label"))).toEqual(["a.png", "b.png", "d.png", "e.png"]);
+    // It is still in the message, below the album.
+    expect(host.textContent).toContain("c.mp4");
+    // Down to one, there is no album: the one left is drawn as a picture alone is.
+    const rest = await mount([picture("x.png"), picture("y.png")]);
+    album(rest)!.querySelector("img[alt='x.png']")!.dispatchEvent(new dom.Event("error") as never);
+    await eventually(() => album(rest) === null, 1_000, "no album of one");
+    expect(rest.querySelector("img[alt='y.png']")!.className).toContain("max-h-48");
+  });
+});

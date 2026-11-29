@@ -8,6 +8,9 @@
  * Several pictures, a carousel an agent made above all, are one set: the arrow keys, the two buttons beside the picture
  * and a swipe sideways go to the next and the one before, and the count says where in the set this one is. It stops
  * at either end rather than going round: a set of slides has a first and a last.
+ *
+ * A video in the set plays here, with its own controls. A finger drawn along them moves the clip, not the set, and so
+ * do the arrow keys while the clip has the keyboard.
  */
 
 import { useEffect, useRef, useState } from "react";
@@ -17,7 +20,12 @@ import { overPage } from "@/commons/components/ui/OverPage";
 export interface Picture {
   src: string;
   name: string;
+  /** A clip, played here, where a picture is shown. */
+  video?: boolean;
 }
+
+/** Whether what was pressed or has the keyboard is a clip: its controls take a drag and the arrow keys themselves. */
+const onClip = (target: EventTarget | null): boolean => target instanceof Element && target.closest("video") !== null;
 
 /** How far a finger goes sideways, more than up or down, for a swipe to turn the picture. */
 const SWIPE_PX = 48;
@@ -42,6 +50,7 @@ export function Lightbox({ pictures, at = 0, light = false, onClose }: { picture
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
+      else if (onClip(event.target)) return;
       else if (event.key === "ArrowRight") go(1);
       else if (event.key === "ArrowLeft") go(-1);
     };
@@ -57,7 +66,7 @@ export function Lightbox({ pictures, at = 0, light = false, onClose }: { picture
       aria-label={picture.name}
       onPointerDown={(event) => {
         swiped.current = false;
-        touch.current = event.pointerType === "mouse" ? null : { x: event.clientX, y: event.clientY };
+        touch.current = event.pointerType === "mouse" || onClip(event.target) ? null : { x: event.clientX, y: event.clientY };
       }}
       onPointerUp={(event) => {
         const from = touch.current;
@@ -85,13 +94,17 @@ export function Lightbox({ pictures, at = 0, light = false, onClose }: { picture
       />
 
       <div className="relative z-10 max-w-[92vw] max-h-[88dvh] flex flex-col items-center gap-2 animate-enter">
-        <img
-          key={picture.src}
-          src={picture.src}
-          alt={picture.name}
-          draggable={false}
-          className={`max-w-full max-h-[80dvh] rounded-xl shadow-2xl object-contain select-none ${drawing ? "w-[min(92vw,64rem)]" : ""} ${light ? "bg-white p-4" : "bg-base-100"}`}
-        />
+        {picture.video ? (
+          <video key={picture.src} src={picture.src} controls autoPlay playsInline aria-label={picture.name} className="max-w-full max-h-[80dvh] rounded-xl shadow-2xl bg-black" />
+        ) : (
+          <img
+            key={picture.src}
+            src={picture.src}
+            alt={picture.name}
+            draggable={false}
+            className={`max-w-full max-h-[80dvh] rounded-xl shadow-2xl object-contain select-none ${drawing ? "w-[min(92vw,64rem)]" : ""} ${light ? "bg-white p-4" : "bg-base-100"}`}
+          />
+        )}
         <div className="flex items-center gap-2 text-[11px] text-white/80 font-mono">
           {many && (
             <span className="shrink-0 tabular-nums" aria-live="polite">
