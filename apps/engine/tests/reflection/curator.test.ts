@@ -37,7 +37,7 @@ const procedure = (n: number) => Array.from({ length: n }, (_, i) => `${i + 1}. 
  * `rewritten`, or as a list one rewrite after another, its last from then on. `watchedSince`: when the skills' reads
  * began to be kept — long ago unless a test says otherwise.
  */
-async function library(options: { merge?: unknown; rewritten?: string | string[]; read?: Record<string, number>; watchedSince?: number } = {}) {
+async function library(options: { merge?: unknown; rewritten?: string | string[]; read?: Record<string, number>; watchedSince?: number; agent?: Record<string, unknown> } = {}) {
   const db: SqliteDb = openDatabase(join(tempDir(), "nouride.db"));
   migrate(db);
   const agentsDir = tempDir();
@@ -60,6 +60,8 @@ async function library(options: { merge?: unknown; rewritten?: string | string[]
     },
   } as unknown as LLMProvider;
   const agent = fakeAgent();
+  // `agent`: what a test's agent differs in, a coding CLI and no model among them.
+  Object.assign(agent.config, options.agent);
   const config = { ...LEARNING };
   const audited: AuditEntry[] = [];
   const engine = new ReflectionEngine({
@@ -84,6 +86,26 @@ async function library(options: { merge?: unknown; rewritten?: string | string[]
     writeNewSkill(agentsDir, { name, description: extra.description ?? `Use when ${name} is needed.`, body, ...(extra.author === undefined ? { author: "nouva" } : extra.author ? { author: extra.author } : {}), created: extra.created ?? "2026-10-20" });
   return { engine, config, drafts, reviews, agentsDir, asked, clock, audited, skill, path: (name: string) => join(skillsDirFor(agentsDir), name, "SKILL.md") };
 }
+
+describe("the review on an install with no model of Nouride's, every agent on a coding CLI", () => {
+  const ON_CLI = { external: { cli: "claude-code" }, llm: { ...fakeAgent().config.llm, provider: "" } };
+
+  test("asks nothing, and proposes nothing that needs a model", async () => {
+    const h = await library({ agent: ON_CLI, watchedSince: NOW - 200 * DAY });
+    await h.skill("home-pc-ops", procedure(300));
+    await h.skill("old-router", "## Procedure\n1. Restart it.", { created: new Date(NOW - 200 * DAY).toISOString() });
+    const report = await h.engine.library.run();
+    expect(h.asked).toMatchObject({ merge: 0, rewrite: 0 });
+    expect(report).toMatchObject({ tighten: [], merge: [] });
+  });
+
+  test("the same library is tightened for an agent on a coding CLI that has a model", async () => {
+    const h = await library({ agent: { external: { cli: "claude-code" } } });
+    await h.skill("home-pc-ops", procedure(300));
+    expect(await h.engine.library.run()).toMatchObject({ tighten: ["home-pc-ops"] });
+    expect(h.asked.rewrite).toBe(1);
+  });
+});
 
 describe("what the review proposes", () => {
   test("a body past the limit is tightened — shorter, and waiting for a person", async () => {

@@ -86,6 +86,9 @@ export class LibraryReview {
   private asker(agentId: string | undefined): { provider: LLMProvider; model: string; agentId: string } | null {
     const agent = (agentId ? this.deps.registry.get(agentId) : undefined) ?? this.deps.registry.enabled()[0];
     if (!agent) return null;
+    // A coding CLI answers it and it names no model of Nouride's (an install on a subscription alone): nothing to ask,
+    // by the install's own choice, and nothing to warn of each week. What needs no model is still reviewed.
+    if (agent.config.external && !agent.config.llm.provider) return null;
     try {
       const provider = metered(
         this.deps.providers.get(agent.config.llm.provider),
