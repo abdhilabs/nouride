@@ -22,6 +22,7 @@ import { Sheet } from "@/commons/components/ui/Sheet";
 import { Sidebar, SidebarBrand } from "@/commons/components/layout/Sidebar";
 import { useLaptop } from "@/commons/hooks/use-wide";
 import { useHead } from "@/commons/hooks/use-head";
+import { useTopOnChange } from "@/commons/hooks/use-top-on-change";
 import { PHONE_CHAT_SPACE, TAB_BAR_SPACE, TabBar } from "@/commons/components/layout/TabBar";
 import { CompactSidebar } from "@/commons/components/layout/CompactSidebar";
 import { FloatingChat } from "@/commons/components/floating-chat/FloatingChat";
@@ -120,6 +121,10 @@ export function RootLayout() {
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const headShown = useHead(scroller, headerRef, { active: !laptop, page: pathname });
+  // The page drawn and its tab, where its address names one: what else an address holds (a search, a row opened) is
+  // the same place.
+  const drawnTab = useRouterState({ select: (s) => String(((s.resolvedLocation ?? s.location).search as { tab?: unknown }).tab ?? "") });
+  useTopOnChange(scroller, `${drawnPath}?${drawnTab}`);
   /** The menu expanded beside Chats, where it is folded to icons unless this browser chose otherwise (`CompactSidebar`). */
   const [menuOpen, setMenuOpen] = useKept(CHAT_MENU_KEY, false, isBoolean);
   const { total } = useNeedsYou();

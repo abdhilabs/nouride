@@ -7,6 +7,7 @@
 import { SetupImport } from "@/commons/components/transfer/SetupImport";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { useTopOnChange } from "@/commons/hooks/use-top-on-change";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import { api } from "@/commons/lib/api";
 import type { SetupState } from "@nouride/wire";
@@ -53,6 +54,8 @@ export default function SetupPage() {
   const [cli, setCli] = useState<ChosenCli | null>(null);
   const [held, setHeld] = useState(false);
   const step = setupStep(state, cli, held);
+  // The setup scrolls the window: a step reached from the foot of the one before it is read from its top.
+  useTopOnChange("window", String(step));
 
   return (
     <div className="relative min-h-dvh py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] px-4 flex flex-col items-center justify-center selection:bg-primary/20 overflow-clip">
@@ -104,6 +107,8 @@ function ProviderStep({ onCli, onHold }: { onCli: (chosen: ChosenCli) => void; o
   // threading a field through one component to reach one button is how props start meaning nothing.
   const { data: state } = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
   const [viaSubscription, setViaSubscription] = useState(false);
+  // The key form and the subscription are two pages of this step: the card that leads to the second is at the foot of the first.
+  useTopOnChange("window", viaSubscription ? "subscription" : "key");
   // The step is held from the moment the subscription's is opened until the person goes on: with an account signed
   // in to Nougate, a coding app signed in, or a key saved on the form they came back to.
   if (viaSubscription) return <SubscriptionStep state={state} onBack={() => setViaSubscription(false)} onReady={onCli} onConnected={() => onHold(false)} />;
