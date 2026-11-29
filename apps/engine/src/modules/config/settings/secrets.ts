@@ -62,7 +62,7 @@ export interface SecretEntry {
  *
  * Still not values. `SecretStore` has no route to read one back and this does not add one.
  */
-export function secretInventory(deps: SettingsDeps): SecretEntry[] {
+export function secretInventory(deps: SettingsDeps, /** A profile whose key is given by itself later, and that nothing asks for until then. */ waits?: (profile: { baseUrl: string }) => boolean): SecretEntry[] {
   const usage = new Map<string, string[]>();
   const note = (name: string | undefined, what: string): void => {
     const key = name?.trim();
@@ -72,6 +72,10 @@ export function secretInventory(deps: SettingsDeps): SecretEntry[] {
 
   // `providers` is keyed by profile name, so the key is the name and the value carries the rest.
   for (const [name, profile] of Object.entries(deps.config.providers)) {
+    // The gateway a build carries, while it is off: its two profiles are written at a new install's first start and
+    // name a key the gateway itself makes when it is turned on. Listed as "needed but not set", an install set up
+    // another way was told to add a key nobody has, and nothing was waiting on it.
+    if (waits?.(profile) && !deps.secrets.origin(profile.apiKeySecret)) continue;
     note(profile.apiKeySecret, `provider ${name}`);
   }
   for (const gateway of deps.config.gateways) {

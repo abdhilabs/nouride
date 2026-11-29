@@ -57,8 +57,8 @@ export class SettingsService {
   }
 
   /** Names and origins. Never values — see the note at the top of `settings/secrets.ts`. */
-  secretInventory(): ReturnType<typeof secrets.secretInventory> {
-    return secrets.secretInventory(this.deps);
+  secretInventory(...args: Rest<typeof secrets.secretInventory>): ReturnType<typeof secrets.secretInventory> {
+    return secrets.secretInventory(this.deps, ...args);
   }
 
   secretShadowedByEnv(name: string): boolean {

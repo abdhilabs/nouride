@@ -47,6 +47,38 @@ async function inventory(env: Record<string, string | undefined> = {}) {
   };
 }
 
+describe("a key that is given by itself later", () => {
+  // A new install on a build that carries Nougate has its two profiles from its first start, naming a key Nougate
+  // makes when it is turned on. Set up on a coding app, with Nougate never on, the Secrets page said "1 secret is
+  // needed but not set: nougate_local_key".
+  const carried = () => {
+    config.providers = {
+      "nougate-openai": { kind: "openai", baseUrl: "http://127.0.0.1:18255/openai/v1", apiKeySecret: "nougate_local_key" },
+      "nougate-anthropic": { kind: "anthropic", baseUrl: "http://127.0.0.1:18255/anthropic/v1", apiKeySecret: "nougate_local_key" },
+      mine: { kind: "openai", baseUrl: "https://api.example.test/v1", apiKeySecret: "my_key" },
+    } as unknown as GlobalConfig["providers"];
+  };
+  const off = (profile: { baseUrl: string }) => profile.baseUrl.startsWith("http://127.0.0.1:18255/");
+
+  test("is not called needed while its gateway is off, and any other profile's missing key still is", async () => {
+    carried();
+    const { secrets } = await inventory();
+    const list = (waits?: (profile: { baseUrl: string }) => boolean) => secretInventory({ config, secrets } as unknown as SettingsDeps, waits).map((entry) => [entry.name, entry.origin, entry.usedBy]);
+    expect(list(off)).toEqual([["my_key", "missing", ["provider mine"]]]);
+    // Nothing waits (the gateway runs, or the build carries none): both are said, as before.
+    expect(list(() => false)).toEqual([["my_key", "missing", ["provider mine"]], ["nougate_local_key", "missing", ["provider nougate-openai", "provider nougate-anthropic"]]]);
+    expect(list()).toEqual(list(() => false));
+  });
+
+  test("is listed with what uses it once it is there, the gateway off or on", async () => {
+    carried();
+    const { secrets } = await inventory();
+    await secrets.set("nougate_local_key", "made-by-the-gateway");
+    const entry = secretInventory({ config, secrets } as unknown as SettingsDeps, off).find((one) => one.name === "nougate_local_key");
+    expect(entry).toMatchObject({ origin: "store", usedBy: ["provider nougate-openai", "provider nougate-anthropic"] });
+  });
+});
+
 describe("what it reports", () => {
   test("a stored credential, without its value", async () => {
     const { secrets, list } = await inventory();
