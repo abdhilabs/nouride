@@ -13,6 +13,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { removePath, type SqliteDb } from "@nouride/runtime";
 import { openAndMigrate } from "@/db/index.ts";
+import { describeForAnOpenAgent } from "@/modules/attachments/open-notice.ts";
+import { describeStoredAttachments, type AttachmentOutcome } from "@/modules/attachments/store.ts";
 import { SessionStore } from "@/modules/sessions/sessions.store.ts";
 import { TurnStore } from "@/modules/turns/turns.store.ts";
 import { TurnInspector } from "@/modules/turns/inspection.store.ts";
@@ -404,6 +406,25 @@ describe("what came before turn records existed", () => {
     );
 
     expect(out).toEqual([]);
+  });
+
+  test("the cut lands when files came with the first message, whose note follows the person's words", () => {
+    // Seen in a real chat: a first message with eight files was drawn twice, the first time with "[8 file(s) came with
+    // this message and are saved in your workspace…" and this server's paths under the person's own words.
+    const stored: AttachmentOutcome = { type: "image", mimeType: "image/png", filename: "a.png", localPath: "/srv/files/a.png", ref: "att_1", size: 10 };
+    const failed: AttachmentOutcome = { type: "file", mimeType: "application/pdf", filename: "b.pdf", unavailable: "too large" };
+    const carried = "[2 image(s) from earlier in this conversation are in your context as pictures: the message you are replying to, or what was posted here while nobody was talking to you. Read what you need from them.]";
+    const notes = [describeStoredAttachments([stored, failed], ["att_1"]), describeStoredAttachments([failed]), describeForAnOpenAgent([stored], ["att_1"]), describeForAnOpenAgent([failed]), `${describeStoredAttachments([stored])}\n${carried}`, carried];
+    for (const note of notes) {
+      expect(note.length).toBeGreaterThan(20);
+      expect(messagesToTranscript([{ role: "user", content: `look at these\n\n${note}`, timestamp: 6_000 }], { before: 6_050, prompt: "look at these" })).toEqual([]);
+      // Files and no words: the turn's prompt is empty, and the note alone is not something the person said.
+      expect(messagesToTranscript([{ role: "user", content: note, timestamp: 6_000 }], { before: 6_050, prompt: "" })).toEqual([]);
+      // Older than the turns kept: the person's words, without the note.
+      expect(messagesToTranscript([{ role: "user", content: `look at these\n\n${note}`, timestamp: 100 }], { before: 6_050, prompt: "something else" }).map((m) => m.content)).toEqual(["look at these"]);
+    }
+    // A person's own square bracket is theirs.
+    expect(messagesToTranscript([{ role: "user", content: "see\n\n[3 file(s) are in the folder]", timestamp: 100 }]).map((m) => m.content)).toEqual(["see\n\n[3 file(s) are in the folder]"]);
   });
 
   test("and does not swallow a message that merely mentions the prompt earlier on", () => {
