@@ -33,13 +33,3 @@ export function providerCopy(provider: GatewayProvider): { name: string; hint: s
   };
 }
 
-/**
- * The sentence on the card that leads to the sign-in step, built from what the gateway offers —
- * "Sign in with Claude, ChatGPT or Kiro". Neutral when there is nothing to name yet.
- */
-export function offerSentence(providers: GatewayProvider[] | undefined, most = 4): string {
-  const names = accountProviders(providers).slice(0, most).map((p) => providerCopy(p).name);
-  if (names.length === 0) return "Sign in with an AI subscription you already have, no API key.";
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
-  return `Sign in with ${list}, no API key.`;
-}

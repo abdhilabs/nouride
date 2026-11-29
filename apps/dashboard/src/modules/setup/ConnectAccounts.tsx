@@ -1,7 +1,7 @@
 /**
  * Sign in to an AI account through the bundled gateway — no API key.
  *
- * What the setup wizard shows after "Use Nougate LLM Gateway". The gateway already knows how to sign
+ * What the setup wizard shows after "Through Nougate". The gateway already knows how to sign
  * in to each upstream — OAuth, a device code, or a pasted token — and says, per provider, what the
  * flow is and what to call it (`accountFlow`, `accountCopy`). This is a list of those sign-ins, drawn
  * from that and nothing else, talking to the gateway's own API through this daemon (`gateway-api.ts`).

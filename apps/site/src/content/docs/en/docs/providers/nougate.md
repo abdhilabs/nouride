@@ -87,7 +87,7 @@ is. Nougate gives them their key itself as it starts, the same key for both, kep
 An install from before 0.8.49 is not given them: its own profiles are left as they are.
 
 **No API key needed to start.** The setup wizard's first step still takes an API key, and under it
-offers **Use Nougate**: sign in to an account you already have, one of Claude (Pro or Max),
+offers **Use a subscription you already have → Through Nougate**: sign in to an account you already have, one of Claude (Pro or Max),
 ChatGPT (through Codex), GitHub Copilot, Google Gemini (through Antigravity) or Kiro, and the daemon
 connects itself to the gateway with a key it mints and never shows you. The agent step then lists the
 models those accounts can serve. Claude, ChatGPT and Gemini sign in by OAuth: the tab you approve in

@@ -4,8 +4,8 @@
  *
  * Written at a new install's first start whether or not the gateway is turned on, so the Models page has them where a
  * person looks, marked off until it runs and an account is signed in there; given their key once it runs (the setup
- * wizard's "Use Nougate", the Nougate page's Turn on, a start with it on). Before, a profile was written only by the
- * wizard's "Use Nougate", on the OpenAI wire alone, and an install that skipped it had none to find later. An install
+ * wizard's "Through Nougate", the Nougate page's Turn on, a start with it on). Before, a profile was written only by the
+ * wizard's "Through Nougate", on the OpenAI wire alone, and an install that skipped it had none to find later. An install
  * that was there before is not touched: its profiles are its own.
  */
 

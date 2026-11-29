@@ -280,7 +280,7 @@ export class SetupService {
   }
 
   /**
-   * Point the daemon at the gateway it hosts, with a key it mints itself — the wizard's "Use Nougate".
+   * Point the daemon at the gateway it hosts, with a key it mints itself — the wizard's "Through Nougate".
    *
    * The person signs in to an account (Claude, ChatGPT, Copilot…) through the gateway's own dashboard
    * API first; that is what makes a model answer, and it is theirs to do. Everything after it is

@@ -55,9 +55,9 @@ describe("the setup with no API key", () => {
   test("under the key form a card offers a subscription, naming the CLIs; it leads to a step that says where each stands, the furthest along picked", async () => {
     answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CODEX, CLAUDE, CURSOR] }), ...jobs });
     await renderPage("/setup", async (host) => {
-      await eventually(() => host.querySelector("[data-cli-offer]") !== null, 3_000, "the card under the key form");
-      const card = host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!;
-      expect([...card.querySelectorAll("span > span")].map((line) => line.textContent)).toEqual(["Use a subscription you already have", "No API key: your agent answers through Codex or Claude Code, signed in with your own account."]);
+      await eventually(() => host.querySelector("[data-subscription-offer]") !== null, 3_000, "the card under the key form");
+      const card = host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!;
+      expect([...card.querySelectorAll("span > span")].map((line) => line.textContent)).toEqual(["Use a subscription you already have", "No API key: your agent runs on an AI subscription you already pay for."]);
       card.click();
       await eventually(() => host.querySelector("[data-cli-step]") !== null, 3_000, "the step");
       await eventually(() => choices(host).some((choice) => choice[1] === true), 3_000, "one picked");
@@ -76,7 +76,7 @@ describe("the setup with no API key", () => {
       expect(host.querySelector("[data-cli-step] [data-cli-memory-hint]")?.textContent).toBe("A coding app runs as a program of its own on this server and needs memory of its own, on top of Nouride's. Not recommended where the server has little to spare, for example a box with 512 MB of RAM.");
       // The key form is one press back.
       press(host, "Use an API key instead");
-      await eventually(() => host.querySelector("[data-cli-step]") === null && host.querySelector("[data-cli-offer]") !== null, 3_000, "back at the key form");
+      await eventually(() => host.querySelector("[data-cli-step]") === null && host.querySelector("[data-subscription-offer]") !== null, 3_000, "back at the key form");
     });
   });
 
@@ -85,8 +85,8 @@ describe("the setup with no API key", () => {
     const record = recordPosts({ "/setup/agent": ok({ ok: true, id: "nourider", provider: "" }) });
     try {
       await renderPage("/setup", async (host) => {
-        await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
-        host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+        await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
+        host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!.click();
         await eventually(() => [...host.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Continue" && !button.disabled), 3_000, "Continue");
         press(host, "Continue");
         await eventually(() => host.querySelector("[data-setup-cli-model]") !== null, 3_000, "the agent step");
@@ -110,8 +110,8 @@ describe("the setup with no API key", () => {
     const record = recordPosts({ "/setup/agent": ok({ ok: true, id: "nourider", provider: "" }) });
     try {
       await renderPage("/setup", async (host) => {
-        await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
-        host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+        await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
+        host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!.click();
         await eventually(() => [...host.querySelectorAll("button")].some((button) => button.textContent?.trim() === "Continue" && !button.disabled), 3_000, "Continue");
         press(host, "Continue");
         await eventually(() => host.querySelector("[data-setup-cli-model]") !== null, 3_000, "the agent step");
@@ -127,8 +127,8 @@ describe("the setup with no API key", () => {
   test("not on the server: Install is offered, Sign in waits for it, and Continue for both", async () => {
     answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CODEX] }), ...jobs });
     await renderPage("/setup", async (host) => {
-      await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
-      host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+      await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
+      host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!.click();
       await eventually(() => host.querySelector("[data-cli-install]") !== null, 3_000, "the step");
       const button = (label: string) => [...host.querySelectorAll("button")].find((one) => one.textContent?.trim() === label) as HTMLButtonElement | undefined;
       await eventually(() => button("Install") !== undefined, 3_000, "Install");
@@ -144,8 +144,8 @@ describe("the setup with no API key", () => {
     const done = { cli: "claude-code", action: "install", phase: "done", changed: true, output: ["added 3 packages"], lines: 1, startedAt: 1, endedAt: 2 };
     answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CLAUDE] }), "/external-clis/claude-code/job": ok({ job: done }) });
     await renderPage("/setup", async (host) => {
-      await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
-      host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+      await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
+      host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!.click();
       await eventually(() => text(host).includes("Signed in."), 3_000, "the step, signed in");
       const install = host.querySelector<HTMLElement>("[data-cli-install]")!;
       expect(text(install).trim()).toBe("1. Claude Code on this server Claude Code is here.");
@@ -157,8 +157,8 @@ describe("the setup with no API key", () => {
     const failed = { cli: "codex", action: "install", phase: "failed", changed: true, output: ["nice: npm: No such file or directory"], lines: 1, startedAt: 1, plain: "This server seems to have no Node.js, which Codex is installed with. Install Node.js on it, then press Install again.", problem: "Codex's installer did not finish (exit 127)" };
     answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CODEX] }), "/external-clis/codex/job": ok({ job: failed }), "/external-clis/claude-code/job": NO_JOB });
     await renderPage("/setup", async (host) => {
-      await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
-      host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+      await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
+      host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!.click();
       await eventually(() => host.querySelector("[data-cli-install] details") !== null, 3_000, "the Details");
       const install = host.querySelector<HTMLElement>("[data-cli-install]")!;
       expect(text(install)).toContain("This server seems to have no Node.js, which Codex is installed with. Install Node.js on it, then press Install again.");
@@ -177,8 +177,8 @@ describe("the setup with no API key", () => {
     });
     try {
       await renderPage("/setup", async (host) => {
-        await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
-        host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+        await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
+        host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!.click();
         const button = (label: string) => [...host.querySelectorAll("button")].find((one) => one.textContent?.trim() === label) as HTMLButtonElement | undefined;
         await eventually(() => button("Sign in") !== undefined && !button("Sign in")!.disabled, 3_000, "Sign in");
         // On the server already: the last button asks only for what is left.
@@ -197,8 +197,8 @@ describe("the setup with no API key", () => {
     const record = recordPosts({ "/cli-accounts/codex/work/login": ok({ login: { running: true, output: "Open https://example.test/device", links: ["https://example.test/device"], exitCode: null } }) });
     try {
       await renderPage("/setup", async (host) => {
-        await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
-        host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+        await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
+        host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!.click();
         const button = (label: string) => [...host.querySelectorAll("button")].find((one) => one.textContent?.trim() === label) as HTMLButtonElement | undefined;
         await eventually(() => button("Sign in") !== undefined && !button("Sign in")!.disabled, 3_000, "Sign in");
         button("Sign in")!.click();
@@ -214,7 +214,7 @@ describe("the setup with no API key", () => {
     answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CURSOR] }), ...jobs });
     await renderPage("/setup", async (host) => {
       await eventually(() => text(host).includes("Connect an AI provider"), 3_000, "the key form");
-      expect(host.querySelector("[data-cli-offer]") === null).toBe(true);
+      expect(host.querySelector("[data-subscription-offer]") === null).toBe(true);
     });
   });
 
@@ -228,6 +228,91 @@ describe("the setup with no API key", () => {
     await renderPage("/setup", async (host) => {
       await eventually(() => host.querySelector("[data-memory-cost]") !== null, 3_000, "the memory step");
       expect(text(host.querySelector<HTMLElement>("[data-memory-cost]")!)).toBe("Uses your model once a night. You can change this any time in Dashboard → Memory.");
+    });
+  });
+});
+
+describe("the two ways a subscription is used, on a build that carries Nougate", () => {
+  const OFF = { available: false, carried: true, mount: "/llm-gateway" };
+  const ON = { available: true, carried: true, mount: "/llm-gateway", baseUrl: "http://127.0.0.1:18256" };
+  const state = (bundledGateway: unknown) => ({ status: 200, body: { complete: false, hasAdmin: true, hasUser: true, hasProvider: false, hasAgent: false, bundledGateway } });
+  const ways = (host: HTMLElement) => [...host.querySelectorAll<HTMLElement>("[data-subscription-way]")].map((row) => [row.dataset.subscriptionWay, row.querySelector("input")!.checked]);
+  const open = async (host: HTMLElement) => {
+    await eventually(() => host.querySelector("[data-subscription-offer] button") !== null, 3_000, "the card");
+    // One card for a subscription, whichever ways there are, and not under Nougate's mark: that is on its own row.
+    expect(host.querySelectorAll("[data-subscription-offer]").length).toBe(1);
+    expect(host.querySelectorAll('[data-subscription-offer] svg[aria-label="Nougate"]').length).toBe(0);
+    host.querySelector<HTMLButtonElement>("[data-subscription-offer] button")!.click();
+    await eventually(() => host.querySelector("[data-subscription-step]") !== null, 3_000, "the step");
+  };
+
+  test("both are drawn, a coding app first and picked, each saying what runs and what it takes; its steps are under them", async () => {
+    answer({ "/setup/state": state(OFF), "/cli-accounts": ok({ clis: [CODEX, CLAUDE] }), ...jobs });
+    await renderPage("/setup", async (host) => {
+      await open(host);
+      await eventually(() => host.querySelector("[data-cli-install]") !== null, 3_000, "the coding app's steps");
+      expect(ways(host)).toEqual([["cli", true], ["gateway", false]]);
+      expect(text(host.querySelector<HTMLElement>("[data-subscription-step]")!)).toContain("There are two ways to use it. Pick one.");
+      expect(text(host.querySelector<HTMLElement>('[data-subscription-way="cli"]')!).trim()).toBe(
+        "Through a coding appIts maker's own app (Codex or Claude Code) runs on this server, and your agent works inside it. Needs more memory. Best for coding work.",
+      );
+      expect(text(host.querySelector<HTMLElement>('[data-subscription-way="gateway"]')!).trim()).toBe(
+        "Through NougateNouride signs in to your subscription itself, and your agent uses it as a model. Lighter on the server, with nothing to install.",
+      );
+      // Nougate's row names no kind of work it is for: an agent on a model codes too.
+      expect(text(host.querySelector<HTMLElement>('[data-subscription-way="gateway"]')!)).not.toContain("Best for");
+      // Nougate's mark on its own row, and nowhere else on the step.
+      expect(host.querySelectorAll('[data-subscription-way="gateway"] svg[aria-label="Nougate"]').length).toBe(1);
+      expect(host.querySelectorAll('[data-subscription-step] svg[aria-label="Nougate"]').length).toBe(1);
+      expect(host.querySelector("[data-gateway-off]") === null && host.querySelector("[data-gateway-sign-in]") === null).toBe(true);
+    });
+  });
+
+  test("picking Nougate draws its part under the same two rows, and picking the coding app again brings its steps back: nothing is turned on by picking", async () => {
+    answer({ "/setup/state": state(OFF), "/cli-accounts": ok({ clis: [CLAUDE] }), ...jobs });
+    const record = recordPosts({});
+    try {
+      await renderPage("/setup", async (host) => {
+        await open(host);
+        host.querySelector<HTMLInputElement>('[data-subscription-way="gateway"] input')!.click();
+        await eventually(() => host.querySelector("[data-gateway-off]") !== null, 3_000, "Nougate's part, off");
+        expect(ways(host)).toEqual([["cli", false], ["gateway", true]]);
+        expect(host.querySelector("[data-cli-step]") === null).toBe(true);
+        expect(text(host.querySelector<HTMLElement>("[data-gateway-off]")!)).toContain("Turn on Nougate");
+        host.querySelector<HTMLInputElement>('[data-subscription-way="cli"] input')!.click();
+        await eventually(() => host.querySelector("[data-cli-step]") !== null, 3_000, "the coding app's steps again");
+        expect(host.querySelector("[data-gateway-off]") === null).toBe(true);
+      });
+      expect(record.posts).toEqual([]);
+    } finally {
+      record.restore();
+    }
+  });
+
+  test("a gateway already running goes straight to its sign-in when picked", async () => {
+    answer({ "/setup/state": state(ON), "/cli-accounts": ok({ clis: [CLAUDE] }), ...jobs });
+    await renderPage("/setup", async (host) => {
+      await open(host);
+      host.querySelector<HTMLInputElement>('[data-subscription-way="gateway"] input')!.click();
+      await eventually(() => host.querySelector("[data-gateway-sign-in]") !== null, 3_000, "Nougate's sign-in");
+      expect(host.querySelector("[data-gateway-off]") === null).toBe(true);
+    });
+  });
+
+  test("one way only draws no choice: a build without Nougate is the coding app's steps, and a server with no coding app is Nougate's", async () => {
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CLAUDE] }), ...jobs });
+    await renderPage("/setup", async (host) => {
+      await open(host);
+      await eventually(() => host.querySelector("[data-cli-step]") !== null, 3_000, "the coding app's steps");
+      expect(ways(host)).toEqual([]);
+      expect(text(host.querySelector<HTMLElement>("[data-subscription-step]")!)).toContain("Your agent answers through a coding app that runs on this server, signed in with your own account.");
+    });
+    answer({ "/setup/state": state(OFF), "/cli-accounts": ok({ clis: [CURSOR] }), ...jobs });
+    await renderPage("/setup", async (host) => {
+      await open(host);
+      await eventually(() => host.querySelector("[data-gateway-off]") !== null, 3_000, "Nougate's part");
+      expect(ways(host)).toEqual([]);
+      expect(host.querySelector("[data-cli-step]") === null).toBe(true);
     });
   });
 });

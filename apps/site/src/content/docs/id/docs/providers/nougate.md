@@ -89,7 +89,7 @@ menawarkannya setelah ada akun. Nougate memberi keduanya key sendiri saat start,
 sebagai secret `nougate_local_key`. Instalasi dari sebelum 0.8.49 tidak dapat ini: profil miliknya dibiarkan apa adanya.
 
 **Tidak perlu API key untuk mulai.** Langkah pertama wizard setup tetap menerima API key, dan di
-bawahnya ada **Use Nougate**: masuk dengan akun yang sudah kamu punya: Claude (Pro atau
+bawahnya ada **Use a subscription you already have → Through Nougate**: masuk dengan akun yang sudah kamu punya: Claude (Pro atau
 Max), ChatGPT (lewat Codex), GitHub Copilot, Google Gemini (lewat Antigravity) atau Kiro. Lalu daemon
 menyambungkan dirinya ke gateway dengan key yang ia buat sendiri dan tidak pernah ditampilkan. Langkah
 agent lalu menampilkan model yang bisa dilayani akun-akun itu. Claude, ChatGPT dan Gemini masuk lewat

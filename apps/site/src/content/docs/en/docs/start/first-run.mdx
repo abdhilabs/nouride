@@ -120,9 +120,17 @@ The model endpoint, its credential and your first agent are all set in the brows
    is safe to commit, print, and show in the UI.
 
    **No API key at all? Use a subscription you already have** (0.8.50). Under the key form, a card with
-   that name leads to a step of its own: your agent answers through a coding app that runs on this
-   server (Claude Code, Codex or Antigravity), signed in with your own account, and no provider is asked
-   for.
+   that name leads to a step of its own, which says the two ways a subscription is used:
+
+   - **Through a coding app**, picked to begin with: its maker's own app (Claude Code, Codex or Antigravity)
+     runs on this server, signed in with your own account, and your agent works inside it. No provider is
+     asked for. It needs memory of its own on top of Nouride's, so it is not recommended where the server
+     has little to spare, a box with 512 MB of RAM for one.
+   - **Through Nougate**, on a build that carries it: Nouride signs in to your subscription itself and your
+     agent uses it as a model. Lighter on the server, with nothing to install. It is turned on by its own
+     button first, then you sign in to an account. [The Nougate page](/en/docs/providers/nougate/) has the rest.
+
+   Through a coding app:
 
    1. Pick the coding app you have a subscription for. Each row says where it stands: not on this server
       yet, on this server, or signed in.

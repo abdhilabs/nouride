@@ -10,9 +10,8 @@ import { useState } from "react";
 import { AlertTriangle, Check, Loader2 } from "lucide-react";
 import { api } from "@/commons/lib/api";
 import type { SetupState } from "@nouride/wire";
-import { gatewayMount } from "@/commons/lib/bundled-gateway";
-import { GatewayOffer, GatewayStep } from "./GatewayStep";
-import { CliOffer, CliStep, type ChosenCli } from "./CliStep";
+import type { ChosenCli } from "./CliStep";
+import { SubscriptionOffer, SubscriptionStep } from "./SubscriptionStep";
 import { AgentStep } from "./AgentStep";
 import { MemoryStep } from "./MemoryStep";
 import { Mascot } from "@/commons/components/brand/Mascot";
@@ -36,7 +35,7 @@ const PRESETS: Record<string, { label: string; baseUrl: string; hint: string }> 
 
 /**
  * Which step the setup is at. A provider first, then the agent, then how it remembers. A coding CLI chosen and signed
- * in stands in for the provider (`CliStep`): kept here while the agent is made, and read back from an install that is
+ * in stands in for the provider (`CliWay`): kept here while the agent is made, and read back from an install that is
  * set up with no provider, which only an agent on a coding CLI makes so.
  */
 export function setupStep(state: Pick<SetupState, "hasProvider" | "hasAgent" | "complete"> | undefined, cli: ChosenCli | null): 1 | 2 | 3 {
@@ -92,23 +91,19 @@ export default function SetupPage() {
 }
 
 /**
- * An API key first, as it always was — and on a build carrying the LLM gateway, a second way under it
- * that needs none (`GatewayStep.tsx`), and a third: a coding CLI on a subscription (`CliStep.tsx`).
+ * An API key first, as it always was, and under it one other way in that needs none: a subscription the person already
+ * pays for, through a coding CLI or, on a build carrying it, the LLM gateway (`SubscriptionStep.tsx`).
  */
 function ProviderStep({ onCli }: { onCli: (chosen: ChosenCli) => void }) {
   // Its own read of the same query, not a prop: this is cached by key, so it costs nothing, and
   // threading a field through one component to reach one button is how props start meaning nothing.
   const { data: state } = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
-  // Running, not merely carried: "Use Nougate" turns it on before it comes here (`GatewayOffer`).
-  const mount = gatewayMount(state);
-  const [viaGateway, setViaGateway] = useState(false);
-  const [viaCli, setViaCli] = useState(false);
-  if (viaGateway && mount) return <GatewayStep mount={mount} onBack={() => setViaGateway(false)} />;
-  if (viaCli) return <CliStep onBack={() => setViaCli(false)} onReady={onCli} />;
-  return <KeyForm state={state} onUseGateway={() => setViaGateway(true)} onUseCli={() => setViaCli(true)} />;
+  const [viaSubscription, setViaSubscription] = useState(false);
+  if (viaSubscription) return <SubscriptionStep state={state} onBack={() => setViaSubscription(false)} onReady={onCli} />;
+  return <KeyForm state={state} onUseSubscription={() => setViaSubscription(true)} />;
 }
 
-function KeyForm({ state, onUseGateway, onUseCli }: { state: SetupState | undefined; onUseGateway: () => void; onUseCli: () => void }) {
+function KeyForm({ state, onUseSubscription }: { state: SetupState | undefined; onUseSubscription: () => void }) {
   const draft = useProviderDraft({ name: "openai", kind: "openai", baseUrl: PRESETS.openai?.baseUrl ?? "" });
   const { kind, name, setName, baseUrl, setBaseUrl } = draft;
   const [apiKey, setApiKey] = useState("");
@@ -278,8 +273,7 @@ function KeyForm({ state, onUseGateway, onUseCli }: { state: SetupState | undefi
         </div>
       </form>
 
-      <GatewayOffer state={state} onUse={onUseGateway} />
-      <CliOffer onUse={onUseCli} />
+      <SubscriptionOffer state={state} onUse={onUseSubscription} />
     </div>
   );
 }

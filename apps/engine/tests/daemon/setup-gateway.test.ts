@@ -82,7 +82,7 @@ describe("Use Nougate LLM Gateway", () => {
   });
 
   test("a gateway turned on after the wizard opened is the one it connects to", async () => {
-    // Off at boot, on from the wizard's "Use Nougate": the service was built before it ran, and asks for it at each use.
+    // Off at boot, on from the wizard's "Through Nougate": the service was built before it ran, and asks for it at each use.
     const fake = fakeGateway(["codex:gpt-5.1"]);
     let running: typeof fake.gateway | null = null;
     const { setup } = await service(() => running);
