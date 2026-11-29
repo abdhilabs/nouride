@@ -9,7 +9,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { BUILT_IN_CLIS, type CliRow } from "@nouride/acp";
-import { launchFor, prepareScript, profileDirOf } from "@/modules/external-agents/launch.ts";
+import { accountLaunch, launchFor, prepareScript, profileDirOf } from "@/modules/external-agents/launch.ts";
 
 const dirs: string[] = [];
 afterEach(() => {
@@ -61,6 +61,30 @@ describe("the launch", () => {
     expect(launch.cmd).toEqual(["mine-acp", "--acp"]);
     expect(launch.profileDir).toBeUndefined();
     expect(existsSync(join(own, ".cli"))).toBe(false);
+  });
+
+  test("a CLI whose sign-in is under its HOME is pointed at the agent's folder once it was given one there, where the agents share the daemon's HOME", () => {
+    // Seen on a Mac: Antigravity signed in on the account, its sign-in written into the agent's folder, and its CLI
+    // started with the daemon's HOME. It found no sign-in, the first message failed "Antigravity is not signed in",
+    // and it opened a browser to sign in again.
+    const own = temp();
+    const mine = process.env.HOME;
+    expect(launchFor({ row: row("antigravity"), profile: "default", privateDir: own, secrets: {}, given: true }).env.HOME).toBe(own);
+    // Given nothing, it keeps the daemon's, where a sign-in made from its own Brain tab is.
+    expect(launchFor({ row: row("antigravity"), profile: "default", privateDir: own, secrets: {} }).env.HOME).toBe(mine);
+    expect(launchFor({ row: row("antigravity"), profile: "default", privateDir: own, secrets: {}, given: false }).env.HOME).toBe(mine);
+    // One pointed at a profile folder reads its sign-in there, whatever its HOME: left as it was.
+    const codex = launchFor({ row: row("codex"), profile: "default", privateDir: own, secrets: {}, given: true });
+    expect(codex.env.HOME).toBe(mine);
+    expect(codex.env.CODEX_HOME).toBe(profileDirOf(own, "codex", "default"));
+  });
+
+  test("Antigravity keeps its sign-in in its files, never the system's keyring, when it signs in and when it answers", () => {
+    // Its sign-in runs in a HOME of the account's own: macOS found no keychain there and put a "Keychain Not Found"
+    // dialog on the screen, and the files are what Nouride keeps and gives an agent.
+    expect(row("antigravity").env).toMatchObject({ AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "true", AGY_CLI_DISABLE_AUTO_UPDATE: "true" });
+    expect(launchFor({ row: row("antigravity"), profile: "default", privateDir: temp(), secrets: {} }).env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE).toBe("true");
+    expect(accountLaunch(row("antigravity"), temp(), ["acp", "--login"]).env.AGY_CLI_FORCE_FILE_TOKEN_STORAGE).toBe("true");
   });
 });
 

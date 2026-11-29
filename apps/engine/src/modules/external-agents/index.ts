@@ -578,7 +578,7 @@ export class ExternalAgents implements RunnerHost {
       const target = row.profileEnv ? profileDirOf(ownFolder(this.privateDir(agentId)), row.id, profile) : ownFolder(this.privateDir(agentId));
       const given = row.sharedLogin ? [] : await this.signIns.copyIn(row, account, agentId, target);
       const lent = row.mcpEnvHeaders && this.deps.mcpUrl?.() ? this.lent.env(agentId) : {};
-      const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...secrets, ...this.tokenEnv(row, account), ...lent } });
+      const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...secrets, ...this.tokenEnv(row, account), ...lent }, given: given.length > 0 });
       const connection = new CliConnection(row, launch, agentId, this.deps.spawn ?? spawnLongLived, this.deps.now, this.deps.childrenOf ?? ownChildren);
       if (this.deps.authenticateMs !== undefined) connection.authenticateMs = this.deps.authenticateMs;
       connection.onOwnWords = (sessionId, update) => {
@@ -912,7 +912,7 @@ export class ExternalAgents implements RunnerHost {
 
   /** The row's status words, run as the agent on the profile: exit 0 signed in, a missing program not installed. */
   private async status(row: CliRow, agentId: string, profile: string): Promise<Pick<CliProfile, "signedIn" | "reason">> {
-    const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...this.deps.secretsFor(agentId, [row.command, ...(row.status ?? [])]), ...this.tokenEnv(row, profile) }, args: row.status ?? [] });
+    const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...this.deps.secretsFor(agentId, [row.command, ...(row.status ?? [])]), ...this.tokenEnv(row, profile) }, args: row.status ?? [] , given: this.signIns.signedIn(row, profile) });
     try {
       // What it prints may name the account: only the exit is read.
       const out = await (this.deps.run ?? runCommand)(launch.cmd, { cwd: launch.cwd, env: launch.env, timeoutMs: PROBE_MS, maxOutputBytes: 4096, agent: agentId });
@@ -926,7 +926,7 @@ export class ExternalAgents implements RunnerHost {
 
   /** The CLI on a profile the agent does not answer with, started for a check. */
   private async started(row: CliRow, agentId: string, profile: string): Promise<CliConnection> {
-    const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...this.deps.secretsFor(agentId, [row.command, ...row.args]), ...this.tokenEnv(row, profile) } });
+    const launch = launchFor({ row, profile, privateDir: ownFolder(this.privateDir(agentId)), secrets: { ...this.deps.secretsFor(agentId, [row.command, ...row.args]), ...this.tokenEnv(row, profile) } , given: this.signIns.signedIn(row, profile) });
     const connection = new CliConnection(row, launch, agentId, this.deps.spawn ?? spawnLongLived, this.deps.now);
     try {
       await connection.open();

@@ -67,8 +67,11 @@ export const antigravity: CliRow = {
   // Its installer leaves one file, `~/.local/bin/agy` (seen on Linux, 1.5.18).
   script: { url: "https://antigravity.google/cli/install.sh", binary: ".local/bin/agy", leaves: [".cache/antigravity"] },
   versionArgs: ["--version"],
-  // Its own updater off: it is updated the way it was installed, by running the install again.
-  env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true" },
+  // Its own updater off: it is updated the way it was installed, by running the install again. And its sign-in kept
+  // in its files, never the system's keyring: the files are what an account's sign-in is here (`signInFiles`), and a
+  // sign-in runs in a HOME of the account's own, where macOS finds no keychain and stops on a "Keychain Not Found"
+  // dialog, and a Linux desktop's keyring would hold a token no agent's folder is given.
+  env: { AGY_CLI_DISABLE_AUTO_UPDATE: "true", AGY_CLI_FORCE_FILE_TOKEN_STORAGE: "true" },
   // The modes its sessions offer (seen on the live box, 1.5.18): `default` asks before edits and commands, `accept-edits`
   // makes edits in the workspace unasked, `auto` makes edits and safe commands unasked and asks before what it cannot
   // undo, which Free in its folder answers itself. Its unasked-for-everything is a start flag, not a mode.

@@ -33,7 +33,7 @@ export function useSources(host: UseSourcesHost): Required<Pick<AccountUseDeps, 
       const launch =
         agentId === undefined
           ? accountLaunch(row, host.signIns.home(row.id, account), args)
-          : launchFor({ row, profile: account, privateDir: ownFolder(host.privateDir(agentId)), secrets: host.secretsFor(agentId, [row.command, ...args]), args });
+          : launchFor({ row, profile: account, privateDir: ownFolder(host.privateDir(agentId)), secrets: host.secretsFor(agentId, [row.command, ...args]), args, given: host.signIns.signedIn(row, account) });
       const out = await (host.run ?? runCommand)(launch.cmd, { cwd: launch.cwd, env: launch.env, timeoutMs, maxOutputBytes: PRINTED_MAX, ...(agentId === undefined ? {} : { agent: agentId }) });
       return out.exitCode === 0 && out.stdout.trim() !== "" ? out.stdout : undefined;
     },
