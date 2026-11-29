@@ -375,7 +375,9 @@ Selama satu giliran jalan, dan hanya saat itu, CLI dipinjami tool Nouride lewat 
 (`skill_create`, `skill_toggle`, `skill_improve`, `skill_search`, `skill_install`), `mcp_search`, `secret_save`, dan
 `attachment_read`, juga server MCP milik agent itu dari library, dengan kredensial yang tetap di Nouride. Yang
 dipinjamkan cuma yang diizinkan saklar tool agent-nya, dan tiap panggilan lewat gate, approval level, dan audit yang
-sama seperti panggilan model. Panggilan yang datang di antara giliran ditolak. Connector claude.ai milik Claude Code,
+sama seperti panggilan model. Panggilan yang datang di antara giliran ditolak. Claude Code, Codex, dan Antigravity dipinjami tool ini (Antigravity
+sejak 0.8.50: ia menerimanya tanpa menyebutkannya saat mulai, dan sebelumnya agent di sana tidak punya satu pun);
+Cursor CLI dan Grok Build kalau saat mulai mereka bilang bisa menerimanya. Connector claude.ai milik Claude Code,
 yaitu tool Gmail, Drive, dan Docs yang ikut terbawa login claude.ai, dimatikan: tool itu menjangkau keluar gate.
 
 Yang bisa dilakukan CLI lewat tool itu, yang tidak bisa ia lakukan sendiri:

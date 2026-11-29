@@ -36,11 +36,11 @@ function tool(name: string, run: (args: Record<string, unknown>, ctx: ToolContex
   } as unknown as Tool;
 }
 
-function setup(options: { envHeaders?: boolean } = {}) {
+function setup(options: { envHeaders?: boolean; unsaid?: boolean; rowSays?: boolean } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "external-lent-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   mkdirSync(privateWorkspace(dir, "coder"), { recursive: true });
-  const row: CliRow = { id: "fake", name: "Fake CLI", command: process.execPath, args: [FAKE], install: "it is a test", versionArgs: ["--version"], env: { FAKE_MODE: "mcp" }, instructionFile: "AGENTS.md", ...(options.envHeaders ? { mcpEnvHeaders: true } : {}) };
+  const row: CliRow = { id: "fake", name: "Fake CLI", command: process.execPath, args: [FAKE], install: "it is a test", versionArgs: ["--version"], env: { FAKE_MODE: "mcp", ...(options.unsaid ? { FAKE_MCP_UNSAID: "1" } : {}) }, instructionFile: "AGENTS.md", ...(options.envHeaders ? { mcpEnvHeaders: true } : {}), ...(options.rowSays ? { mcpHttp: true } : {}) };
   let server: HttpServer | undefined;
   const service = new ExternalAgents({
     rows: () => [row],
@@ -100,6 +100,18 @@ describe("Nouride's tools, lent to an external agent's CLI", () => {
     // The turn's first prompt opens with who is here (`situation.ts`), whose words are its own test.
     expect(result.text).toBe(`listed=notes notes=kept: ${untold(situationOf(req), undefined)}[telegram] Mira: hello\n\n${CLOCK}/false exec=exec is not one of the tools Nouride lends. Use your own/true`);
     expect(ran).toEqual([{ name: "notes", agentId: "coder", chatId: "555" }]);
+  });
+
+  test("a CLI whose handshake names no MCP transport is lent them on its row's word, and without it works with none", async () => {
+    // Antigravity's handshake says nothing of MCP, and it takes a server over HTTP all the same. Given none, an agent
+    // on it had no tool of Nouride's: asked for an automation, it answered that it had no way to make one.
+    const said = setup({ unsaid: true, rowSays: true });
+    expect((await said.runner.run(said.req)).text).toStartWith("listed=notes notes=kept: ");
+    expect(said.ran).toEqual([{ name: "notes", agentId: "coder", chatId: "555" }]);
+
+    const silent = setup({ unsaid: true });
+    expect((await silent.runner.run(silent.req)).text).toBe("no nouride server");
+    expect(silent.ran).toEqual([]);
   });
 
   test("between turns, from another address, or without its session's token, nothing runs", async () => {

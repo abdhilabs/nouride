@@ -103,6 +103,12 @@ export interface CliRow {
    * reach its command line — where any user on the box read one agent's token and could call Nouride as it (0.8.1).
    */
   mcpEnvHeaders?: boolean;
+  /**
+   * It takes an MCP server over HTTP when a session opens, though its handshake does not say so (Antigravity, seen on
+   * 1.5.17: it reaches the server with the headers given, lists its tools and calls them). Nouride's tools are then
+   * lent on the row's word. Absent: on the handshake's word alone, and a CLI that says nothing works without them.
+   */
+  mcpHttp?: boolean;
   /** Run in a terminal on the box to sign in: it prints a link, and a code where the flow has one. Absent: none works. */
   login?: readonly string[];
   /**

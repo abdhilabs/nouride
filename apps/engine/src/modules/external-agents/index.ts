@@ -509,12 +509,13 @@ export class ExternalAgents implements RunnerHost {
   }
 
   /**
-   * Nouride's MCP server, as a session of this conversation is given it: only to a CLI that speaks MCP over HTTP, and
-   * only where this box serves HTTP — without either, the CLI works without Nouride's tools.
+   * Nouride's MCP server, as a session of this conversation is given it: only to a CLI that speaks MCP over HTTP, by
+   * its handshake's word or its row's (`mcpHttp`), and only where this box serves HTTP — without either, the CLI works
+   * without Nouride's tools.
    */
   mcpServers(agentId: string, key: string, connection: CliConnection): McpServer[] {
     const url = this.deps.mcpUrl?.();
-    if (!url || !connection.info?.agentCapabilities?.mcpCapabilities?.http) return [];
+    if (!url || !(connection.row.mcpHttp || connection.info?.agentCapabilities?.mcpCapabilities?.http)) return [];
     return [{ type: "http", name: "nouride", url, headers: this.lent.headers(agentId, key, connection.row.mcpEnvHeaders === true) }];
   }
 

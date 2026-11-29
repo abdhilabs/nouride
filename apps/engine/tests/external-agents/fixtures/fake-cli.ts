@@ -109,7 +109,8 @@ const server = new AcpServer({
     },
   },
   agentInfo: { name: "fake-cli", version: "9.9.9" },
-  mcpCapabilities: { http: true },
+  // `FAKE_MCP_UNSAID`: its handshake names no MCP transport, as one built-in CLI's does not.
+  mcpCapabilities: process.env.FAKE_MCP_UNSAID === "1" ? {} : { http: true },
   promptCapabilities: JSON.parse(process.env.FAKE_TAKES ?? "{}") as { image?: boolean; audio?: boolean },
   authMethods: (process.env.FAKE_AUTH_METHODS?.split(",") ?? []).map((id) => ({ id, name: id })),
   handlers: {

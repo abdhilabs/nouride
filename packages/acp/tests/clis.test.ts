@@ -40,6 +40,11 @@ describe("the built-in coding CLIs", () => {
     }
   });
 
+  test("the one whose handshake names no MCP transport takes Nouride's server on its row's word", () => {
+    // Antigravity's `initialize` answer has no `mcpCapabilities`, and it reaches a server given over HTTP all the same.
+    expect(BUILT_IN_CLIS.filter((row) => row.mcpHttp).map((row) => row.id)).toEqual(["antigravity"]);
+  });
+
   test("one the orchestrator may be on, a CLI with a mode that asks, names its maker's terms: a page of the maker's own, over HTTPS", () => {
     // Linked where the dashboard says one person's subscription answers everyone who reaches the orchestrator.
     const asks = BUILT_IN_CLIS.filter((row) => row.modes?.risky);

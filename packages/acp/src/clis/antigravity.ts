@@ -80,6 +80,9 @@ export const antigravity: CliRow = {
   // prompt and goes on in the new one; refused while it waits on a permission. It offers no `_session/steering`.
   steerByPrompt: { since: "1.5.0" },
   instructionFile: "AGENTS.md",
+  // Its handshake names no MCP transport, and it takes one over HTTP all the same (seen on a Mac, 1.5.17): given
+  // none, an agent on it had none of Nouride's tools, and said so when asked for an automation.
+  mcpHttp: true,
   // A Google link, then the code from the page it lands on, pasted back.
   login: ["acp", "--login"],
   loginNote: "Signs in with a Google account on a Google AI Pro or Ultra plan.",

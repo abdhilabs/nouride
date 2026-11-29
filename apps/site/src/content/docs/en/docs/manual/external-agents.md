@@ -357,7 +357,9 @@ While a turn runs, and only then, the CLI is lent Nouride's tools over MCP: `ask
 (`skill_create`, `skill_toggle`, `skill_improve`, `skill_search`, `skill_install`), `mcp_search`, `secret_save` and
 `attachment_read`, and the agent's own MCP servers from the library, their credentials staying in Nouride. It gets
 only those its agent's tool switches give it, and each call meets the same gate, approval level and audit as a model's.
-A call that arrives between turns is refused. Claude Code's claude.ai connectors, the Gmail, Drive and Docs tools a
+A call that arrives between turns is refused. Claude Code, Codex and Antigravity are lent them (Antigravity since
+0.8.50: it takes them without saying so when it starts, and an agent on it had none before); Cursor CLI and Grok Build
+where they say, when they start, that they take them. Claude Code's claude.ai connectors, the Gmail, Drive and Docs tools a
 claude.ai sign-in brings, are switched off: they reached outside the gate.
 
 What each of those does for a CLI that it could not do itself:
