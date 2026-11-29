@@ -21,6 +21,12 @@ export interface McpAuth {
    * server is an outage, not a lost login.
    */
   unauthorized(challenge: string | null, sent: Record<string, string>): Promise<boolean>;
+  /**
+   * No credential at all: sent only to find out whether the server wants a login. A 401 means one only when it carries a
+   * Bearer challenge (RFC 6750 §3), the one an OAuth server answers with; any other 401 is the server's own refusal (a
+   * key or a header it did not get) and fails as an HTTP failure, with what the server said.
+   */
+  probe?: boolean;
 }
 
 /** How a request ended once its credential had its say: an answer, or the server asking for a login, with its challenge. */
@@ -30,7 +36,8 @@ type Authorized = { response: Response } | { loginNeeded: string | null };
  * One request with `auth`'s headers on top of `headers`, sent once more — with fresh headers — when it comes back 401
  * and `auth.unauthorized` says to. A second 401, or `unauthorized` declining, is `loginNeeded`; so is a 403 whose
  * challenge says `insufficient_scope` (MCP 2025-11-25's step-up), at once, since no renewal widens a login's scope.
- * Without `auth` it is the plain request, and a 401 is an answer like any other.
+ * Without `auth` it is the plain request, and a 401 is an answer like any other; so is a 401 to a `probe` that asks for
+ * no Bearer token.
  */
 export async function authorizedFetch(url: string, init: RequestInit, headers: Record<string, string>, auth: McpAuth | undefined): Promise<Authorized> {
   if (!auth) return { response: await fetch(url, { ...init, headers }) };
@@ -40,6 +47,7 @@ export async function authorizedFetch(url: string, init: RequestInit, headers: R
     const challenge = response.headers.get("www-authenticate");
     const narrow = response.status === 403 && parseBearerChallenge(challenge)?.error === "insufficient_scope";
     if (response.status !== 401 && !narrow) return { response };
+    if (auth.probe && !parseBearerChallenge(challenge)) return { response };
     // Nobody reads the refusal's body, and an unread one holds its connection.
     await response.body?.cancel().catch(() => {});
     if (narrow || retried || !(await auth.unauthorized(challenge, sent))) return { loginNeeded: challenge };

@@ -108,6 +108,11 @@ export interface McpServerStatus {
   /** It waits for a person to log in — `nouride mcp login`, or Connect on the MCP page. */
   needsLogin?: boolean;
   /**
+   * Why its last start failed, while it is not connected: a secret not stored, a key with no value, or what the server
+   * answered (an HTTP 401 with its own code). Never set with `needsLogin`, which is the one failure a login fixes.
+   */
+  error?: string;
+  /**
    * Set when the agent's `tools` list chooses (0.7.21): every tool the server offers — `tools` and `schemaBytes` are
    * then what the agent is sent — and what the ones left out would have cost, measured the same way.
    */
@@ -165,6 +170,8 @@ export class McpManager {
   private readonly generations = new Map<string, number>();
   /** Starts waiting to be tried again, by agent (`startAgain`): cleared when the agent is disconnected. */
   private readonly restarts = new Map<string, Set<ReturnType<typeof setTimeout>>>();
+  /** Why each server's last start failed, by agent and server (`McpServerStatus.error`): gone once it connects. */
+  private readonly failures = new Map<string, string>();
   /** Handshakes running, and the ones waiting for a turn — `CONNECT_CONCURRENCY`. */
   private running = 0;
   private readonly queued: (() => void)[] = [];
@@ -441,7 +448,19 @@ export class McpManager {
       const [agentId = "", server = ""] = key.split("\u0000");
       return { agentId, server, connected: false, tools: 0, schemaBytes: 0, needsLogin: true };
     });
-    return [...seated, ...unseated];
+    // A server that never came up is in no list: said with why, as one that came up and was lost is.
+    const listed = new Set([...seated, ...unseated].map((entry) => `${entry.agentId}\u0000${entry.server}`));
+    const failed = [...this.failures].filter(([key]) => !listed.has(key)).map(([key, error]) => {
+      const [agentId = "", server = ""] = key.split("\u0000");
+      return { agentId, server, connected: false, tools: 0, schemaBytes: 0, error };
+    });
+    return [...seated.map((entry) => this.withFailure(entry)), ...unseated, ...failed];
+  }
+
+  /** A seated server that is not connected, with why its last start failed. */
+  private withFailure(entry: McpServerStatus): McpServerStatus {
+    const error = this.failures.get(`${entry.agentId}\u0000${entry.server}`);
+    return error && !entry.connected && !entry.needsLogin ? { ...entry, error } : entry;
   }
 
   /**
@@ -458,6 +477,7 @@ export class McpManager {
     this.bump(agentId);
     for (const timer of this.restarts.get(agentId) ?? []) clearTimeout(timer);
     this.restarts.delete(agentId);
+    for (const key of this.failures.keys()) if (key.startsWith(`${agentId}\u0000`)) this.failures.delete(key);
     const connections = this.byAgent.get(agentId);
     if (!connections) return;
     // Deleted first: a peer that dies *because* we closed it fires `onPeerLost`, and the supervisor
@@ -487,6 +507,7 @@ export class McpManager {
     } catch (err) {
       // A misconfigured server takes only itself out of circulation. Loud, because the symptom
       // otherwise is an agent quietly missing tools it was promised.
+      this.failures.set(`${agentId}\u0000${config.name}`, err instanceof Error ? err.message : String(err));
       log.error("mcp server misconfigured, so its tools are not offered", {
         agent_id: agentId,
         server: config.name,
@@ -520,15 +541,18 @@ export class McpManager {
       // With nothing awaited since the listing above, so no change the server announces after it can be missed.
       client.onToolsChanged((listed) => this.retool(agentId, client, connection, listed));
       this.options.logins?.accepted(agentId, config.name);
+      this.failures.delete(`${agentId}\u0000${config.name}`);
       return connection;
     } catch (err) {
       if (err instanceof McpAuthRequiredError && this.options.logins) {
+        this.failures.delete(`${agentId}\u0000${config.name}`);
         // Not a fault to fix in the file: the server waits for a person to log it in, and the MCP page says so.
         this.options.logins.refused(agentId, config.name, err.challenge);
         log.warn("mcp server needs a login: its tools are offered once a person logs it in", { agent_id: agentId, server: config.name });
         await client.close().catch(() => {});
         return "stays";
       }
+      this.failures.set(`${agentId}\u0000${config.name}`, err instanceof McpError ? err.message : String(err));
       log.error("mcp server unavailable, so its tools are not offered", {
         agent_id: agentId,
         server: config.name,

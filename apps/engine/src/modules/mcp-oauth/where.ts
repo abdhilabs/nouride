@@ -26,11 +26,13 @@ export function loginSecrets(agentId: string, server: string): { access: string;
 }
 
 /**
- * Whether a server brings a credential of its own — `auth_secret`, or an `Authorization` header written in the pack.
- * Such a server is reached as it always was; one without is tried with none, and a 401 says it wants a login.
+ * Whether a server brings a credential of its own — `auth_secret`, an `auth_header` its key is sent under, or an
+ * `Authorization` header, written or from a secret. Such a server is reached as it always was, and a 401 is its own
+ * answer; one without is tried with none, and a 401 with a Bearer challenge says it wants a login.
  */
 export function hasOwnCredential(config: McpServerConfig): boolean {
-  return Boolean(config.authSecret) || Object.keys(config.headers ?? {}).some((name) => name.toLowerCase() === "authorization");
+  const authorization = (table: Record<string, string> | undefined) => Object.keys(table ?? {}).some((name) => name.toLowerCase() === "authorization");
+  return Boolean(config.authSecret || config.authHeader) || authorization(config.headers) || authorization(config.headerSecrets);
 }
 
 /**

@@ -230,6 +230,48 @@ describe("streamable-http with an auth", () => {
   });
 });
 
+/**
+ * Issue #43: a server tried with no credential, to find out whether it wants a login, was "needs login" on any 401 — a
+ * server that wanted a key or a header it was not sent included, whose own answer (`sender_required`) never showed.
+ */
+describe("a probe: no credential, only to find out whether the server wants a login", () => {
+  const probe: McpAuth = { headers: async () => ({}), unauthorized: async () => false, probe: true };
+  const refusedWith = (headers: Record<string, string>) => () =>
+    new Response(JSON.stringify({ error: "sender_required" }), { status: 401, headers: { "content-type": "application/json", ...headers } });
+
+  test("a 401 with a Bearer challenge is a login needed", async () => {
+    stubFetch(refusedWith({ "www-authenticate": CHALLENGE }));
+    const s = sink();
+    const transport = streamableHttpTransport({ url: "https://mcp.test/mcp", auth: probe })(s.handlers);
+    transport.send(REQUEST);
+    await eventually(() => s.refused.length + s.messages.length > 0);
+    expect(s.refused).toEqual([{ id: 7, challenge: CHALLENGE }]);
+    await transport.close();
+  });
+
+  test("a 401 with no challenge, or another scheme's, is the server's refusal, with what it said", async () => {
+    for (const headers of [{}, { "www-authenticate": 'ApiKey realm="crm"' }] as Record<string, string>[]) {
+      stubFetch(refusedWith(headers));
+      const s = sink();
+      const transport = streamableHttpTransport({ url: "https://mcp.test/mcp", auth: probe })(s.handlers);
+      transport.send(REQUEST);
+      await eventually(() => s.refused.length + s.messages.length > 0);
+      expect(s.refused).toEqual([]);
+      expect(JSON.parse(s.messages[0]!).error.message).toBe('HTTP 401 (the server rejected the credential): {"error":"sender_required"}');
+      await transport.close();
+    }
+  });
+
+  test("the client's connect fails with that, not McpAuthRequiredError", async () => {
+    stubFetch(refusedWith({}));
+    const client = new McpClient({ name: "crm", transport: streamableHttpTransport({ url: "https://mcp.test/mcp", auth: probe }) });
+    clients.push(client);
+    const failed = await client.connect().then(() => null, (err: unknown) => err);
+    expect(failed).not.toBeInstanceOf(McpAuthRequiredError);
+    expect(String(failed)).toContain("sender_required");
+  });
+});
+
 describe("against real servers", () => {
   let clock = 1_000_000;
   const now = () => clock;

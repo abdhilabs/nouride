@@ -43,7 +43,7 @@ import { hasOwnCredential, loginLinkFor, loginSecrets, redirectAnswer, redirectU
 const log = createLogger("mcp.login");
 
 /** A server tried with no credential: a 401 is not retried, and says whether it wants a login. */
-const NO_LOGIN: McpAuth = { headers: async () => ({}), unauthorized: async () => false };
+const NO_LOGIN: McpAuth = { headers: async () => ({}), unauthorized: async () => false, probe: true };
 
 export interface McpLoginsOptions {
   store: McpLoginStore;
@@ -153,7 +153,7 @@ export class McpLogins {
     const whose = input.holder === SHARED_LOGIN ? "in the library" : `on ${input.holder}`;
     if (!config) return { error: `no MCP server "${input.server}" ${whose}`, status: 404 };
     if (config.transport === "stdio" || !config.url) return { error: `"${input.server}" runs on this machine: a stdio server's credential is env_secrets, not a login`, status: 400 };
-    if (hasOwnCredential(config)) return { error: `"${input.server}" has a credential of its own (auth_secret, or an Authorization header). Take it off to log in instead`, status: 400 };
+    if (hasOwnCredential(config)) return { error: `"${input.server}" has a credential of its own (auth_secret, auth_header, or an Authorization header). Take it off to log in instead`, status: 400 };
     if (!loginSecrets(input.holder, input.server)) return { error: `the names "${input.server}"'s login would be kept under are too long. Give the server a shorter name`, status: 400 };
     const http = this.http();
     const redirectUri = redirectUriFor(this.options.dashboard);

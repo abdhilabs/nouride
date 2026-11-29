@@ -107,7 +107,7 @@ export function registerMcpRoutes(control: ControlApp, deps: ControlDeps): void 
             id: agent.config.id,
             on: Boolean(choice?.on),
             own: Boolean(choice?.envSecrets || choice?.authSecret || choice?.login),
-            ...(used ? { connected: state?.connected ?? false, tools: state?.tools ?? 0, needsLogin: Boolean(state?.needsLogin) } : {}),
+            ...(used ? { connected: state?.connected ?? false, tools: state?.tools ?? 0, needsLogin: Boolean(state?.needsLogin), ...(state?.error ? { error: state.error } : {}) } : {}),
           };
         }),
       })),
@@ -169,7 +169,8 @@ export function registerMcpRoutes(control: ControlApp, deps: ControlDeps): void 
         credential: choice?.envSecrets || choice?.authSecret || choice?.login ? ("own" as const) : ("library" as const),
         loginAs: holder === SHARED_LOGIN ? ("library" as const) : ("own" as const),
         ...(login ? { login } : {}),
-        needsLogin: Boolean(state?.needsLogin),
+        // Why it is not up, where a login would not fix it.
+        needsLogin: Boolean(state?.needsLogin), ...(state?.error ? { error: state.error } : {}),
         connected: state?.connected ?? false,
         tools: state?.tools ?? 0,
         // What those tools add to every request this agent makes.

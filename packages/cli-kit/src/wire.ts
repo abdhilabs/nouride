@@ -313,6 +313,8 @@ export interface McpResponse {
     tools: number;
     schemaBytes?: number;
     needsLogin?: boolean;
+    /** Why its last start failed, while it is not connected and a login would not fix it. */
+    error?: string;
     /** Set when the agent chose the server's tools (0.7.21): every tool it offers, and what the ones left out cost. */
     toolsTotal?: number;
     withheldBytes?: number;

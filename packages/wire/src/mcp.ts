@@ -34,6 +34,8 @@ export interface McpServer {
   schemaBytes?: number; // what its tools add to every request the agent makes; absent before 0.7.9
   /** It waits for a person to log in — Connect does (0.7.19). Absent before 0.7.19. */
   needsLogin?: boolean;
+  /** Why its last start failed, while it is not connected and no login would fix it: what the server answered, or what is missing. */
+  error?: string;
   /** What its login is, when it has one — never a token. */
   login?: McpLoginView;
   /** Whether this agent uses it. */
@@ -74,7 +76,7 @@ export interface McpLibraryServer {
   login?: McpLoginView;
   needsLogin: boolean;
   /** Every agent, whether it uses the server, whether with its own credential, and — when on — how it is doing. */
-  agents: { id: string; on: boolean; own: boolean; connected?: boolean; tools?: number; needsLogin?: boolean }[];
+  agents: { id: string; on: boolean; own: boolean; connected?: boolean; tools?: number; needsLogin?: boolean; error?: string }[];
 }
 
 /** A remote MCP server's login, as the MCP page shows it (0.7.19). */
