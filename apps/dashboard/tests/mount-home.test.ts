@@ -61,7 +61,7 @@ describe("the words", () => {
 });
 
 describe("a coding CLI's update, on Home", () => {
-  const CLIS = { room: { enough: true, bytes: 0, needs: 0 }, clis: [{ id: "claude-code", name: "Claude Code", command: "claude-agent-acp", install: "", login: true, installed: true, version: "0.100.0", standing: { standing: "update", offer: "0.107.0", offerUntested: true } }] };
+  const CLIS = { room: { enough: true, bytes: 0, needs: 0 }, clis: [{ id: "claude-code", name: "Claude Code", command: "claude-agent-acp", install: "", login: true, installed: true, version: "0.100.0", standing: { standing: "update", offer: "0.107.0" } }] };
   const HOME = (agents: unknown[]) => ({ ...NO_STEPS, "/status": ok({ status: "ready", gateways: [], providers: [], uptimeMs: 1000, orchestrator: "nouva", agents }), "/approvals": ok({ pending: [] }), "/missions": ok({ missions: [] }), "/knowledge": ok({ collections: [] }), "/external-clis": ok(CLIS) });
   const ME = WIRE["/auth/me"] as { user: Record<string, unknown> } & Record<string, unknown>;
   const NIX = agent("nix", { external: { cli: "claude-code", profile: "rina" } });

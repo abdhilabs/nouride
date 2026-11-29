@@ -1,7 +1,10 @@
 /**
- * Where a coding CLI's version stands against the versions this Nouride was tested with (0.8.24, `CliRow.tested`) and the
- * newest its package has published: one decision, which `nouride agents scan`, `nouride doctor` and the dashboard read,
- * so the three say the same.
+ * Where a coding CLI's version stands against the oldest this Nouride supports (0.8.24, `CliRow.tested`) and the newest
+ * its package has published: one decision, which `nouride agents scan`, `nouride doctor` and the dashboard read, so the
+ * three say the same.
+ *
+ * A version past the newest one tried here is up to date like any other: it was once called "newer than tested", a
+ * warning on every install that had just taken the newest out, about nothing its person could act on.
  *
  * Not a semver library: a CLI package's versions are `x.y.z`, a pre-release after a `-` sorting below its release. A
  * version of any other shape is no verdict, and nothing is said of it.
@@ -9,19 +12,17 @@
 
 import type { CliRow } from "./clis/row.ts";
 
-/** Older than this Nouride supports; a newer version is out; up to date; newer than it was tested with. */
-export type CliStanding = "older" | "update" | "current" | "newer";
+/** Older than this Nouride supports; a newer version is out; up to date. */
+export type CliStanding = "older" | "update" | "current";
 
 export interface CliVersionView {
   standing: CliStanding;
   /**
-   * What an update installs, where there is one: the newest version out, tested with this Nouride or not; where the
-   * registry was not reached, the newest version this Nouride was tested with, which is out already. A version past the
-   * tested ones was once kept back, and a new model in the CLI then reached a box only with a Nouride release.
+   * What an update installs, where there is one: the newest version out; where the registry was not reached, the
+   * newest version tried here, which is out already. A version past the ones tried was once kept back, and a new model
+   * in the CLI then reached a box only with a Nouride release.
    */
   offer?: string;
-  /** `offer` is past every version this Nouride was tested with: offered all the same, and said. */
-  offerUntested?: boolean;
   /** The CLI's own version that update brings, where the registry said and it is newer than the one installed. */
   brings?: string;
   /** The CLI's own newest version, where no connector out carries it yet: out, and not to be had by an update. */
@@ -73,10 +74,10 @@ export function cliStanding(version: string, tested: { lowest: string; highest: 
   const newer = out.version !== undefined && compareCliVersions(out.version, version) === 1 ? out.version : undefined;
   // Nothing said of what is out: the tested versions are out already, and the newest of them is offered.
   const offer = newer ?? (out.version === undefined && high === -1 ? tested.highest : undefined);
-  const offered = offer === undefined ? {} : { offer, ...(compareCliVersions(offer, tested.highest) === 1 ? { offerUntested: true } : {}) };
+  const offered = offer === undefined ? {} : { offer };
   const brings = newer !== undefined && out.carries !== undefined && (own === undefined || compareCliVersions(out.carries, own) === 1) ? { brings: out.carries } : {};
   // The CLI's own newest against what the newest connector carries: only where both were said.
   const ahead = out.own !== undefined && out.carries !== undefined && compareCliVersions(out.own, out.carries) === 1 ? { ahead: out.own } : {};
-  const standing: CliStanding = low === -1 ? "older" : offer !== undefined ? "update" : high === 1 ? "newer" : "current";
+  const standing: CliStanding = low === -1 ? "older" : offer !== undefined ? "update" : "current";
   return { standing, ...offered, ...brings, ...ahead };
 }

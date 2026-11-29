@@ -170,8 +170,8 @@ nouride acp [--agent <id>]        # an agent in Zed or another ACP editor; the e
 `agents scan` looks again each time, and prints each CLI by its own version (Claude Code 2.1.323) with the command
 Nouride starts and, under it, everything it runs on: Node, the ACP adapter, the CLI the adapter carries, and the
 adapter's other packages (0.8.38). Under each built-in CLI it says where its version stands against the newest out,
-which it asks the npm registry at most once a day, and the versions this Nouride was tested with; a newer version is
-offered whether or not it was tested, and says which. `nouride doctor` says the same. `agents update` with no version
+which it asks the npm registry at most once a day, and the oldest this Nouride supports; a newer version is offered
+as soon as it is out. `nouride doctor` says the same. `agents update` with no version
 installs the one on offer. `agents install`, `agents update` and `agents uninstall` are run by the server, as the
 buttons on **Models → Coding CLIs** have them run (0.8.50), and the command prints how it goes. `agents uninstall`
 removes a CLI Nouride installed, never one that is on the server some other way, and ends by naming the agents that

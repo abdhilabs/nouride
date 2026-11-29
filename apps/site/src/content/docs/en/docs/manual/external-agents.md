@@ -81,13 +81,12 @@ version, with the rest under Details, and `/status` in a chat says it too. The a
 from the files installed, so asked "which Claude Code are you on?" it does not guess from another copy on the box.
 
 Each built-in CLI also says where its version stands against the newest out, which Nouride asks the npm registry once
-a day, and against the versions this Nouride was tested with: up to date, a newer version out, newer than this Nouride
-was tested with (it runs, with a warning), or older than it supports. A newer version is offered as soon as it is out,
-tested with this Nouride or not; one that was not says so beside the offer, and it is yours to take or leave. Where a
-newer CLI is out that no adapter carries yet, the badge reads **newest you can get**, with nothing to press. **Home**
-tells an admin when a CLI an agent works in has an update out. Each week Nouride's own CI installs each CLI's newest
-version and checks its handshake with no sign-in; a version that passes that and a real turn is named tested in the next
-release.
+a day, and against the oldest this Nouride supports: up to date, a newer version out, or older than it supports. A
+newer version is offered as soon as it is out, and it is yours to take or leave. Since 0.8.50 nothing is said of
+whether a version was tested with this Nouride: the newest one read **newer than tested**, in yellow, on an install
+that had just taken it. Where a newer CLI is out that no adapter carries yet, the badge reads **newest you can get**,
+with nothing to press. **Home** tells an admin when a CLI an agent works in has an update out. Each week Nouride's own
+CI installs each CLI's newest version and checks its handshake with no sign-in.
 
 **Update to** the version, in the same two places, has the server update it for an admin (0.8.50), after one question:
 that CLI's agents stop for a minute or two. From a terminal it is `nouride agents update <cli>`. It waits until no turn

@@ -34,7 +34,7 @@ const on = (...names: string[]) => names.map((name) => ({ id: name.toLowerCase()
 const CLAUDE: CliAccountsView = {
   id: "claude-code", name: "Claude Code", maker: "Anthropic", installed: true, version: "0.113.0", package: "@agentclientprotocol/claude-agent-acp", install: "npm i -g", shared: true, canLogin: true, installs: true, uninstalls: true,
   parts: [{ kind: "cli", name: "Claude Code", version: "2.1.331" }, { kind: "connector", name: "@agentclientprotocol/claude-agent-acp", version: "0.113.0" }],
-  standing: { standing: "newer" },
+  standing: { standing: "current" },
   accounts: [{ name: "team", signedIn: true, agents: on("Nix", "Nox") }, { name: "spare", signedIn: false, agents: [] }],
 };
 const CODEX: CliAccountsView = { id: "codex", name: "Codex", maker: "OpenAI", installed: true, version: "2.5.0", package: "@agentclientprotocol/codex-acp", install: "npm i -g", shared: false, canLogin: true, installs: true, standing: { standing: "update", offer: "2.12.1" }, accounts: [{ name: "work", signedIn: true, agents: on("Kuro") }, { name: "home", signedIn: true, agents: [] }] };
@@ -138,7 +138,7 @@ describe("the list, one open at a time", () => {
 describe("what a closed row says at a glance", () => {
   test("its version or that it is not set up, its accounts, an update out, and the label of one not yet tried", async () => {
     const { host } = await mount([CLAUDE, CODEX, GROK]);
-    // Signed in or not is said for the accounts together; "newer than tested" is a thing to read inside, not to act on.
+    // Signed in or not is said for the accounts together; "up to date" is a thing to read inside, not to act on.
     expect(glance(host, "claude-code")).toEqual(["1 of 2 not signed in", "2.1.331"]);
     // No version of its own read: installed, never its connector's number, which is not the CLI's.
     expect(glance(host, "codex")).toEqual(["update out", "2 accounts signed in", "installed"]);
@@ -241,7 +241,7 @@ describe("the uninstall", () => {
     await eventually(() => button(inside(host, "claude-code"), "Uninstall") !== undefined, 3_000, "Uninstall");
     expect([CLAUDE, CODEX, GROK].map((cli) => button(inside(host, cli.id), "Uninstall") !== undefined)).toEqual([true, false, false]);
     const operator = await mount([CLAUDE], { role: "operator" });
-    await eventually(() => said(inside(operator.host, "claude-code")).includes("newer than tested"), 3_000, "the standing");
+    await eventually(() => said(inside(operator.host, "claude-code")).includes("up to date"), 3_000, "the standing");
     expect(button(inside(operator.host, "claude-code"), "Uninstall") === undefined).toBe(true);
   });
 

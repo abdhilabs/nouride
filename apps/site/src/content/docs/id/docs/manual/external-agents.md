@@ -86,13 +86,13 @@ menyebutnya. Agent-nya pun diberi tahu apa yang menjalankannya, dibaca dari berk
 "kamu pakai Claude Code versi berapa?" dia gak menebak dari salinan lain yang ada di box.
 
 Tiap CLI bawaan juga bilang posisi versinya dibanding versi terbaru yang sudah rilis, yang Nouride tanyakan ke registry
-npm sehari sekali, dan dibanding versi-versi yang sudah dites dengan Nouride ini: sudah terbaru, ada versi baru, lebih
-baru dari yang pernah dites dengan Nouride ini (tetap jalan, dengan peringatan), atau lebih lama dari yang didukung.
-Versi baru ditawarkan begitu rilis, sudah dites dengan Nouride ini atau belum; yang belum dites bilang begitu di samping
-tawarannya, dan kamu yang memutuskan mau ambil atau tidak. Kalau ada CLI lebih baru yang belum dibawa adapter mana pun,
-badge-nya bertuliskan **newest you can get**, tanpa tombol apa pun. **Home** memberi tahu admin kalau CLI yang dipakai
-sebuah agent punya update. Tiap minggu CI Nouride sendiri meng-install versi terbaru tiap CLI dan mengecek handshake-nya
-tanpa login; versi yang lolos itu dan satu giliran sungguhan disebut sudah dites di rilis berikutnya.
+npm sehari sekali, dan dibanding versi paling lama yang didukung Nouride ini: sudah terbaru, ada versi baru, atau lebih
+lama dari yang didukung. Versi baru ditawarkan begitu rilis, dan kamu yang memutuskan mau ambil atau tidak. Sejak 0.8.50
+tidak ada lagi keterangan soal sudah dites atau belum: versi terbaru dulu bertuliskan **newer than tested**, berwarna
+kuning, di install yang baru saja memasangnya. Kalau ada CLI lebih baru yang belum dibawa adapter mana pun, badge-nya
+bertuliskan **newest you can get**, tanpa tombol apa pun. **Home** memberi tahu admin kalau CLI yang dipakai sebuah
+agent punya update. Tiap minggu CI Nouride sendiri meng-install versi terbaru tiap CLI dan mengecek handshake-nya tanpa
+login.
 
 **Update to** versinya, di dua tempat yang sama, membuat server meng-update-nya untuk admin (0.8.50), setelah satu
 pertanyaan: agent-agent CLI itu berhenti satu dua menit. Dari terminal perintahnya `nouride agents update <cli>`. Dia

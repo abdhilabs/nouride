@@ -40,8 +40,9 @@ export interface CliRow {
   package?: string;
   /**
    * The versions of `package` this release of Nouride was tried with, lowest and highest (0.8.24): below the lowest it is
-   * older than Nouride supports, above the highest newer than it was tested with (`versions.ts`). Each is a version that
-   * ran Nouride's turns, named where it ran; a version is added here only after that.
+   * older than Nouride supports; the highest is what an update installs where the registry cannot be read
+   * (`versions.ts`). A version above it is up to date like any other. Each is a version that ran Nouride's turns, named
+   * where it ran.
    */
   tested?: { lowest: string; highest: string };
   /**

@@ -188,7 +188,7 @@ describe("an update, as a job", () => {
   });
 
   test("at the version already, or with nothing newer on offer: nothing installed, a hold a cut-off run left let go, nothing audited", async () => {
-    const b = box([{ ...CLAUDE_SCAN, version: "0.107.0", standing: { standing: "newer" } }]);
+    const b = box([{ ...CLAUDE_SCAN, version: "0.107.0", standing: { standing: "current" } }]);
     const jobs = new CliJobs(b.host, b.clock);
     expect(await jobs.update("claude-code", undefined, "admin:mira", AGENTS)).toMatchObject({ phase: "done", changed: false, to: "0.107.0" });
     expect(b.order).toEqual(["scan", "release claude-code"]);

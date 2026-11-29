@@ -161,7 +161,7 @@ describe("an update", () => {
 
   test("a failed check says why in plain words and offers the way back, which sends the version before", async () => {
     const failed = job({ cli: "claude-code", action: "update", phase: "failed", to: "0.100.0", plain: "Claude Code 0.100.0 does not work with this Nouride, so its agents cannot answer. Go back to 0.95.0.", problem: "it no longer offers steering", wayBack: "0.95.0" });
-    const { host, daemon } = await mount([{ ...CLAUDE, version: "0.100.0", standing: { standing: "newer" } }], { jobs: { "claude-code": [failed] }, started: job({ cli: "claude-code", action: "update", phase: "waiting", to: "0.95.0" }) });
+    const { host, daemon } = await mount([{ ...CLAUDE, version: "0.100.0", standing: { standing: "current" } }], { jobs: { "claude-code": [failed] }, started: job({ cli: "claude-code", action: "update", phase: "waiting", to: "0.95.0" }) });
     await eventually(() => button(host, "Go back to 0.95.0") !== undefined, 3_000, "the way back");
     expect(plain(host)).toContain("does not work with this Nouride, so its agents cannot answer.");
     expect(plain(host)).not.toContain("steering");
@@ -178,7 +178,7 @@ describe("an update", () => {
   });
 
   test("a check that failed before the page opened offers the way back from the card too", async () => {
-    const { host } = await mount([{ ...CLAUDE, version: "0.100.0", standing: { standing: "newer" }, wayBack: "0.95.0" }]);
+    const { host } = await mount([{ ...CLAUDE, version: "0.100.0", standing: { standing: "current" }, wayBack: "0.95.0" }]);
     await eventually(() => button(host, "Go back to 0.95.0") !== undefined, 3_000, "the way back");
     expect(buttons(host).some((words) => words.startsWith("Update to"))).toBe(false);
   });

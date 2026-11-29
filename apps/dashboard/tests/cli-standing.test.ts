@@ -1,7 +1,7 @@
 /**
  * Where each coding CLI stands, in plain words (0.8.24, v0.8.24 item 2): on the Models page and the Brain tab of an agent
- * that works in it — up to date; a newer version is out; newer than this Nouride was tested with (it runs, with a
- * warning); older than it supports. Each state's words, and an update on offer for the two that have one; the version
+ * that works in it — up to date; a newer version is out; older than it supports. A version past the newest tried
+ * here is up to date like any other. Each state's words, and an update on offer for the two that have one; the version
  * numbers under Details, since the one Nouride reads is not the number the CLI itself shows.
  */
 
@@ -39,11 +39,10 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const STATES: [CliVersionView, string, string, boolean][] = [
   [{ standing: "current" }, "up to date", "This is the newest Claude Code.", false],
   [{ standing: "update", offer: "0.100.0" }, "update out", "A newer version of Claude Code is out.", true],
-  // Past every version this Nouride was tested with: offered all the same, and said. It was once kept back.
-  [{ standing: "update", offer: "0.107.0", offerUntested: true }, "update out", "A newer version of Claude Code is out. It was not tested with this Nouride yet.", true],
+  // Past every version this Nouride was tried with: offered like any other. It was once kept back.
+  [{ standing: "update", offer: "0.107.0" }, "update out", "A newer version of Claude Code is out.", true],
   // What the update brings, by the CLI's own version where the server read it.
-  [{ standing: "update", offer: "0.107.0", offerUntested: true, brings: "2.1.323" }, "update out", "Claude Code 2.1.323 is out. It was not tested with this Nouride yet.", true],
-  [{ standing: "newer" }, "newer than tested", "This Claude Code is newer than this Nouride was tested with. It runs, but it was not tried with it.", false],
+  [{ standing: "update", offer: "0.107.0", brings: "2.1.323" }, "update out", "Claude Code 2.1.323 is out.", true],
   [{ standing: "older", offer: "0.100.0" }, "too old", "This Claude Code is older than this Nouride supports. Update it.", true],
   // A newer CLI out that nothing carries yet: not "up to date", and nothing to press.
   [{ standing: "current", ahead: "2.1.325" }, "newest you can get", "Claude Code 2.1.325 is out, but it cannot be installed here yet. There is nothing to update.", false],
@@ -53,7 +52,6 @@ describe("each standing's words", () => {
   test("a badge, a sentence, and an update on offer where there is one", () => {
     for (const [view, badge, says, update] of STATES) expect(standingWords("Claude Code", view)).toMatchObject({ badge, says, update });
     expect(standingWords("Codex", { standing: "older" }).tone).toBe("warning");
-    expect(standingWords("Codex", { standing: "newer" }).tone).toBe("warning");
     expect(standingWords("Codex", { standing: "current" }).tone).toBe("success");
     // Up to date is green only when nothing newer is out at all.
     expect(standingWords("Codex", { standing: "current", ahead: "0.166.0" }).tone).toBe("info");
@@ -96,19 +94,20 @@ describe("the Models page", () => {
   }
 
   test("each CLI says where it stands in words, its numbers under Details", async () => {
-    const { host } = await mount([card("a", "0.100.0", { standing: "update", offer: "0.101.0", offerUntested: true }), card("b", "0.97.0", { standing: "update", offer: "0.100.0" }), card("c", "0.102.0", { standing: "newer" }), card("d", "0.90.0", { standing: "older", offer: "0.100.0" })]);
+    const { host } = await mount([card("a", "0.100.0", { standing: "update", offer: "0.101.0" }), card("b", "0.97.0", { standing: "update", offer: "0.100.0" }), card("c", "0.102.0", { standing: "current" }), card("d", "0.90.0", { standing: "older", offer: "0.100.0" })]);
     // The badge and the sentence: the update's button below them comes once the orchestrator's name is known.
     const shown = [...host.querySelectorAll("[data-standing] > p")].map((element) => plainText(element).replace(/\s+/g, " ").trim());
     expect(shown).toEqual([
-      "update out A newer version of Claude Code is out. It was not tested with this Nouride yet.",
       "update out A newer version of Claude Code is out.",
-      "newer than tested This Claude Code is newer than this Nouride was tested with. It runs, but it was not tried with it.",
+      "update out A newer version of Claude Code is out.",
+      // Past the newest tried here: up to date, with no yellow badge that said "newer than tested".
+      "up to date This is the newest Claude Code.",
       "too old This Claude Code is older than this Nouride supports. Update it.",
     ]);
     // The numbers are for whoever runs the server: the one Nouride reads is not the one the CLI shows.
     const details = host.querySelector('[data-standing="older"] details')?.textContent ?? "";
     expect(details).toContain("@agentclientprotocol/claude-agent-acp 0.90.0 · an update installs 0.100.0");
-    expect(host.querySelector('[data-standing="update"] details')?.textContent).toContain("an update installs 0.101.0, not tested with this Nouride yet");
+    expect(host.querySelector('[data-standing="update"] details')?.textContent).toContain("an update installs 0.101.0");
     expect(plainText(host)).not.toContain("0.90.0");
   });
 
@@ -120,12 +119,13 @@ describe("the Models page", () => {
     expect([...host.querySelectorAll("button")].some((button) => button.textContent?.includes("Ask Nouva to"))).toBe(false);
   });
 
-  test("a version past the ones this Nouride was tested with is offered all the same: the button names the CLI's own version", async () => {
+  test("a version past the ones tried here is offered as any other, with no word on testing: the button names the CLI's own version", async () => {
     // "Up to date" and no button, while a Claude Code with a newer model was out: the update was kept back for a release.
-    const { host } = await mount([card("claude-code", "0.100.0", { standing: "update", offer: "0.107.0", offerUntested: true, brings: "2.1.323" })]);
+    const { host } = await mount([card("claude-code", "0.100.0", { standing: "update", offer: "0.107.0", brings: "2.1.323" })]);
     const updates = () => [...host.querySelectorAll("button")].filter((button) => button.textContent?.trim().startsWith("Update to"));
     await eventually(() => updates().length > 0, 3_000, "the update's button");
-    expect(plainText(host)).toContain("It was not tested with this Nouride yet.");
+    expect(plainText(host)).toContain("Claude Code 2.1.323 is out.");
+    expect(plainText(host)).not.toContain("tested");
     expect(updates()[0]!.textContent?.trim()).toBe("Update to 2.1.323");
   });
 
@@ -137,13 +137,13 @@ describe("the Models page", () => {
       { kind: "runtime", name: "Node.js", version: "24.15.0", needs: ">=22", tooOld: false },
       { kind: "dependency", name: "zod", package: "zod", version: "4.6.7" },
     ] as const;
-    const { host } = await mount([{ ...card("claude-code", "0.107.0", { standing: "newer" }), parts: [...parts] }, card("codex", "2.5.0", { standing: "current" })]);
+    const { host } = await mount([{ ...card("claude-code", "0.107.0", { standing: "current" }), parts: [...parts] }, card("codex", "2.5.0", { standing: "current" })]);
     const badges = [...host.querySelectorAll("[data-cli-own]")].map((badge) => `${badge.getAttribute("data-cli-own")}: ${badge.textContent}`);
     // One whose parts were not read keeps the word it had.
     expect(badges).toEqual(["version: Claude Code 2.1.323", "installed: installed"]);
     expect(plainText(host)).toContain("Runs in claude-agent-acp 0.107.0, on Node.js 24.15.0.");
     expect(plainText(host)).not.toContain("zod");
-    expect(host.querySelector('[data-standing="newer"] details')?.textContent).toContain("with zod 4.6.7");
+    expect(host.querySelector('[data-standing="current"] details')?.textContent).toContain("with zod 4.6.7");
   });
 
   test("an account at its limit says so in words, and an agent that moved off it says where it is now", async () => {
@@ -194,7 +194,7 @@ describe("the Brain tab of an agent that works in it", () => {
 
   test("after a failed check its plain words say so, and the version before is a button that puts it back", async () => {
     const failed = { ...CLI, unavailable: "Codex 2.6.0 did not pass Nouride's check: it no longer offers steering. Go back to 2.5.0 (`nouride agents update codex 2.5.0`), or update Nouride", plain: "Its coding CLI was updated to a version that does not work with this Nouride. The version before can be put back.", wayBack: "2.5.0" };
-    const host = await brainTab(failed, { id: "codex", name: "Codex", command: "codex-acp", installed: true, version: "2.6.0", install: "npm i -g", login: true, standing: { standing: "newer" } });
+    const host = await brainTab(failed, { id: "codex", name: "Codex", command: "codex-acp", installed: true, version: "2.6.0", install: "npm i -g", login: true, standing: { standing: "current" } });
     const backs = () => [...host.querySelectorAll("button")].filter((button) => button.textContent?.trim() === "Go back to 2.5.0");
     await eventually(() => backs().length > 0, 3_000, "the way back");
     expect(backs()).toHaveLength(1);

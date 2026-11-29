@@ -175,8 +175,7 @@ nouride acp [--agent <id>]        # agent di Zed atau editor ACP lain; editor ya
 perintah yang dijalankan Nouride dan, di bawahnya, semua yang dipakainya untuk jalan: Node, adapter ACP-nya, CLI yang
 dibawa adapter itu, dan paket-paket lain milik adapter (0.8.38). Di bawah tiap CLI bawaan dia bilang posisi versinya
 dibanding versi terbaru yang sudah rilis, yang dia tanyakan ke registry npm paling sering sehari sekali, dan dibanding
-versi-versi yang sudah dites dengan Nouride ini; versi baru ditawarkan baik sudah dites maupun belum, dan dia bilang
-yang mana. `nouride doctor` bilang hal yang sama. `agents update` tanpa versi meng-install yang ditawarkan. `agents install`,
+versi paling lama yang didukung Nouride ini; versi baru ditawarkan begitu rilis. `nouride doctor` bilang hal yang sama. `agents update` tanpa versi meng-install yang ditawarkan. `agents install`,
 `agents update` dan `agents uninstall` dijalankan oleh server, sama seperti tombol di **Models → Coding CLIs** (0.8.50),
 dan perintahnya mencetak jalannya. `agents uninstall` mencopot CLI yang di-install Nouride, bukan yang ada di server
 lewat cara lain, dan diakhiri dengan menyebut agent yang gak bisa menjawab sampai CLI itu di-install lagi. `agents login`
