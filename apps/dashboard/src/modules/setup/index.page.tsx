@@ -38,7 +38,11 @@ const PRESETS: Record<string, { label: string; baseUrl: string; hint: string }> 
  * in stands in for the provider (`CliWay`): kept here while the agent is made, and read back from an install that is
  * set up with no provider, which only an agent on a coding CLI makes so.
  */
-export function setupStep(state: Pick<SetupState, "hasProvider" | "hasAgent" | "complete"> | undefined, cli: ChosenCli | null): 1 | 2 | 3 {
+export function setupStep(state: Pick<SetupState, "hasProvider" | "hasAgent" | "complete"> | undefined, cli: ChosenCli | null, held = false): 1 | 2 | 3 {
+  // Held at the first step while the person is in the subscription step and has not gone on from it: Nougate turned on
+  // there has profiles whose key resolves at once, so the server says a provider is there before any account is
+  // signed in, and the wizard went on to the agent with no model to offer.
+  if (held && !state?.hasAgent) return 1;
   const onCli = cli !== null || (state?.hasAgent === true && state.complete && !state.hasProvider);
   if (!state?.hasProvider && !onCli) return 1;
   return state?.hasAgent ? 3 : 2;
@@ -47,7 +51,8 @@ export function setupStep(state: Pick<SetupState, "hasProvider" | "hasAgent" | "
 export default function SetupPage() {
   const { data: state } = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
   const [cli, setCli] = useState<ChosenCli | null>(null);
-  const step = setupStep(state, cli);
+  const [held, setHeld] = useState(false);
+  const step = setupStep(state, cli, held);
 
   return (
     <div className="relative min-h-dvh py-10 pt-[calc(2.5rem+env(safe-area-inset-top))] px-4 flex flex-col items-center justify-center selection:bg-primary/20 overflow-clip">
@@ -82,7 +87,7 @@ export default function SetupPage() {
           </div>
         </div>
 
-        {step === 1 ? <ProviderStep onCli={setCli} /> : step === 2 ? <AgentStep cli={cli} onBack={() => setCli(null)} /> : <MemoryStep />}
+        {step === 1 ? <ProviderStep onCli={(chosen) => { setHeld(false); setCli(chosen); }} onHold={setHeld} /> : step === 2 ? <AgentStep cli={cli} onBack={() => setCli(null)} /> : <MemoryStep />}
         {/* For a new install that is a move: the other machine's file, in place of every step here. */}
         {step === 1 ? <SetupImport /> : null}
       </div>
@@ -94,16 +99,18 @@ export default function SetupPage() {
  * An API key first, as it always was, and under it one other way in that needs none: a subscription the person already
  * pays for, through a coding CLI or, on a build carrying it, the LLM gateway (`SubscriptionStep.tsx`).
  */
-function ProviderStep({ onCli }: { onCli: (chosen: ChosenCli) => void }) {
+function ProviderStep({ onCli, onHold }: { onCli: (chosen: ChosenCli) => void; onHold: (held: boolean) => void }) {
   // Its own read of the same query, not a prop: this is cached by key, so it costs nothing, and
   // threading a field through one component to reach one button is how props start meaning nothing.
   const { data: state } = useQuery({ queryKey: ["setup"], queryFn: api.setupState });
   const [viaSubscription, setViaSubscription] = useState(false);
-  if (viaSubscription) return <SubscriptionStep state={state} onBack={() => setViaSubscription(false)} onReady={onCli} />;
-  return <KeyForm state={state} onUseSubscription={() => setViaSubscription(true)} />;
+  // The step is held from the moment the subscription's is opened until the person goes on: with an account signed
+  // in to Nougate, a coding app signed in, or a key saved on the form they came back to.
+  if (viaSubscription) return <SubscriptionStep state={state} onBack={() => setViaSubscription(false)} onReady={onCli} onConnected={() => onHold(false)} />;
+  return <KeyForm state={state} onSaved={() => onHold(false)} onUseSubscription={() => { onHold(true); setViaSubscription(true); }} />;
 }
 
-function KeyForm({ state, onUseSubscription }: { state: SetupState | undefined; onUseSubscription: () => void }) {
+function KeyForm({ state, onSaved, onUseSubscription }: { state: SetupState | undefined; onSaved: () => void; onUseSubscription: () => void }) {
   const draft = useProviderDraft({ name: "openai", kind: "openai", baseUrl: PRESETS.openai?.baseUrl ?? "" });
   const { kind, name, setName, baseUrl, setBaseUrl } = draft;
   const [apiKey, setApiKey] = useState("");
@@ -133,6 +140,7 @@ function KeyForm({ state, onUseSubscription }: { state: SetupState | undefined; 
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["setup"] });
+      onSaved();
     },
   });
 

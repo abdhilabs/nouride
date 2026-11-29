@@ -63,7 +63,8 @@ export function SubscriptionOffer({ state, onUse }: { state: SetupState | undefi
   );
 }
 
-export function SubscriptionStep({ state, onBack, onReady }: { state: SetupState | undefined; onBack: () => void; onReady: (chosen: ChosenCli) => void }) {
+/** `onConnected`: Nougate's way went on, an account signed in and the daemon pointed at it. */
+export function SubscriptionStep({ state, onBack, onReady, onConnected }: { state: SetupState | undefined; onBack: () => void; onReady: (chosen: ChosenCli) => void; onConnected: () => void }) {
   const { offered, ways } = useWays(state);
   const gateway = gatewayOffer(state);
   const [picked, setPicked] = useState<SubscriptionWay | null>(null);
@@ -108,7 +109,7 @@ export function SubscriptionStep({ state, onBack, onReady }: { state: SetupState
         </div>
       ) : null}
 
-      {way === "cli" ? <CliWay onReady={onReady} /> : way === "gateway" && gateway ? <GatewayWay mount={gateway.mount} on={gateway.on} /> : null}
+      {way === "cli" ? <CliWay onReady={onReady} /> : way === "gateway" && gateway ? <GatewayWay mount={gateway.mount} on={gateway.on} onConnected={onConnected} /> : null}
     </div>
   );
 }

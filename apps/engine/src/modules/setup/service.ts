@@ -207,10 +207,16 @@ export class SetupService {
     // "Configured" means a profile whose credential actually resolves. A profile with a missing key is
     // the state a half-finished setup leaves behind, and treating it as done sends the operator to a
     // chat window that fails on the first message.
-    const hasProvider = this.deps.providers.available().some((p) => p.hasCredential);
     // Any agent there is, asleep or switched off: the wizard is for an install with none. Counted as only those taking
     // work, an install whose agents were all put to sleep for the night sent every page of the dashboard to setup.
     const hasAgent = this.deps.registry.all().length > 0;
+    // The gateway this daemon hosts, running with no account signed in, is not a provider yet: a new install is given
+    // its profiles at its first start and their key resolves the moment it runs, so the wizard, told a provider was
+    // there, went on to the agent with no sign-in and no model to offer, and did again at each reload. Only while
+    // there is no agent: an install that has one is set up, whatever its gateway's accounts are doing today.
+    const gateway = hasAgent ? null : (this.deps.bundledGateway?.() ?? null);
+    const emptyGateway = gateway !== null && gateway.connectedModels().length === 0 ? gateway.url : null;
+    const hasProvider = this.deps.providers.available().some((p) => p.hasCredential && !(emptyGateway !== null && p.baseUrl.startsWith(emptyGateway)));
     // An agent a coding CLI answers needs no provider: an install with one and no key is set up, where it was sent
     // back to the first step for good.
     const onCli = this.deps.registry.all().some((agent) => agent.config.external !== undefined);

@@ -46,6 +46,13 @@ describe("which step the setup is at", () => {
     expect([at(false, false, false), at(true, false, false), at(true, true, true), setupStep(undefined, null)]).toEqual([1, 2, 3, 1]);
   });
 
+  test("held at the provider while the subscription step is open, though the server says a provider is there: Nougate turned on, no account in yet", () => {
+    expect(setupStep({ hasProvider: true, hasAgent: false, complete: false }, null, true)).toBe(1);
+    expect(setupStep({ hasProvider: true, hasAgent: false, complete: false }, null, false)).toBe(2);
+    // Never past an agent that is there: the hold is the provider step's alone.
+    expect(setupStep({ hasProvider: true, hasAgent: true, complete: true }, null, true)).toBe(3);
+  });
+
   test("a coding CLI chosen stands in for the provider; an install set up on one alone is at memory, and one whose provider lost its key is back at the first", () => {
     expect([at(false, false, false, true), at(false, true, true, true), at(false, true, true), at(false, true, false)]).toEqual([2, 3, 3, 1]);
   });

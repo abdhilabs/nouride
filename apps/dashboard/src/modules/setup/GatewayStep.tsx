@@ -16,8 +16,8 @@ import { gatewayApi } from "./gateway-api";
 import { ErrorNote } from "@/commons/components/ui/ui";
 
 /** `on`: the gateway runs and serves its sign-in under `mount`; off, it is turned on here first. */
-export function GatewayWay({ mount, on }: { mount: string; on: boolean }) {
-  return on ? <SignIn mount={mount} /> : <TurnOn />;
+export function GatewayWay({ mount, on, onConnected }: { mount: string; on: boolean; onConnected: () => void }) {
+  return on ? <SignIn mount={mount} onConnected={onConnected} /> : <TurnOn />;
 }
 
 function TurnOn() {
@@ -36,7 +36,7 @@ function TurnOn() {
   );
 }
 
-function SignIn({ mount }: { mount: string }) {
+function SignIn({ mount, onConnected }: { mount: string; onConnected: () => void }) {
   const queryClient = useQueryClient();
   // The same key `ConnectAccounts` reads, so a finished sign-in there enables Continue here.
   const providers = useQuery({ queryKey: ["llm-gateway", "providers"], queryFn: gatewayApi(mount).providers });
@@ -49,6 +49,8 @@ function SignIn({ mount }: { mount: string }) {
       // The agent step's picker, filled with what the signed-in accounts can serve.
       queryClient.setQueryData(["models"], result.models);
       await queryClient.invalidateQueries({ queryKey: ["setup"] });
+      // Only now does the wizard go on: turned on, the gateway's profiles read as a provider before any account was in.
+      onConnected();
     },
   });
 

@@ -91,6 +91,41 @@ describe("Use Nougate LLM Gateway", () => {
     expect(await setup.useBundledGateway({ actor: "owner" })).toEqual({ ok: true, models: ["codex:gpt-5.1"] });
   });
 
+  test("turned on with no account signed in, its profiles are no provider yet: the wizard stays at the sign-in, at a reload too", async () => {
+    // A new install has the two profiles from its first start, and their key resolves the moment the gateway runs.
+    const models: string[] = [];
+    const fake = fakeGateway(models);
+    const { setup, secrets, config } = await service(fake.gateway);
+    await secrets.set("nougate_local_key", "sk-nou-minted-0");
+    config.providers["nougate-openai"] = { kind: "openai", baseUrl: "http://127.0.0.1:18256/openai/v1", apiKeySecret: "nougate_local_key" };
+    expect(setup.state()).toMatchObject({ hasProvider: false, hasAgent: false, complete: false });
+    // An account in: a provider.
+    models.push("codex:gpt-5.1");
+    expect(setup.state().hasProvider).toBe(true);
+    // Another provider beside it counts whatever the gateway holds.
+    models.length = 0;
+    await secrets.set("own_key", "sk-own");
+    config.providers.openai = { kind: "openai", baseUrl: "https://api.openai.com/v1", apiKeySecret: "own_key" };
+    expect(setup.state().hasProvider).toBe(true);
+  });
+
+  test("an install that has an agent is set up, whatever its gateway's accounts: a day with none signed in sends nobody back to setup", async () => {
+    const fake = fakeGateway([]);
+    mkdirSync(join(agentsDir, "nouva"), { recursive: true });
+    writeFileSync(join(agentsDir, "nouva", "IDENTITY.md"), "# IDENTITY\n- Name: Nouva\n");
+    writeFileSync(join(agentsDir, "nouva", "config.toml"), '[llm]\nprovider = "nougate-openai"\nmodel = "codex:gpt-5.1"\n');
+    const config = structuredClone(DEFAULT_CONFIG);
+    config.daemon.dataDir = dataDir;
+    config.daemon.agentsDir = agentsDir;
+    config.providers = { "nougate-openai": { kind: "openai", baseUrl: "http://127.0.0.1:18256/openai/v1", apiKeySecret: "nougate_local_key" } } as never;
+    const secrets = await SecretStore.open(dataDir, {});
+    await secrets.set("nougate_local_key", "sk-nou-minted-0");
+    const providers = new ProviderRegistry(config.providers, secrets);
+    const registry = await AgentRegistry.create({ agentsDir, llmDefaults: config.llm.defaults, knownProviders: () => providers.names() });
+    const setup = new SetupService({ config, configPath, dataDir, agentsDir, secrets, providers, registry, userCount: () => 1, fetchImpl: noNetwork, bundledGateway: () => fake.gateway });
+    expect(setup.state()).toMatchObject({ hasProvider: true, hasAgent: true, complete: true });
+  });
+
   test("refused until an account is signed in, and nothing is written", async () => {
     // Saving now would offer the agent step models no account can serve.
     const fake = fakeGateway([]);
