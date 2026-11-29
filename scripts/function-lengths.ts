@@ -60,7 +60,7 @@ export const LONG_FUNCTIONS: Record<string, Record<string, Budget>> = {
   "apps/engine/src/modules/tools/builtins/attachment.ts": { createAttachmentReadTool: { lines: 175, why: "the `attachment_read` tool: its schema and its run over each kind of file it reads, one closure over its deps" } },
   "apps/engine/tests/missions/harness.ts": { missionsHarness: { lines: 160, why: "the missions' whole service on stand-ins, one for each port it takes, so a test reads what every one was asked: what an end hands to skill learning, and each brief sent to a chat or held" } },
   "apps/engine/src/modules/tools/builtins/exec.ts": { createExecTool: { lines: 252, why: "the exec tool's gate and run: each check made in its order, and rechecked in `execute` in the same order; two lines hand over what a command left running" } },
-  "apps/engine/src/modules/tools/builtins/harness.ts": { createAgentCreateTool: { lines: 168, why: "`agent_create`: its schema, the checks that refuse an existing or a broken pack, and the new pack written whole" } },
+  "apps/engine/src/modules/tools/builtins/harness.ts": { createAgentCreateTool: { lines: 169, why: "`agent_create`: its schema, the checks that refuse an existing or a broken pack, one line for an agent on a coding CLI with no model, and the new pack written whole" } },
   "apps/engine/src/modules/tools/builtins/sessions.ts": { createSessionTool: { lines: 191, why: "the `session` tool: its schema and each action's run over the sessions it holds and what their output may show" } },
   "apps/engine/src/modules/web/control/routes/agents.ts": { registerAgentRoutes: { lines: 284, why: ROUTES("agents'") } },
   "apps/engine/src/modules/web/control/routes/auth.ts": { registerAuthRoutes: { lines: 169, why: ROUTES("sign-in") } },

@@ -109,6 +109,28 @@ describe("Use Nougate LLM Gateway", () => {
     expect(setup.state().hasProvider).toBe(true);
   });
 
+  test("an agent on a coding CLI is made with no model asked of it, whatever the install's providers and its gateway are doing", async () => {
+    // A new install with the gateway on and no account in it: its key resolves, so the install read as one that had a
+    // provider to name a model on, and the agent step of the setup, on Codex with no model, was refused.
+    const models: string[] = [];
+    const fake = fakeGateway(models);
+    const { setup, secrets, config } = await service(fake.gateway);
+    await secrets.set("nougate_local_key", "sk-nou-minted-0");
+    config.providers["nougate-openai"] = { kind: "openai", baseUrl: "http://127.0.0.1:18256/openai/v1", apiKeySecret: "nougate_local_key" };
+    const made = await setup.createAgent({ id: "nourider", displayName: "Nourider", systemPrompt: "", model: "", actor: "admin", external: { cli: "codex", profile: "default" } });
+    expect(made).toEqual({ ok: true, id: "nourider", provider: "" });
+    const pack = (await readTextFileIfExists(join(agentsDir, "nourider", "config.toml"))) ?? "";
+    expect(pack).toContain('cli = "codex"');
+    expect(pack).not.toContain("[llm]");
+    // The same with an account in the gateway, and with a provider of the person's own beside it: no model is asked.
+    models.push("codex:gpt-5.1");
+    await secrets.set("own_key", "sk-own");
+    config.providers.openai = { kind: "openai", baseUrl: "https://api.openai.com/v1", apiKeySecret: "own_key" };
+    expect(await setup.createAgent({ id: "second", displayName: "Second", systemPrompt: "", model: "", actor: "admin", external: { cli: "codex" } })).toEqual({ ok: true, id: "second", provider: "" });
+    // An agent on a model is still asked for one.
+    expect(await setup.createAgent({ id: "third", displayName: "Third", systemPrompt: "", model: "", actor: "admin" })).toEqual({ ok: false, error: "A model is required." });
+  });
+
   test("an install that has an agent is set up, whatever its gateway's accounts: a day with none signed in sends nobody back to setup", async () => {
     const fake = fakeGateway([]);
     mkdirSync(join(agentsDir, "nouva"), { recursive: true });

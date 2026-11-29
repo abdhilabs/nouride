@@ -472,10 +472,13 @@ export class SetupService {
     const orchestrator = this.deps.config.daemon.orchestrator ? this.deps.registry.get(this.deps.config.daemon.orchestrator) : undefined;
     const fallback = input.external && !input.model.trim() ? externalAgentLlm(this.deps.config.llm.defaults, orchestrator?.config.llm) : null;
     const model = input.model.trim() || (fallback?.model ?? "");
-    // An agent a coding CLI answers is made with no model of Nouride's where the install has none to give it: a person
-    // with a subscription and no API key. Its pack then names none, and what would need one says so where it is asked.
-    const cliAlone = input.external !== undefined && !model && !input.provider?.trim() && !this.usableProfile();
-    if (!model && !cliAlone) return { ok: false, error: input.external ? "A model is required: the install has no default model, and its orchestrator none, for Nouride's own work for it." : "A model is required." };
+    // An agent a coding CLI answers is made with no model of Nouride's where none was given and the install has none to
+    // give it: its pack then names none, and what would need one says so where it is asked. Whatever providers the
+    // install has, and whatever its gateway is doing: it was held to name a model wherever a provider's key resolved,
+    // and on a new install the hosted gateway's does from its first start, with no account in it. The setup then
+    // answered that the agent was not made, to a person who had picked a coding app and signed it in.
+    const cliAlone = input.external !== undefined && !model;
+    if (!model && !cliAlone) return { ok: false, error: "A model is required." };
 
     const withoutShell = input.allowExec === false ? SHELL_TOOLS : new Set<string>();
     // Checked before anything is written: a headline too long is a form to correct, not a pack half made.

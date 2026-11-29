@@ -204,8 +204,12 @@ export function createAgentCreateTool(options: HarnessToolOptions): Tool {
       const fallback = external && !named && !providerName ? externalAgentLlm(defaults, options.llm.orchestrator()) : null;
       const llmProvider = providerName || fallback?.provider;
       const llmModel = named ?? fallback?.model;
-      if (!llmModel && !defaults.model.trim()) return fail("This install has no default model: give `model`, with its `provider`. `nouride provider` lists the profiles.");
-      if (!llmProvider && !defaults.provider.trim()) return fail(`This install has no default provider: give \`provider\` with \`model\`; the providers are ${options.providers().map((p) => p.name).join(", ")}.`);
+      // One a coding CLI answers, with no model named and none to fall back on, is made with none, as the setup makes
+      // it (`SetupService.createAgent`): on an install that runs on a subscription alone, its orchestrator was told to
+      // give a model no provider there had.
+      const cliAlone = Boolean(external) && !llmModel && !defaults.model.trim();
+      if (!cliAlone && !llmModel && !defaults.model.trim()) return fail("This install has no default model: give `model`, with its `provider`. `nouride provider` lists the profiles.");
+      if (!cliAlone && !llmProvider && !defaults.provider.trim()) return fail(`This install has no default provider: give \`provider\` with \`model\`; the providers are ${options.providers().map((p) => p.name).join(", ")}.`);
       // A CLI that is not installed here could not answer it: said before anything is written, with how to install it.
       let cli: { name: string; experimental?: true } | undefined;
       if (external) {
@@ -251,7 +255,7 @@ export function createAgentCreateTool(options: HarnessToolOptions): Tool {
           ...(emoji ? [`emoji = ${JSON.stringify(emoji)}`] : []),
           `enabled = ${args.enable === true}`,
           "",
-          ...(llmProvider || llmModel
+          ...(!cliAlone && (llmProvider || llmModel)
             ? ["[llm]", ...(llmProvider ? [`provider = ${JSON.stringify(llmProvider)}`] : []), ...(llmModel ? [`model = ${JSON.stringify(llmModel)}`] : []), ""]
             : []),
           ...(tools ? ["[tools]", `enabled = ${JSON.stringify(tools)}`, ""] : []),

@@ -87,13 +87,14 @@ describe("an install with no model provider", () => {
     expect(setup.state().complete).toBe(true);
   });
 
-  test("where the install has a provider and no model to give, one on a coding CLI is asked for a model as before", async () => {
-    const { config, setup } = await service();
+  test("where the install has a provider and no model to give, one on a coding CLI is made all the same, with no model of Nouride's", async () => {
+    // It was refused: "A model is required: the install has no default model". A person who picked a coding app is not
+    // held to what a provider there has or has not.
+    const { config, registry, setup } = await service();
     config.llm.defaults.model = "";
-    expect(await setup.createAgent({ id: "coder", displayName: "Coder", systemPrompt: "", model: "", actor: "t", external: { cli: "claude-code" } })).toEqual({
-      ok: false,
-      error: "A model is required: the install has no default model, and its orchestrator none, for Nouride's own work for it.",
-    });
+    expect(await setup.createAgent({ id: "coder", displayName: "Coder", systemPrompt: "", model: "", actor: "t", external: { cli: "claude-code" } })).toEqual({ ok: true, id: "coder", provider: "" });
+    expect(registry.get("coder")?.config.external).toEqual({ cli: "claude-code" });
+    expect(registry.get("coder")?.config.llm.model ?? "").toBe("");
   });
 });
 
