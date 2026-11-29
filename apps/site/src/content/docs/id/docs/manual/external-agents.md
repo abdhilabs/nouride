@@ -377,7 +377,10 @@ Selama satu giliran jalan, dan hanya saat itu, CLI dipinjami tool Nouride lewat 
 dipinjamkan cuma yang diizinkan saklar tool agent-nya, dan tiap panggilan lewat gate, approval level, dan audit yang
 sama seperti panggilan model. Panggilan yang datang di antara giliran ditolak. Claude Code, Codex, dan Antigravity dipinjami tool ini (Antigravity
 sejak 0.8.50: ia menerimanya tanpa menyebutkannya saat mulai, dan sebelumnya agent di sana tidak punya satu pun);
-Cursor CLI dan Grok Build kalau saat mulai mereka bilang bisa menerimanya. Connector claude.ai milik Claude Code,
+Cursor CLI dan Grok Build kalau saat mulai mereka bilang bisa menerimanya. Coding app yang bertanya dulu sebelum
+memanggil tool (mode-nya di **Ask when risky**) dijawab oleh Nouride untuk tool-tool ini (0.8.50), karena tiap
+panggilan diputuskan gate Nouride sendiri saat sampai; kalau ditanyakan ke kamu juga, satu panggilan ditanya dua kali.
+Di **Ask for everything** pertanyaan itu tetap milikmu. Connector claude.ai milik Claude Code,
 yaitu tool Gmail, Drive, dan Docs yang ikut terbawa login claude.ai, dimatikan: tool itu menjangkau keluar gate.
 
 Yang bisa dilakukan CLI lewat tool itu, yang tidak bisa ia lakukan sendiri:
