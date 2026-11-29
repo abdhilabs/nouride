@@ -23,9 +23,17 @@ import { StickyBar } from "@/commons/components/ui/StickyBar";
 import { ModelTiersButton } from "./components/ModelTiers";
 import { OpenNougate, ProfileBadge } from "./components/ProviderState";
 import { CodingClis } from "./components/CodingClis";
+import { SharedPlan } from "@/commons/components/agents/SharedPlan";
 import { ListLoading } from "@/commons/components/ui/Spinner";
 import { PAGE_ASKS } from "@/commons/components/agents/page-asks";
 import { KeyHints } from "@/commons/components/providers/KeyHints";
+
+/**
+ * What an install with no model provider is told, where its agents answer through a coding CLI: what runs through
+ * the CLI as well, and the two things that wait for a provider (`reflection`, and the answer when a CLI cannot).
+ */
+const ON_SUBSCRIPTION =
+  "Your agents answer through their coding app, signed in with your own account, and what they remember is filed through it each night. Two things wait for a model provider: an agent learning a new skill by itself, and another model answering when the coding app cannot.";
 
 const KINDS = [
   { id: "anthropic", label: "Anthropic", baseUrl: "https://api.anthropic.com/v1" },
@@ -50,6 +58,7 @@ export default function ModelsPage({ tab, cli, onWhere }: { tab?: "clis" | undef
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["providers"] });
   const list = providers.data?.providers ?? [];
+  const onSubscription = (status.data?.agents ?? []).some((agent) => agent.external !== undefined);
   // By wire format: the one thing that decides which models and features a profile can carry.
   const [wire, setWire] = useState<"all" | "openai" | "anthropic">("all");
   const shown = list.filter((profile) => wire === "all" || profile.kind === wire);
@@ -108,7 +117,8 @@ export default function ModelsPage({ tab, cli, onWhere }: { tab?: "clis" | undef
       </StickyBar>
 
       {source === "clis" ? (
-        <div>
+        <div className="space-y-4">
+          <SharedPlan />
           <CodingClis open={cli} onOpen={(open) => onWhere?.(open ? { tab: "clis", cli: open } : { tab: "clis" })} />
         </div>
       ) : null}
@@ -127,7 +137,8 @@ export default function ModelsPage({ tab, cli, onWhere }: { tab?: "clis" | undef
         <ListLoading />
       ) : list.length === 0 ? (
         <Card>
-          <EmptyState pose="ready" title="No providers yet" />
+          {/* An install on a subscription alone has none by choice: what that means is said, not "yet". */}
+          {onSubscription ? <EmptyState pose="ready" title="Running on your subscription" description={ON_SUBSCRIPTION} /> : <EmptyState pose="ready" title="No providers yet" />}
         </Card>
       ) : (
         <>

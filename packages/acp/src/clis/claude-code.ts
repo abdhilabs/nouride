@@ -68,6 +68,7 @@ export const claudeCode: CliRow = {
   id: "claude-code",
   name: "Claude Code",
   maker: "Anthropic",
+  terms: "https://www.anthropic.com/legal/consumer-terms",
   command: "claude-agent-acp",
   args: [],
   install: "npm i -g @agentclientprotocol/claude-agent-acp (Node 22 or later; it carries Claude Code itself)",

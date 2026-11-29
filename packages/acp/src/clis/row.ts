@@ -86,6 +86,11 @@ export interface CliRow {
   /** Who makes it, said beside its name where CLIs are listed: "Anthropic: Claude Code". */
   maker?: string;
   /**
+   * Its maker's terms for the account it signs in with, a page of the maker's own: linked where the dashboard says that
+   * one person's subscription answers everyone who reaches an orchestrator on it. Absent: no link is offered.
+   */
+  terms?: string;
+  /**
    * Where it reads its own skills, whatever folder it works in, in its profile folder (`<dir>/<name>/SKILL.md`): the
    * agent's Nouride skills are copied there. Not a project's skills folder: the agent's folder is its HOME, and Claude
    * Code reads no project skills where it works in HOME (its own log, on the box: `project=[]`). Absent: they do not

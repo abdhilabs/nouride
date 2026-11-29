@@ -273,6 +273,10 @@ describe("coding-CLI accounts", () => {
       // Named only in an agent's list: an account of the CLI all the same, here not signed in.
       { name: "work", signedIn: false, agents: [] },
     ]);
+    // Its maker's terms are said where its row names the page, and not where it names none.
+    expect(view!.terms).toBeUndefined();
+    const [termed] = await accounts.list([{ ...row, terms: "https://maker.example/terms" }], [], [nox], async () => []);
+    expect(termed!.terms).toBe("https://maker.example/terms");
     // With nothing that says: as it was listed before.
     const [plain] = await accounts.list([row], [], [nox], async () => [{ name: "rina", inUse: true, signedIn: true, reason: null }]);
     expect(plain!.accounts).toEqual([{ name: "rina", signedIn: true, agents: [{ id: "nox", name: "Nox", signedIn: true }] }, { name: "spare", signedIn: true, agents: [] }]);

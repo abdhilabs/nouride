@@ -27,6 +27,7 @@ export const codex: CliRow = {
   id: "codex",
   name: "Codex",
   maker: "OpenAI",
+  terms: "https://openai.com/policies/terms-of-use/",
   command: "codex-acp",
   args: [],
   install: "npm i -g @agentclientprotocol/codex-acp (it carries Codex itself)",

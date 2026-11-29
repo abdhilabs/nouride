@@ -154,6 +154,8 @@ export interface CliAccountsView {
   experimental?: true;
   /** Who makes it: "Anthropic". */
   maker?: string;
+  /** Its maker's terms for the account it signs in with, where its row names the page. */
+  terms?: string;
   installed: boolean;
   version?: string;
   package?: string;

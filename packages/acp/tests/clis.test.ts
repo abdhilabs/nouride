@@ -40,6 +40,17 @@ describe("the built-in coding CLIs", () => {
     }
   });
 
+  test("one the orchestrator may be on, a CLI with a mode that asks, names its maker's terms: a page of the maker's own, over HTTPS", () => {
+    // Linked where the dashboard says one person's subscription answers everyone who reaches the orchestrator.
+    const asks = BUILT_IN_CLIS.filter((row) => row.modes?.risky);
+    expect(asks.map((row) => row.id).sort()).toEqual(["antigravity", "claude-code", "codex"]);
+    expect(Object.fromEntries(asks.map((row) => [row.id, row.terms]))).toEqual({
+      antigravity: "https://antigravity.google/terms",
+      "claude-code": "https://www.anthropic.com/legal/consumer-terms",
+      codex: "https://openai.com/policies/terms-of-use/",
+    });
+  });
+
   test("a tried one names its package and the versions it ran; an experimental one, or one its maker's script installs, names none", () => {
     for (const row of BUILT_IN_CLIS) {
       // A script installs its maker's newest, so there is no version to offer an update to: updated by running it again.

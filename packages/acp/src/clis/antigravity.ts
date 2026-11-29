@@ -59,6 +59,7 @@ export const antigravity: CliRow = {
   id: "antigravity",
   name: "Antigravity",
   maker: "Google",
+  terms: "https://antigravity.google/terms",
   ownKept: true,
   command: "agy",
   args: ["acp"],

@@ -37,6 +37,8 @@ export interface CliAccountsView {
   name: string;
   /** Who makes it: "Anthropic". */
   maker?: string;
+  /** Its maker's terms for the account it signs in with (`CliRow.terms`). */
+  terms?: string;
   installed: boolean;
   version?: string;
   /** The package `version` is of, and where that version stands against the ones this Nouride was tested with (0.8.24). */
@@ -159,6 +161,7 @@ export class CliAccounts {
         name: row.name,
         ...(row.experimental ? { experimental: true as const } : {}),
         ...(row.maker ? { maker: row.maker } : {}),
+        ...(row.terms ? { terms: row.terms } : {}),
         installed: scan?.installed ?? false,
         ...(scan?.version ? { version: scan.version } : {}),
         ...(row.package ? { package: row.package } : {}),
