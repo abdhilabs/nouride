@@ -599,6 +599,10 @@ Users kalau ternyata orang yang sudah ada.
 **Chats** adalah satu daftar di sebelah percakapan yang sedang kamu buka. Di HP, daftarnya tampil dulu, dan percakapan
 terbuka memenuhi layar dengan panah untuk kembali ke daftar.
 
+Di kepala percakapan dengan satu agent, kucing dan namanya membawa ke agent itu di halaman **Agents** (0.8.50):
+terbuka di sana seperti agent yang dipilih di Office, kartunya di bawah Office dan kucingnya tersorot. Agent yang gak
+dapat tempat di Office tetap terbuka. Alamatnya menyebut agent itu (`/agents?agent=<id>`), jadi link-nya bisa disimpan.
+
 Daftarnya punya dua bagian, dipilih di atasnya:
 
 - **Chats** berisi semua yang bisa kamu ajak bicara dari dashboard. Orchestrator kamu selalu paling atas. Sesudahnya

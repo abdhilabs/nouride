@@ -577,6 +577,10 @@ already had.
 **Chats** is one list beside the conversation you have open. On a phone the list comes first, and a conversation
 opens over the whole screen with an arrow back to the list.
 
+In the head of a conversation with one agent, its cat and its name lead to that agent on the **Agents** page
+(0.8.50): opened there as one picked in the Office is, its card under the Office and its cat marked. An agent the
+Office has no seat for is opened all the same. The address names it (`/agents?agent=<id>`), so the link can be kept.
+
 The list has two halves, switched at its top:
 
 - **Chats** is everything you can talk to from the dashboard. Your orchestrator is always first. Then come the agents
