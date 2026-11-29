@@ -129,6 +129,15 @@ CLI yang terpasang di box, kemudian **akun** yang dipakai. Membuat agent itu uru
 dalam keadaan nonaktif. Dari terminal, `nouride agent external <id> <cli>` mengubah agent yang sudah ada jadi agent
 eksternal, dan `nouride agent internal <id>` mengembalikannya ke model-nya.
 
+Di dashboard, **Answered by** di bagian atas tab **Model** atau **Brain** agent bilang apa yang menjawabnya, dan
+**Change** memindahkannya, untuk admin (0.8.50): dari model ke coding app, dari satu coding app ke yang lain, atau
+kembali ke model. Ada tiga langkah. Jenisnya dulu; lalu yang mana, di mana coding app dipasang dan di-sign-in di
+tempat seperti di setup, atau provider dan model dipilih; lalu apa yang berubah, sebelum **Switch**. Chat, memory,
+file, dan skill-nya tetap. Yang diingat coding app itu sendiri dari sesi-sesinya gak ikut pindah. Agent yang dibuat
+hanya dengan coding app belum punya model sendiri, jadi memindahkannya ke model akan meminta satu, dan kalau install
+belum punya provider dengan key, itu dibilang dan diberi link ke **Models**. Model dan effort-nya tetap diganti di tab
+itu sendiri, seperti sebelumnya.
+
 Atau minta ke orchestrator lewat chat. Dia menanyakan agent itu untuk apa dan seperti apa, meng-install CLI-nya kalau
 box belum punya (setelah kamu bilang ya), membuat agent-nya, lalu mengirim link ke tab Brain-nya: login-nya kamu yang
 lakukan, di sana, bukan di chat. Model Nouride untuk agent itu adalah default install, atau model orchestrator kalau

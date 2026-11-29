@@ -123,6 +123,14 @@ the CLIs the box has, then the **account** it answers with. Making an agent is a
 New Agent disabled. From a terminal, `nouride agent external <id> <cli>` turns an agent that exists into an external
 one, and `nouride agent internal <id>` gives it back to its model.
 
+In the dashboard, **Answered by** at the top of an agent's **Model** or **Brain** tab says what answers it, and
+**Change** moves it, for an admin (0.8.50): from a model to a coding app, from one coding app to another, or back to a
+model. It is three steps. Which kind; then which one, where a coding app is installed and signed in on the spot as in
+the setup, or a provider and a model are picked; then what will change, before **Switch**. Its chats, memory, files
+and skills stay. What the coding app itself remembered of its sessions is not carried over. An agent made on a coding
+app alone has no model of its own, so moving it to a model asks for one, and where the install has no provider with a
+key it says so and links to **Models**. Its model and effort are changed on the tab itself, as before.
+
 Or ask the orchestrator in chat. It asks what the agent is for and who it is, installs the CLI if the box lacks it (on
 your yes), makes the agent, and sends you the link to its Brain tab: the sign-in is yours, there, never in the chat.
 Nouride's own model for the agent is the install's default, or the orchestrator's where the install has none.
