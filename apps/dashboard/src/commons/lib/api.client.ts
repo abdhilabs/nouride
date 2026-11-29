@@ -82,6 +82,21 @@ export function whenUnreachable(listener: (how: Unreachable) => void): void {
   onUnreachable = listener;
 }
 
+/**
+ * Told when the daemon answers a request of the dashboard's with 401, on any route but the sign-in's own: the session
+ * ended while the page was open (signed out elsewhere, expired, another Nouride on the same host name taking its
+ * cookie). Who is signed in was asked once and kept for half a minute, so the page went on believing it was signed in:
+ * every list failed and it sat on its loading picture, where the sign-in page belonged.
+ */
+let onSignedOut: (() => void) | null = null;
+
+export function whenSignedOut(listener: () => void): void {
+  onSignedOut = listener;
+}
+
+/** Whether a 401 on this path says the session ended: not the routes that ask who is signed in, or sign somebody in. */
+export const endsSession = (path: string, status: number): boolean => status === 401 && !path.startsWith(`${control}/auth/`);
+
 const notAnswering = (status: number) => status === 0 || (status >= 502 && status <= 504) || (status >= 520 && status <= 527);
 
 /**
@@ -118,6 +133,7 @@ export async function request<T>(path: string, init?: CustomRequestInit): Promis
     throw new ApiError(0, "cannot reach Nouride");
   }
   if (notAnswering(res.status) && path !== "/api/health") onUnreachable?.("silent");
+  if (endsSession(path, res.status)) onSignedOut?.();
 
   // /health answers 503 when degraded but still returns the payload — that body is
   // exactly what the dashboard needs to show, so a non-2xx is not automatically an
