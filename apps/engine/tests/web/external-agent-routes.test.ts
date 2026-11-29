@@ -129,12 +129,12 @@ describe("an external agent's CLI routes", () => {
     expect(seen).toEqual(["set coder {}", "effort coder xhigh", "set coder {}", "effort coder default"]);
   });
 
-  test("the orchestrator's is shown as it runs: asking, whatever its pack says, with the word that an admin answers; any other's as its pack says", async () => {
+  test("the orchestrator's is shown as its pack says, as any other's is, with the word that an admin answers", async () => {
     const view = async (moved: NonNullable<Parameters<typeof app>[1]>) => {
       const body = (await (await app(null, moved).call("GET", "/agents/coder/cli")).json()) as Record<string, unknown>;
       return { permissions: body.permissions, asksAdmin: body.asksAdmin };
     };
-    expect(await view({ permissions: "folder", orchestrator: "coder" })).toEqual({ permissions: "risky", asksAdmin: true });
+    expect(await view({ permissions: "folder", orchestrator: "coder" })).toEqual({ permissions: "folder", asksAdmin: true });
     expect(await view({ permissions: "all", orchestrator: "coder" })).toEqual({ permissions: "all", asksAdmin: true });
     expect(await view({ permissions: "folder", orchestrator: "nouva" })).toEqual({ permissions: "folder", asksAdmin: undefined });
     expect(await view({ permissions: "folder" })).toEqual({ permissions: "folder", asksAdmin: undefined });

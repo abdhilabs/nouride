@@ -149,7 +149,7 @@ export interface ExternalAgentsDeps {
   scan?: (row: CliRow) => Promise<ScannedCli>;
   /** The newest version of each CLI's package, as the npm registry says (0.8.24). Absent: nothing is said of it. */
   newest?: Pick<NewestVersions, "of">;
-  /** The orchestrator's id, where this install names one: its CLI always asks, whatever its pack says (`preset`). */
+  /** The orchestrator's id, where this install names one: what its CLI asks is an admin's alone to answer (`asksAdmin`). */
   orchestrator?: () => string | undefined;
   now?: () => number;
   idleMs?: number;
@@ -392,12 +392,13 @@ export class ExternalAgents implements RunnerHost {
     } else this.reasons.delete(agentId);
   }
 
-  preset(chosen?: ExternalPermissions, agentId?: string): ExternalPermissions {
+  preset(chosen?: ExternalPermissions): ExternalPermissions {
     // Free in its folder is a wall only where the CLI is the agent's own user: elsewhere it is the daemon's, which reads
     // the database and the secret store, and a pack's "folder" asks as "risky" does — as the Brain tab says.
-    // Nor for the orchestrator, the agent anyone in a room reaches: its CLI asks before a command whatever its pack
-    // says, as Nouride's fixed list does not read a CLI's own commands, and an admin answers (`asksAdmin`).
-    if (!agentCommandsHaveOwnUsers() || this.asksAdmin(agentId)) return chosen === "all" ? "all" : "risky";
+    // The orchestrator's is its pack's too, Free in its folder by default as any agent's on a coding CLI: a person who
+    // set theirs up on a subscription was asked before every command of their own orchestrator and could not turn
+    // that off. What it does ask is still an admin's alone to answer (`asksAdmin`).
+    if (!agentCommandsHaveOwnUsers()) return chosen === "all" ? "all" : "risky";
     return chosen ?? "folder";
   }
 
@@ -415,7 +416,7 @@ export class ExternalAgents implements RunnerHost {
    */
   freeToDelete(agent: LoadedAgent | undefined): boolean {
     const external = agent?.config.external;
-    return external !== undefined && this.preset(external.permissions, agent?.config.id) === "folder";
+    return external !== undefined && this.preset(external.permissions) === "folder";
   }
 
   keptSession(agentId: string, key: string): string | undefined {

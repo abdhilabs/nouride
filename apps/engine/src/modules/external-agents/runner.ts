@@ -90,9 +90,9 @@ export interface RunnerHost {
   syncSkills(agent: LoadedAgent, row: CliRow): Promise<string[]>;
   /**
    * The preset the CLI runs in: the pack's, or `folder` where it says none — and never `folder` where agents are not
-   * their own users, nor for the orchestrator, whose CLI's questions are an admin's to answer (`asksAdmin`).
+   * their own users. The orchestrator's too; what its CLI does ask is an admin's to answer (`asksAdmin`).
    */
-  preset(chosen?: ExternalPermissions, agentId?: string): ExternalPermissions;
+  preset(chosen?: ExternalPermissions): ExternalPermissions;
   asksAdmin?(agentId: string): boolean;
   /** What each CLI session was last told of who is here (`situation.ts`), by its id. Kept in memory: told again after a restart. */
   readonly told?: Map<string, Situation>;
@@ -327,7 +327,7 @@ export class ExternalTurnRunner {
      * and the folder itself are kept — deleting those is the person's call.
      */
     const deleteScope = req.gatewayId === MISSION_GATEWAY_ID && req.privateDir ? missionDeleteScope(ownFolderOf(req.privateDir, req.chatId), req.workdir) : null;
-    const free = this.host.preset(this.agent.config.external!.permissions, agentId) === "folder";
+    const free = this.host.preset(this.agent.config.external!.permissions) === "folder";
     const admin = this.host.asksAdmin?.(agentId) === true;
     /** What the CLI asks permission for, asked as the turn's approval, its step announced above the question. */
     const permit = (read: UpdateReader) => async (request: RequestPermissionParams) => {
@@ -522,7 +522,7 @@ export class ExternalTurnRunner {
   private async open(cli: CliConnection, req: TurnRequest, key: string, hold: (sessionId: string) => void): Promise<string> {
     const external = this.agent.config.external!;
     const agentId = this.agent.config.id;
-    const preset = this.host.preset(external.permissions, agentId);
+    const preset = this.host.preset(external.permissions);
     const own = req.privateDir ?? cli.launch.cwd;
     // A mission's session works in the mission's folder, one session the mission long (its chat is the mission's).
     const folder = req.workdir ?? own;

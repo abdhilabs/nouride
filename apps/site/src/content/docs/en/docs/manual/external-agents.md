@@ -418,9 +418,10 @@ back to, until you go back or update Nouride. The other agents go on.
 
 An external agent can be the orchestrator (0.8.50), on a CLI Nouride can set to ask before a command: Claude Code,
 Codex or Antigravity. **Make orchestrator** on its page does it. The orchestrator is the agent anyone in a room
-reaches, and Nouride's approval level and fixed list do not read a coding CLI's own commands, so two things hold for
-it whatever its pack says: its CLI always asks before a risky action, never **Free in its folder**, and only an admin
-can answer what it asks, in a one-to-one chat too. Each admin gets the question in their own chat. On a CLI Nouride
+reaches, and Nouride's approval level and fixed list do not read a coding CLI's own commands, so what its CLI asks
+only an admin can answer, in a one-to-one chat too. Each admin gets the question in their own chat. How much it asks
+is its own setting on its **Brain** tab, **Free in its folder** by default as for any agent on a coding CLI: on that
+setting it asks nothing, so pick **Ask when risky** for an orchestrator that people you do not know can reach. On a CLI Nouride
 cannot set to ask (Cursor CLI, Grok Build, one you added that names no modes) it is refused: a save that would put the
 orchestrator on one is put back, and a start that finds one named in `[daemon] orchestrator` runs with no
 orchestrator and says so.
@@ -455,11 +456,10 @@ and counts against its limits. **Access** and **Models → Coding CLIs** say so 
 CLI, with a link to the maker's terms: what a subscription may be used for is theirs to say, and worth reading before
 you pair a second person or add the bot to a group.
 
-**Codex, where its own sandbox cannot start.** The orchestrator's CLI is never **Free in its folder**, so Codex runs
-its commands in its own sandbox. On one virtual machine that sandbox did not start (`bwrap: loopback: Failed
-RTM_NEWADDR: Operation not permitted`), and every command failed before Codex asked anything: an orchestrator on Codex
-had no working shell there. A container may behave the same. Claude Code as the orchestrator ran its commands on a Mac,
-each asked first.
+**Codex, where its own sandbox cannot start.** Set to ask, Codex runs its commands in its own sandbox. On one virtual
+machine that sandbox did not start (`bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`), and every command
+failed before Codex asked anything: an orchestrator on Codex set to ask had no working shell there. A container may
+behave the same. Claude Code as the orchestrator, set to ask, ran its commands on a Mac, each asked first.
 
 ## In a mission
 

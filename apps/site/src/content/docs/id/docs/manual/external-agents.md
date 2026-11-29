@@ -438,9 +438,11 @@ Nouride dan versi mana untuk kembali, sampai kamu kembali atau update Nouride. A
 Agent eksternal bisa jadi orchestrator (0.8.50), di CLI yang bisa Nouride atur supaya bertanya dulu sebelum menjalankan
 perintah: Claude Code, Codex, atau Antigravity. Tombol **Make orchestrator** di halamannya yang melakukannya.
 Orchestrator adalah agent yang dijangkau siapa pun di room, dan level approval serta fixed list Nouride gak membaca
-perintah milik CLI-nya sendiri. Jadi dua hal berlaku untuknya, apa pun isi pack-nya: CLI-nya selalu bertanya dulu
-sebelum tindakan berisiko, gak pernah **Free in its folder**, dan cuma admin yang bisa menjawab pertanyaannya, di chat
-satu-lawan-satu sekalipun. Tiap admin dapat pertanyaannya di chat mereka sendiri. Di CLI yang gak bisa Nouride atur
+perintah milik CLI-nya sendiri. Jadi apa yang ditanyakan CLI-nya cuma admin yang bisa menjawab, di chat
+satu-lawan-satu sekalipun. Tiap admin dapat pertanyaannya di chat mereka sendiri. Seberapa banyak ia bertanya adalah
+setelannya sendiri di tab **Brain**, **Free in its folder** secara default seperti agent lain di coding CLI: di setelan
+itu ia gak bertanya apa-apa, jadi pilih **Ask when risky** untuk orchestrator yang bisa dijangkau orang yang gak kamu
+kenal. Di CLI yang gak bisa Nouride atur
 untuk bertanya (Cursor CLI, Grok Build, CLI tambahanmu yang gak menyebut mode) ini ditolak: simpanan yang bakal menaruh
 orchestrator di sana dikembalikan, dan start yang menemukannya di `[daemon] orchestrator` jalan tanpa orchestrator dan
 bilang begitu.
@@ -477,11 +479,11 @@ ikut memakai limitnya. Halaman **Access** dan **Models → Coding CLIs** bilang 
 coding CLI, dengan link ke ketentuan pembuatnya: boleh dipakai untuk apa sebuah langganan itu urusan mereka, dan
 layak dibaca sebelum kamu memasangkan orang kedua atau memasukkan bot ke grup.
 
-**Codex, kalau sandbox-nya sendiri gak bisa start.** CLI milik orchestrator gak pernah **Free in its folder**, jadi
-Codex menjalankan perintahnya di sandbox-nya sendiri. Di satu virtual machine sandbox itu gak start (`bwrap: loopback:
-Failed RTM_NEWADDR: Operation not permitted`), dan setiap perintah gagal sebelum Codex sempat bertanya: orchestrator di
-Codex gak punya shell yang jalan di sana. Container bisa berperilaku sama. Claude Code sebagai orchestrator
-menjalankan perintahnya di Mac, tiap perintah ditanyakan dulu.
+**Codex, kalau sandbox-nya sendiri gak bisa start.** Kalau disetel untuk bertanya, Codex menjalankan perintahnya di
+sandbox-nya sendiri. Di satu virtual machine sandbox itu gak start (`bwrap: loopback: Failed RTM_NEWADDR: Operation not
+permitted`), dan setiap perintah gagal sebelum Codex sempat bertanya: orchestrator di Codex yang disetel untuk bertanya
+gak punya shell yang jalan di sana. Container bisa berperilaku sama. Claude Code sebagai orchestrator, disetel untuk
+bertanya, menjalankan perintahnya di Mac, tiap perintah ditanyakan dulu.
 
 ## Di dalam misi
 

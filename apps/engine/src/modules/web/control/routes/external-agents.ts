@@ -187,8 +187,9 @@ export function registerExternalAgentRoutes(control: ControlApp, deps: ControlDe
       cli: external.cli,
       profile: external.profile ?? "default",
       ...accountsNow(external, ops.row(external.cli)?.use !== undefined, () => ops.rotation.accountOf(agent.config.id)),
-      // The orchestrator's is what it runs in, whatever its pack says: its CLI always asks, and an admin answers.
-      ...(ops.asksAdmin(agent.config.id) ? { permissions: ops.preset(external.permissions, agent.config.id), asksAdmin: true as const } : { permissions: external.permissions ?? ops.preset() }),
+      permissions: external.permissions ?? ops.preset(),
+      // The orchestrator's: what its CLI asks is an admin's alone to answer, and the page says so.
+      ...(ops.asksAdmin(agent.config.id) ? { asksAdmin: true as const } : {}),
       // No model of Nouride's to answer while its CLI cannot: the page then does not say that one does.
       ...(agent.config.llm?.provider && agent.config.llm.model ? {} : { noModel: true as const }),
       model: external.model ?? null,

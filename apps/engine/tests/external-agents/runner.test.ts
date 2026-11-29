@@ -217,20 +217,25 @@ describe("a turn of an external agent", () => {
     expect([service.preset("folder"), service.preset(), service.preset("risky")]).toEqual(["folder", "folder", "risky"]);
   });
 
-  test("the orchestrator's CLI asks whatever its pack says, as its own user too, and what it asks is an admin's to answer", async () => {
-    // The agent anyone in a room reaches: Nouride's fixed list does not read a CLI's own commands, so its CLI's own
-    // asking mode stands in, and a pack's Free in its folder is not taken for it.
+  test("the orchestrator's CLI runs as its pack says, free in its folder by default, and what it asks is an admin's to answer", async () => {
+    // An orchestrator on a coding CLI is free in its folder as any agent on one is. It asked before every risky action
+    // whatever its pack said, and Free in its folder could not be picked for it.
     runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
-    const { service, runner, req, asks } = setup({ permissions: "folder", orchestrator: "coder" });
+    const free = setup({ permissions: "folder", orchestrator: "coder" });
+    await free.runner.run(free.req("push the fix"));
+    const freely = await free.service.connection({ config: { id: "coder", external: { cli: "fake" } }, dir: "" } as unknown as LoadedAgent);
+    expect(await stderrSaid(freely, (line) => line.startsWith("mode:"), 1)).toEqual(["mode:yolo"]);
+    expect(free.asks).toEqual([]);
+    expect([free.service.preset("folder"), free.service.preset(undefined), free.service.preset("risky"), free.service.preset("all")]).toEqual(["folder", "folder", "risky", "all"]);
+    expect(free.service.freeToDelete({ config: { id: "coder", external: { cli: "fake", permissions: "folder" } } } as unknown as LoadedAgent)).toBe(true);
+    // Set to ask, what it asks goes to an admin alone, and no approval level answers it.
+    const { service, runner, req, asks } = setup({ permissions: "risky", orchestrator: "coder" });
     await runner.run(req("push the fix"));
     const connection = await service.connection({ config: { id: "coder", external: { cli: "fake" } }, dir: "" } as unknown as LoadedAgent);
     expect(await stderrSaid(connection, (line) => line.startsWith("mode:"), 1)).toEqual(["mode:default"]);
     expect(asks.map((ask) => [ask.tool, ask.hardlineClass, ask.autoCoverable])).toEqual([["fake:Bash", "orchestrator-cli", false]]);
-    expect([service.preset("folder", "coder"), service.preset(undefined, "coder"), service.preset("all", "coder")]).toEqual(["risky", "risky", "all"]);
     expect([service.asksAdmin("coder"), service.asksAdmin("other"), service.asksAdmin(undefined)]).toEqual([true, false, false]);
-    expect(service.freeToDelete({ config: { id: "coder", external: { cli: "fake", permissions: "folder" } } } as unknown as LoadedAgent)).toBe(false);
-    // Any other agent on the same install is as it was: free in its folder, its questions its chat's.
-    expect([service.preset("folder", "other"), service.preset("folder")]).toEqual(["folder", "folder"]);
+    // Any other agent's questions are its chat's.
     const other = setup({ permissions: "risky", orchestrator: "someone-else" });
     await other.runner.run(other.req("push the fix"));
     expect(other.asks.map((ask) => [ask.tool, ask.hardlineClass])).toEqual([["fake:Bash", undefined]]);
