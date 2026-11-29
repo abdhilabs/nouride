@@ -19,6 +19,7 @@ import { brainFor } from "./brain.ts";
 import { chatTurnLevel } from "./job-turns.ts";
 import type { TurnContext } from "./turn-context.ts";
 import type { TurnState } from "./turn-state.ts";
+import { providerOf, providersOf } from "@/modules/llm/providers.ts";
 
 const log = createLogger("pipeline.turn");
 
@@ -44,7 +45,7 @@ export function turnBrain(
     ...(record ? { turnId: record.id } : {}),
   });
   // Who writes a compaction summary, before the answer and after it alike — `[memory]`'s pass model when set.
-  const summarize = summarizerFor(ctx.deps, { agentId: agent.config.id, profile: agent.config.llm.provider, sessionId: session.id, tiers: agent.config.llm, held: (pair) => ctx.fallbackHolds.heldFor(agent.config.id, pair), ...(record ? { turnId: record.id } : {}) });
+  const summarize = summarizerFor({ ...ctx.deps, providers: providersOf(ctx.deps.providers, agent) }, { agentId: agent.config.id, profile: agent.config.llm.provider, sessionId: session.id, tiers: agent.config.llm, held: (pair) => ctx.fallbackHolds.heldFor(agent.config.id, pair), ...(record ? { turnId: record.id } : {}) });
   // Three layers, resolved fresh per call: the agent's own posture, then this person's — keyed by the person and not
   // the conversation, because pairing establishes that *they* are trusted and scoping it to a chat meant re-saying it
   // after every `/new` — then the daemon default. A scheduled job's turn here is never `trusted` (`chatTurnLevel`).
@@ -69,7 +70,7 @@ export function turnBrain(
       agent: agent.config,
       install: () => ctx.deps.config,
       level,
-      provider: () => ctx.deps.providers.get(agent.config.llm.provider),
+      provider: () => providerOf(ctx.deps.providers, agent),
       onUsage: (usage, model) => charge(usage, model, "second_look"),
     }),
     carefulHint: () => ctx.carefulHint(agent, person),

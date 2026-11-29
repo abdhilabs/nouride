@@ -31,6 +31,7 @@ import { contextInto, stepsInto } from "@/modules/turns/recorder.ts";
 import { alertOnFallback } from "@/modules/pipeline/fallback-alert.ts";
 import { fallbacksFor } from "@/modules/llm/fallbacks.ts";
 import { secondLookFor } from "@/modules/tools/second-look.ts";
+import { providerOf } from "@/modules/llm/providers.ts";
 
 /**
  * Run one subagent to completion, as its parent, while the parent's turn waits.
@@ -368,7 +369,7 @@ export function helperExecutor(
       agent: parent.config,
       install: () => ctx.deps.config,
       level,
-      provider: () => ctx.deps.providers.get(parent.config.llm.provider),
+      provider: () => providerOf(ctx.deps.providers, parent),
       onUsage: (usage, model) =>
         meter(ctx.deps.usage, {
           agentId: parent.config.id,
@@ -421,7 +422,7 @@ export function helperTurn(
   const model = helperRunsOn(ctx, blank, request);
   return {
     agent: blank,
-    provider: ctx.deps.providers.get(blank.config.llm.provider),
+    provider: providerOf(ctx.deps.providers, blank),
     ...fallbacksFor(blank, ctx.deps.providers),
     // On the parent's provider, as every helper is: a tier is a model of the parent's, never another endpoint.
     ...(model !== blank.config.llm.model ? { model } : {}),

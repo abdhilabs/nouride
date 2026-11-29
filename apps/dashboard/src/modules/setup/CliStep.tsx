@@ -135,13 +135,18 @@ export function CliStep({ onBack, onReady }: { onBack: () => void; onReady: (cho
           <li className="space-y-2" data-cli-install>
             <p className="text-sm font-semibold">1. {cli.name} on this server</p>
             {cli.installed ? (
-              <p className="text-success flex items-center gap-1.5 text-xs"><CheckCircle2 size={14} aria-hidden="true" /> {cli.version ? `${cli.name} ${cli.version} is here.` : `${cli.name} is here.`}</p>
+              <p className="text-success flex items-center gap-1.5 text-xs"><CheckCircle2 size={14} aria-hidden="true" /> {cli.name} is here.</p>
             ) : (
               <p className="text-base-content/65 text-xs">It is not here yet. The server downloads and installs it; this takes a minute or two.</p>
             )}
-            {/* Its job's line while it runs and how it went, and the button while there is something to install. */}
-            <CliJob cli={cli.id} name={cli.name} offer={cli.installed ? null : { kind: "install" }} />
-            <InstallLog cli={cli.id} />
+            {/* The button, the job's line while it runs and how it went: until it is here. Kept on after that, the job's
+                last line ("Sign in to it to use it") stood beside "Signed in." */}
+            {cli.installed ? null : (
+              <>
+                <CliJob cli={cli.id} name={cli.name} offer={{ kind: "install" }} />
+                <InstallLog cli={cli.id} />
+              </>
+            )}
           </li>
           <li className="space-y-2" data-cli-sign-in>
             <p className="text-sm font-semibold">2. Sign in with your account</p>

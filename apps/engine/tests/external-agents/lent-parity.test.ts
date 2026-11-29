@@ -36,7 +36,7 @@ function lentFor(enabled: readonly string[], orchestrator?: string) {
   const asked: string[] = [];
   const registry = new Map(BUILTIN_TOOLS.map((name) => [name, builtin(name, ran)] as const));
   // `"*"` as the loader writes it: every built-in named, `everyTool` set.
-  const agent = { config: { id: "coder", displayName: "Coder", external: { cli: "fake" }, workspaceRoots: [], tools: { enabled: [...enabled], everyTool: true, approvalRequired: [], blocked: [] } }, dir: "/w/coder" } as unknown as LoadedAgent;
+  const agent = { config: { id: "coder", displayName: "Coder", external: { cli: "fake" }, llm: { provider: "test", model: "m-default" }, workspaceRoots: [], tools: { enabled: [...enabled], everyTool: true, approvalRequired: [], blocked: [] } }, dir: "/w/coder" } as unknown as LoadedAgent;
   const toolset = resolveToolset(agent, registry, DEFAULT_CONFIG.security);
   const req = { agent, toolset, history: [], userMessage: { role: "user", content: "hi" }, gateway: "telegram", gatewayId: "telegram:coder", chatId: "555", chatType: "dm", senderId: "555", sessionId: "s1" } as unknown as TurnRequest;
   const deps = {

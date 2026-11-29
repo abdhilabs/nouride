@@ -13,7 +13,7 @@
  */
 
 import { randomToken } from "@nouride/runtime";
-import type { ToolDefinition, ToolResult } from "@nouride/shared";
+import type { LoadedAgent, ToolDefinition, ToolResult } from "@nouride/shared";
 import { ToolCaller } from "@/modules/llm/executor/tool-caller.ts";
 import { MAX_TOOL_RESULT_TOKENS, type ExecutorDeps, type TurnRequest } from "@/modules/llm/executor/types.ts";
 import { isMcpToolName } from "@/modules/tools/mcp-tools.ts";
@@ -71,6 +71,13 @@ const LENT = new Set([
  */
 const ORCHESTRATORS = new Set(["nouride"]);
 
+/**
+ * What runs on the agent's own model of Nouride's, its pack's `[llm]`: a helper it starts. Not lent to an agent that
+ * names none (an install on a subscription alone, with no model provider): the helper had nothing to answer it, and a
+ * CLI starts helpers of its own.
+ */
+const ON_ITS_MODEL = new Set(["delegate"]);
+
 /** Whether a CLI is lent this tool of Nouride's; `orchestrator`: the agent asking is the orchestrator. */
 export const lends = (name: string, orchestrator = false): boolean => LENT.has(name) || isMcpToolName(name) || (orchestrator && ORCHESTRATORS.has(name));
 
@@ -118,8 +125,9 @@ export class LentTools {
   /** `orchestrator`: the orchestrator's id now, read at each use, as it is changed while the daemon runs. */
   constructor(private readonly orchestrator: () => string | undefined = () => undefined) {}
 
-  private lends(agentId: string, name: string): boolean {
-    return lends(name, this.orchestrator() === agentId);
+  private lends(agent: Pick<LoadedAgent, "config">, name: string): boolean {
+    if (ON_ITS_MODEL.has(name) && !agent.config.llm.provider) return false;
+    return lends(name, this.orchestrator() === agent.config.id);
   }
 
   /** The bearer a conversation's session carries to `/mcp/agent`: the same one for its every session. */
@@ -188,7 +196,7 @@ export class LentTools {
     const conversation = `${agentId}|${key}`;
     const running = { req, caller: new ToolCaller(deps) };
     this.running.set(conversation, running);
-    this.lastLent.set(conversation, req.toolset.definitions.filter((definition) => this.lends(agentId, definition.name)));
+    this.lastLent.set(conversation, req.toolset.definitions.filter((definition) => this.lends(req.agent, definition.name)));
     return () => {
       if (this.running.get(conversation) !== running) return;
       this.running.delete(conversation);
@@ -211,13 +219,13 @@ export class LentTools {
   definitions(session: Session): ToolDefinition[] {
     const conversation = `${session.agentId}|${session.key}`;
     const running = this.running.get(conversation);
-    return running ? running.req.toolset.definitions.filter((definition) => this.lends(session.agentId, definition.name)) : (this.lastLent.get(conversation) ?? []);
+    return running ? running.req.toolset.definitions.filter((definition) => this.lends(running.req.agent, definition.name)) : (this.lastLent.get(conversation) ?? []);
   }
 
   async call(session: Session, name: string, args: Record<string, unknown>): Promise<ToolResult> {
     const running = this.running.get(`${session.agentId}|${session.key}`);
     if (!running) return { content: `${name}: no turn of this conversation is running, and Nouride's tools answer inside one`, isError: true };
-    if (!this.lends(session.agentId, name)) return { content: `${name} is not one of the tools Nouride lends. Use your own`, isError: true };
+    if (!this.lends(running.req.agent, name)) return { content: `${name} is not one of the tools Nouride lends. Use your own`, isError: true };
     this.calls += 1;
     const conversation = `${session.agentId}|${session.key}`;
     const result = await running.caller.run(running.req, { id: `lent_${this.calls}`, name, arguments: args }, MAX_TOOL_RESULT_TOKENS, undefined, { lent: true });

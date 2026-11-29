@@ -66,7 +66,9 @@ describe("the setup with no API key", () => {
       const parts = (id: string) => [...host.querySelectorAll<HTMLElement>(`[data-cli-choice="${id}"] span`)].filter((span) => span.children.length === 0).map((span) => span.textContent?.trim());
       expect(parts("codex")).toEqual(["Codex", "by OpenAI", "Not on this server yet", "Signs in with ChatGPT."]);
       expect(parts("claude-code")).toEqual(["Claude Code", "by Anthropic", "Signed in", "Signs in with a Claude subscription."]);
-      expect(text(host.querySelector<HTMLElement>("[data-cli-install]")!)).toContain("Claude Code 2.1.331 is here.");
+      // No version beside it: the one this list carries is its connector's, and the person setting up needs neither.
+      expect(text(host.querySelector<HTMLElement>("[data-cli-install]")!)).toContain("Claude Code is here.");
+      expect(text(host.querySelector<HTMLElement>("[data-cli-install]")!)).not.toContain("2.1.331");
       // Nothing to install, and nothing to sign in: neither button is drawn for it.
       expect([...host.querySelectorAll("[data-cli-step] button")].map((button) => button.textContent?.trim()).filter((label) => label === "Install" || label === "Sign in")).toEqual([]);
       expect(text(host.querySelector<HTMLElement>("[data-cli-sign-in]")!)).toContain("Signed in.");
@@ -132,6 +134,20 @@ describe("the setup with no API key", () => {
       expect(text(host.querySelector<HTMLElement>("[data-cli-install]")!)).toContain("It is not here yet. The server downloads and installs it; this takes a minute or two.");
       // Nothing was installed yet: no Details with nothing in it.
       expect(host.querySelector("[data-cli-install] details") === null).toBe(true);
+    });
+  });
+
+  test("installed and signed in, the step says it is here and signed in, and nothing of the install that put it there", async () => {
+    // Seen on a first run: the finished job's last line, "Sign in to it to use it", stood beside "Signed in."
+    const done = { cli: "claude-code", action: "install", phase: "done", changed: true, output: ["added 3 packages"], lines: 1, startedAt: 1, endedAt: 2 };
+    answer({ "/setup/state": NEW, "/cli-accounts": ok({ clis: [CLAUDE] }), "/external-clis/claude-code/job": ok({ job: done }) });
+    await renderPage("/setup", async (host) => {
+      await eventually(() => host.querySelector("[data-cli-offer] button") !== null, 3_000, "the card");
+      host.querySelector<HTMLButtonElement>("[data-cli-offer] button")!.click();
+      await eventually(() => text(host).includes("Signed in."), 3_000, "the step, signed in");
+      const install = host.querySelector<HTMLElement>("[data-cli-install]")!;
+      expect(text(install).trim()).toBe("1. Claude Code on this server Claude Code is here.");
+      expect(install.querySelector("details") === null).toBe(true);
     });
   });
 

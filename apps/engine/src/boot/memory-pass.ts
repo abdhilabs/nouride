@@ -25,6 +25,7 @@ import type { UsagePort } from "@/modules/llm/usage.store.ts";
 import { meter, metered } from "@/modules/llm/metered.ts";
 import { orOwnModel } from "@/modules/llm/helper-model.ts";
 import { PASS_CALL_FAILED } from "@/modules/llm/helper-trouble.ts";
+import type { HelperAnswer } from "@/modules/external-agents/helper-prompt.ts";
 import { atLocal, localTime, startOfLocalDay } from "@/commons/clock.ts";
 import type { BoxBusy } from "@/commons/box-load.ts";
 import { RoomWait } from "@/commons/room-wait.ts";
@@ -62,7 +63,7 @@ export interface MemoryPassDeps {
    * for an agent that has no model of Nouride's, on an install set up on a coding CLI alone. Absent: such a call fails
    * as any call of a provider that is not there.
    */
-  cli?: (agent: LoadedAgent, text: string) => Promise<string>;
+  cli?: (agent: LoadedAgent, text: string) => Promise<HelperAnswer>;
   /** How often a night waiting in the middle of its work looks again (`room-wait.ts`). Lowered in tests. */
   roomCheckMs?: number;
   now?: () => number;
@@ -148,13 +149,16 @@ export function nextRun(input: { now: number; timeZone: string; at: string; last
 
 /**
  * A call of the pass answered by the agent's coding CLI, on its account's plan: the pass's instructions and what it is
- * to read, in one text. What it spent is the plan's and is not counted, where a CLI says none of it. A failure is said
- * in the words the health page reads back, with the CLI where a provider is named.
+ * to read, in one text. What the CLI says it took goes into the run's count, as a provider's call does, so the night's
+ * limit holds for a plan too; a CLI that says nothing adds nothing, and is not estimated. A failure is said in the
+ * words the health page reads back, with the CLI where a provider is named.
  */
-async function throughCli(cli: NonNullable<MemoryPassDeps["cli"]>, agent: LoadedAgent, prompt: { system: string | SystemBlock[]; user: string }): Promise<string | null> {
+async function throughCli(cli: NonNullable<MemoryPassDeps["cli"]>, agent: LoadedAgent, prompt: { system: string | SystemBlock[]; user: string }, spent?: PassSpend): Promise<string | null> {
   const system = typeof prompt.system === "string" ? prompt.system : prompt.system.map((block) => block.text).join("\n\n");
   try {
-    return await cli(agent, `${system}\n\n${prompt.user}`);
+    const answer = await cli(agent, `${system}\n\n${prompt.user}`);
+    if (spent && answer.tokens !== null) spent.tokens += answer.tokens;
+    return answer.text;
   } catch (err) {
     log.warn(PASS_CALL_FAILED, { agent_id: agent.config.id, provider: agent.config.external?.cli ?? "", model: agent.config.external?.model ?? "", error: String(err) });
     return null;
@@ -192,7 +196,7 @@ export function startMemoryPass(deps: MemoryPassDeps): MemoryPass {
       return null;
     }
     // No model of Nouride's for this agent, and none named for the pass: its coding CLI answers (`throughCli`).
-    if (agent.config.external && deps.cli && !route.profile) return throughCli(deps.cli, agent, prompt);
+    if (agent.config.external && deps.cli && !route.profile) return throughCli(deps.cli, agent, prompt, spent);
     try {
       const client = (profile: string) => metered(deps.providers.get(profile), meter(deps.usage, { agentId: agent.config.id, provider: profile, purpose: "memory" }));
       // A pass model that cannot answer is asked of the agent's own instead (`helper-model.ts`): while one was gone, every

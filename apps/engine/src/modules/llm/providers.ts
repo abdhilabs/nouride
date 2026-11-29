@@ -19,14 +19,60 @@ import { VERSION } from "@/commons/version.ts";
 import {
   ConfigError,
   createLogger,
+  NourideError,
   type GlobalConfig,
   type LLMProvider,
+  type LoadedAgent,
   type ProviderProfile,
 } from "@nouride/shared";
 import type { SecretStore } from "@nouride/secrets";
 import { ModelCatalog, type CatalogDeps } from "./catalog.ts";
 
 const log = createLogger("llm.providers");
+
+/** The code of a call asked of an agent that has no model of Nouride's: its coding CLI is all that answers it. */
+export const NO_MODEL = "no_model";
+
+/**
+ * What stands where a provider would for an agent a coding CLI answers and that names no model of Nouride's, on an
+ * install set up on a coding CLI alone. Nothing is asked of it while its CLI answers; whatever does ask it (a side
+ * question, a helper handed work, the second look) is told so in a person's words, where a turn failed whole on
+ * "provider profile is not defined" before its CLI was ever started.
+ */
+function noModel(agent: Pick<LoadedAgent, "config">): LLMProvider {
+  const name = agent.config.displayName || agent.config.id;
+  const refuse = (): never => {
+    throw new NourideError(NO_MODEL, `${agent.config.id} has no model of Nouride's: its coding CLI answers it, and this install has no provider for it`, `${name} answers through its coding CLI and has no model of its own for this. Add a model provider on the Models page to give it one.`);
+  };
+  return {
+    kind: "openai",
+    baseUrl: "",
+    chat: async () => refuse(),
+    // eslint-disable-next-line require-yield
+    stream: async function* () {
+      refuse();
+    },
+  };
+}
+
+/**
+ * The profiles as one agent reads them: the registry's own, and, for an agent a coding CLI answers that names none, the
+ * profile it does not have is the stand-in that says so when asked (`noModel`). A profile that is named and not
+ * defined still throws, as a pack's mistake does.
+ *
+ * For what looks a profile up by its name on an agent's behalf (`summarizerFor`): the summary's client was built after
+ * every reply, whether or not there was anything to summarize, so each turn of such an agent answered and was then
+ * logged as failed.
+ */
+export function providersOf(providers: Pick<ProviderRegistry, "get">, agent: Pick<LoadedAgent, "config">): Pick<ProviderRegistry, "get"> {
+  if (!agent.config.external || agent.config.llm.provider) return providers;
+  return { get: (name) => (name ? providers.get(name) : noModel(agent)) };
+}
+
+/** An agent's own provider, as a turn of its is given it (`providersOf`). */
+export function providerOf(providers: Pick<ProviderRegistry, "get">, agent: Pick<LoadedAgent, "config">): LLMProvider {
+  return providersOf(providers, agent).get(agent.config.llm.provider);
+}
 
 export class ProviderRegistry {
   private clients = new Map<string, LLMProvider>();

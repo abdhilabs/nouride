@@ -24,6 +24,7 @@ import type { TurnContext } from "./turn-context.ts";
 import type { TurnState } from "./turn-state.ts";
 import { doneNotes, doneSources, heldIn } from "./work-done.ts";
 import { sourcesFrom, workNotes } from "./work-now.ts";
+import { providerOf } from "@/modules/llm/providers.ts";
 
 /** What the turn holds to answer with: its provider, its tools, and the chat's `/model` when it has one. */
 export interface TurnKit {
@@ -35,7 +36,7 @@ export interface TurnKit {
 /** The provider, the toolset and the model — read when the turn starts its work, so a `/model` sent before counts. */
 export function equip(ctx: TurnContext, turn: TurnState, modelOverrides: Pick<ModelOverrides, "get">): TurnKit {
   const { agent, shape } = turn;
-  const provider = ctx.deps.providers.get(agent.config.llm.provider);
+  const provider = providerOf(ctx.deps.providers, agent);
   // `mission` as this turn holds it: `start` in a chat, the mission's own actions in a mission's turn (0.8.0).
   const missionTool = shape ? ctx.deps.missionTools?.inside : ctx.deps.missionTools?.chat;
   // `schedule` in a chat's turn only: a mission's conversation is read by nobody, and its card would go nowhere.

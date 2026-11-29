@@ -13,7 +13,7 @@ import { GADING_DM, at, household } from "./fixture.ts";
 
 const FILED = JSON.stringify({ summary: "Said hello.", tags: [], importance: 2 });
 
-async function night(options: { agent: Record<string, unknown>; cli?: (text: string) => Promise<string>; passProvider?: string }) {
+async function night(options: { agent: Record<string, unknown>; cli?: (text: string) => Promise<string>; passProvider?: string; tokens?: number | null }) {
   const h = await household();
   const asked = { cli: [] as string[], provider: [] as string[] };
   const warned: string[] = [];
@@ -35,11 +35,11 @@ async function night(options: { agent: Record<string, unknown>; cli?: (text: str
       },
       memory: h.memory,
       now: () => h.clock.now,
-      ...(options.cli ? { cli: async (_agent, text) => (asked.cli.push(text), options.cli!(text)) } : {}),
+      ...(options.cli ? { cli: async (_agent, text) => (asked.cli.push(text), { text: await options.cli!(text), tokens: options.tokens ?? null }) } : {}),
     });
     try {
       const ran = await pass.run();
-      return { asked, warned, report: "report" in ran ? { filed: ran.report.filed, failed: ran.report.failed.length } : null };
+      return { asked, warned, report: "report" in ran ? { filed: ran.report.filed, failed: ran.report.failed.length } : null, spent: "report" in ran ? ran.report.spent : null };
     } finally {
       clearInterval(pass.timer);
     }
@@ -60,6 +60,11 @@ describe("the nightly pass for an agent with no model of Nouride's", () => {
     expect(asked.cli[0]).toContain("halo");
     expect(asked.cli[0]!.indexOf("summary")).toBeGreaterThan(-1);
     expect(warned.filter((message) => message === PASS_CALL_FAILED)).toEqual([]);
+  });
+
+  test("what the CLI says a call took is counted as the run's, and a CLI that says nothing adds nothing: never a guess", async () => {
+    expect((await night({ agent: ON_CLI, cli: async () => FILED, tokens: 1234 })).spent).toEqual({ tokens: 1234, estimated: false });
+    expect((await night({ agent: ON_CLI, cli: async () => FILED, tokens: null })).spent).toEqual({ tokens: 0, estimated: false });
   });
 
   test("with no CLI to ask, or one that fails, the conversation is not filed and it is said, as any call that fails", async () => {

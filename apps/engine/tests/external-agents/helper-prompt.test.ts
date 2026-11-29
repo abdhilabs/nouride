@@ -44,7 +44,8 @@ describe("a helper job's prompt to an agent's coding CLI", () => {
       prompt(id, blocks, (update) => (update.sessionUpdate === "tool_call_update" ? steps.push(`${update.toolCallId}:${update.status}`) : 0, onUpdate(update)), onPermission, held);
     const said = await promptOnce(cli, "File this conversation as JSON: the disk was full.");
     // Its words alone: not its thought, its step, nor its plan.
-    expect(said).toBe(`Done: ${HELPER_OPENING}\n\nFile this conversation as JSON: the disk was full.`);
+    // And what the CLI said the prompt took: nothing, from one that reports none.
+    expect(said).toEqual({ text: `Done: ${HELPER_OPENING}\n\nFile this conversation as JSON: the disk was full.`, tokens: null });
     // The words that carry the rule.
     expect(HELPER_OPENING).toBe(
       "[Nouride: a helper job of the daemon's, not a message from a person. Read what follows and answer with exactly the text it asks for, in the form it asks for. Use no tools, change nothing and ask nothing.]",
@@ -64,9 +65,16 @@ describe("a helper job's prompt to an agent's coding CLI", () => {
     // Two asked at once (the night's pass, and a person's forget from the dashboard) do not share a session: each is
     // answered for itself, and each session is let go.
     const both = await Promise.all([promptOnce(cli, "three"), promptOnce(cli, "four")]);
-    expect(both.map((said) => said.split("\n").at(-1))).toEqual(["three", "four"]);
+    expect(both.map((said) => said.text.split("\n").at(-1))).toEqual(["three", "four"]);
     await eventually(() => new Set(cli.stderrTail.filter((line) => line.startsWith("closed:"))).size === 4, 2_000, "four sessions closed in all");
     expect([cli.busy, cli.closed]).toEqual([false, null]);
+  });
+
+  test("the tokens a CLI reports for the prompt come back with its answer, for a job that counts what it spends", async () => {
+    const { service, agent } = setup({ env: { FAKE_MODE: "usage" } });
+    const said = await promptOnce(await service.connection(agent), "one");
+    expect(said.tokens).toBe(1234);
+    expect(said.text).toEndWith("one");
   });
 
   test("a CLI with no mode that asks for everything is set to the one that asks when risky; a failure is thrown, and the session let go all the same", async () => {

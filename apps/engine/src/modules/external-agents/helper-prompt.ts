@@ -7,7 +7,8 @@
  * Not a turn: no tool of Nouride's is lent, as those answer inside one, and what the CLI asks leave for is refused. The
  * job reads what it is given and writes its answer; the CLI is set to its most asking mode, so a command it reaches for
  * is a question, and the question is a no. The session is let go when it has answered. It is paid from the plan the
- * agent's account is on, as the agent's own turns are.
+ * agent's account is on, as the agent's own turns are: what the CLI says the prompt took is handed back with the
+ * answer, null where it says nothing, for a job that counts what it spends.
  */
 
 import type { CliConnection } from "./connection.ts";
@@ -19,14 +20,20 @@ export const HELPER_OPENING =
 
 let asked = 0;
 
-export async function promptOnce(cli: CliConnection, text: string): Promise<string> {
+/** A helper prompt's answer, and the tokens its CLI reported for it: null where the CLI reports none. */
+export interface HelperAnswer {
+  text: string;
+  tokens: number | null;
+}
+
+export async function promptOnce(cli: CliConnection, text: string): Promise<HelperAnswer> {
   const key = `helper|${(asked += 1)}`;
   const mode = cli.row.modes?.all ?? cli.row.modes?.risky;
   const sessionId = await cli.session(key, cli.launch.cwd, undefined, [], async (id) => cli.settle(id, { mode, note: () => {} }));
   const done = cli.use(sessionId);
   let said = "";
   try {
-    await cli.prompt(
+    const answered = await cli.prompt(
       sessionId,
       [{ type: "text", text: `${HELPER_OPENING}\n\n${text}` }],
       (update) => {
@@ -34,7 +41,7 @@ export async function promptOnce(cli: CliConnection, text: string): Promise<stri
       },
       async (request) => chosen({ status: "denied", by: "nouride" }, request.options),
     );
-    return said.trim();
+    return { text: said.trim(), tokens: answered.usage?.totalTokens ?? null };
   } finally {
     done();
     cli.forget(key);
