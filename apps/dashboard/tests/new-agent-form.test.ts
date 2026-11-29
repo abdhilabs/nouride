@@ -67,6 +67,8 @@ describe("the New Agent form", () => {
       const text = host.textContent ?? "";
       expect(text.indexOf("Headline")).toBeLessThan(text.indexOf("What it can do"));
       expect(text.indexOf("Personality and instructions")).toBeLessThan(text.indexOf("What it can do"));
+      // Said where the id is chosen: nothing changes it afterwards, and the name beside it can be changed.
+      expect(text).toContain("Its short name for links and folders: lowercase letters, digits and dashes. It cannot be changed later; the name can.");
       const model = host.querySelector('input[role="combobox"]') as HTMLInputElement;
       model.focus();
       // A model's list waits for typing, or the arrow keys, which show it whole once the models are in (`Combobox`).

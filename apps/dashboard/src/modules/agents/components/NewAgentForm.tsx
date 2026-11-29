@@ -135,7 +135,7 @@ export function NewAgentForm({
         }}
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <Field label="Agent ID" hint="Its short name for links and folders: lowercase letters, digits and dashes.">
+          <Field label="Agent ID" hint="Its short name for links and folders: lowercase letters, digits and dashes. It cannot be changed later; the name can.">
             <input
               className="input w-full font-mono text-sm rounded-xl"
               value={id}

@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/commons/lib/api";
 import { canWrite, isAdmin, useMe } from "@/commons/lib/session";
 import { AgentHeadline } from "./components/AgentHeadline";
+import { AgentName } from "./components/AgentName";
 import { AgentToolBudget } from "./components/AgentToolBudget";
 import { AgentTools } from "./components/AgentTools";
 import { AgentTurnBudget } from "./components/AgentTurnBudget";
@@ -30,6 +31,7 @@ export default function AgentSettingsPage({ agentId }: { agentId: string }) {
   return (
     <div className="space-y-6">
       <ExternalNote agentId={agentId} says={({ cli }) => `${cli} runs its own tool loop, so the tool budget does not apply to it. The tools picked here are the Nouride tools lent to it: memory, asking another agent, missions, schedules.`} />
+      <AgentName agent={agent} editable={editable} />
       <AgentHeadline agent={agent} editable={editable} />
       <AgentToolBudget agent={agent} editable={editable} />
       <AgentTurnBudget agent={agent} editable={editable} />

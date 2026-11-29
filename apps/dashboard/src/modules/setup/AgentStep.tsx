@@ -152,6 +152,7 @@ export function AgentStep({ cli, onBack }: { cli: ChosenCli | null; onBack: () =
               onChange={(e) => setId(e.target.value)}
               required
             />
+            <span className="block text-xs text-base-content/65" data-agent-id-hint>It cannot be changed later. The name can.</span>
           </label>
         </div>
 
