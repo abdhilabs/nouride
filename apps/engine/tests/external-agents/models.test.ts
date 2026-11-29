@@ -189,4 +189,24 @@ describe("the CLIs' service, when a CLI's new version passes its check", () => {
     expect(service.models.of("nox")).toEqual([]);
     expect(service.models.of("kuro")).toEqual(old);
   });
+
+  test("an agent moved to another CLI, or to a model, names nothing of the one before: its models and its efforts are let go, another agent's kept", async () => {
+    const { ExternalAgents } = await import("@/modules/external-agents/index.ts");
+    // Moved from Antigravity to Claude Code, an agent's page listed Gemini's models under "Claude Code's default", and
+    // its chat said it was on Gemini, until Claude Code had answered once.
+    const state = (initial: Record<string, { value: string; name?: string; current?: string }[]>) => {
+      let saved = initial;
+      return { load: () => saved, save: (next: typeof saved) => void (saved = next), read: () => saved };
+    };
+    const gemini = [{ value: "gemini-4-hydrogen", name: "Gemini 4 Hydrogen", current: "gemini-4-hydrogen" }];
+    const models = state({ nourider: gemini, nix: gemini });
+    const efforts = state({ nourider: [{ value: "high", current: "high" }], nix: [{ value: "high", current: "high" }] });
+    const service = new ExternalAgents({ rows: () => [], workspaceDir: () => "/tmp", secretsFor: () => ({}), sessions: { load: () => ({}), save: () => {} }, models, efforts });
+    expect(service.models.runsOn("nourider")).toBe("gemini-4-hydrogen");
+    service.letGoOffered("nourider");
+    expect([service.models.of("nourider"), service.efforts.of("nourider"), service.models.runsOn("nourider")]).toEqual([[], [], null]);
+    expect([service.models.of("nix"), service.efforts.of("nix").length]).toEqual([gemini, 1]);
+    // Where they are kept too: a restart does not bring them back.
+    expect([Object.keys(models.read()), Object.keys(efforts.read())]).toEqual([["nix"], ["nix"]]);
+  });
 });

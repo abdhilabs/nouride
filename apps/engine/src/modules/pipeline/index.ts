@@ -460,6 +460,10 @@ export class Pipeline {
     if (choice.effort === null) this.modelOverrides.clearEffort(sessionId);
     else if (choice.effort !== undefined) this.modelOverrides.setEffort(key, choice.effort);
   }
+  /** Every chat of an agent back on the agent's own model and effort, as what answers it is changed. */
+  forgetChoicesOf(agentId: string): void {
+    this.modelOverrides.clearAgent(agentId);
+  }
   chatTypeOf(...args: Parameters<ChatDirectory["chatTypeOf"]>) { return this.chats.chatTypeOf(...args); }
   reachableChats() { return this.chats.reachableChats(); }
   knownRooms() { return this.chats.knownRooms(); }

@@ -102,10 +102,14 @@ export interface AgentCli {
   saysUse?: boolean;
   permissions: CliPreset;
   /**
-   * It is the orchestrator: its CLI asks before a command whatever is chosen, never free in its folder, and an admin
-   * answers what it asks. `permissions` is then what it runs in.
+   * It is the orchestrator: what its CLI asks, an admin alone answers.
    */
   asksAdmin?: true;
+  /**
+   * The agents here run as the daemon's own user (a Mac, a container without theirs): nothing holds a CLI to its
+   * folder, so Free in its folder is free of the folder too.
+   */
+  sharesUser?: true;
   /**
    * Its pack names no model of Nouride's (an install on a subscription alone): while its CLI cannot answer, signed out
    * or at its account's limit, nothing answers in its place.

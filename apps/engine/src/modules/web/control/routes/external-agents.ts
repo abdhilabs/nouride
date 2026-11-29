@@ -19,12 +19,12 @@ import type { ExternalAgents } from "@/modules/external-agents/index.ts";
 import type { UseSeen } from "@/modules/external-agents/account-use.ts";
 import type { ControlApp, ControlDeps } from "../types.ts";
 import { jsonBody } from "../payloads.ts";
-import { INCOMPLETE, NOT_RUNNING, NOT_SAVED, notSaved } from "../plain.ts";
+import { NOT_RUNNING, NOT_SAVED } from "../plain.ts";
 
 /** What a typed answer may be: a code, a choice — never a document. */
 const ANSWER_MAX = 2000;
 
-type Ops = Pick<ExternalAgents, "room" | "scan" | "row" | "unavailable" | "preset" | "asksAdmin" | "models" | "efforts" | "profiles" | "login" | "startLogin" | "answerLogin" | "stopLogin" | "updates" | "rotation">;
+type Ops = Pick<ExternalAgents, "room" | "scan" | "row" | "unavailable" | "preset" | "asksAdmin" | "sharesUser" | "models" | "efforts" | "profiles" | "login" | "startLogin" | "answerLogin" | "stopLogin" | "updates" | "rotation">;
 
 /**
  * An agent's CLI settings as a body gives them: its model as text, its preset one of the three, and `profile` an
@@ -190,6 +190,8 @@ export function registerExternalAgentRoutes(control: ControlApp, deps: ControlDe
       permissions: external.permissions ?? ops.preset(),
       // The orchestrator's: what its CLI asks is an admin's alone to answer, and the page says so.
       ...(ops.asksAdmin(agent.config.id) ? { asksAdmin: true as const } : {}),
+      // No user of its own here: Free in its folder is free of the folder too, and the page says so.
+      ...(ops.sharesUser() ? { sharesUser: true as const } : {}),
       // No model of Nouride's to answer while its CLI cannot: the page then does not say that one does.
       ...(agent.config.llm?.provider && agent.config.llm.model ? {} : { noModel: true as const }),
       model: external.model ?? null,
@@ -234,28 +236,6 @@ export function registerExternalAgentRoutes(control: ControlApp, deps: ControlDe
       if (!set.ok) return c.json({ error: set.error, plain: NOT_SAVED }, 400);
     }
     return c.json({ ok: true } satisfies { ok: true });
-  });
-
-  /**
-   * Which coding CLI answers an agent that exists — `{ cli, profile }` — or none, `{ cli: null }` (0.8.1). Admin only, as
-   * every pack write is. A CLI that is not installed here is refused before anything is written: the agent would
-   * answer nothing.
-   */
-  control.post("/agents/:id/answered-by", async (c) => {
-    if (!deps.setup) return c.json({ error: "setup is not available on this daemon", plain: NOT_RUNNING }, 501);
-    const principal = c.get("principal");
-    if (!atLeast(principal, "admin")) return c.json({ error: "admin only" }, 403);
-    const body = ((await jsonBody(c)) ?? {}) as { cli?: unknown; profile?: unknown };
-    if (body.cli !== null && typeof body.cli !== "string") return c.json({ error: "cli is a CLI's id, or null for none", plain: INCOMPLETE }, 400);
-    if (body.profile !== undefined && typeof body.profile !== "string") return c.json({ error: "profile must be text" }, 400);
-    if (typeof body.cli === "string") {
-      if (!deps.externalAgents) return c.json({ error: "external agents are not available on this daemon", plain: NOT_RUNNING }, 501);
-      const row = (await deps.externalAgents.scan(true)).find((candidate) => candidate.id === body.cli);
-      if (row && !row.installed) return c.json({ error: `${row.name} is not installed on this machine: ${row.install}` }, 400);
-    }
-    const result = await deps.setup.setAnsweredBy({ agentId: c.req.param("id"), cli: body.cli, ...(typeof body.profile === "string" ? { profile: body.profile } : {}), actor: principal.actor });
-    // Its one field, Answered by, where the choice itself was refused (the orchestrator's own).
-    return result.ok ? c.json({ ok: true }) : c.json({ error: result.error, plain: notSaved(result.field && "who answers it") }, 400);
   });
 
   /**

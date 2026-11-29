@@ -35,8 +35,8 @@ export const BUDGET: Record<string, Budget> = {
     why: "the dashboard chat's routes together: upload, send with its page and a first message's model and effort, live, transcripts, files, delete, each answer held to the wire's type and to whose it is",
   },
   "apps/engine/src/modules/external-agents/index.ts": {
-    lines: 674,
-    why: "the service the agents' CLIs run under: connections, sessions (a chat's, a helper's by key), sign-ins, models, lent tools, parts, versions, installs, a turn's account, use, the orchestrator's mode",
+    lines: 680,
+    why: "the service the agents' CLIs run under: connections, sessions (a chat's, a helper's by key), sign-ins, models and letting them go, lent tools, parts, versions, installs, a turn's account, use",
   },
   "apps/engine/src/modules/external-agents/runner.ts": {
     lines: 451,
@@ -123,8 +123,8 @@ export const BUDGET: Record<string, Budget> = {
 /** Test files over `MAX_TEST_CODE_LINES`; new cases go in a file of their own. */
 export const TEST_BUDGET: Record<string, Budget> = {
   "apps/engine/tests/external-agents/runner.test.ts": {
-    lines: 1_155,
-    why: "a CLI's turns against the fake CLI, every case on the one `setup` that starts it: accounts, limits by refusal or use, sign-in kept, preset, the orchestrator free or asking, a helper's session, skills",
+    lines: 1_161,
+    why: "a CLI's turns against the fake CLI, every case on the one `setup` that starts it: accounts, limits by refusal or use, sign-in kept, preset with or without its own user, the orchestrator, skills",
   },
   "apps/engine/tests/pipeline/pipeline.test.ts": {
     lines: 3_849,

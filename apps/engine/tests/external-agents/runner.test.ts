@@ -205,16 +205,23 @@ describe("a turn of an external agent", () => {
     expect(await stderrSaid(connection, (line) => line.startsWith("mode:") || line.startsWith("model:"), 2)).toEqual(["mode:yolo", "model:big"]);
   });
 
-  test("where agents are not their own users, a pack's Free in its folder asks as Ask when risky does (0.8.1)", async () => {
-    // There the CLI is the daemon's user, which reads the database and the secret store: run unasked, nothing held it.
-    // The Brain tab said it asked as Risky does; only a pack that named no preset got that.
-    const { service, runner, req } = setup({ permissions: "folder" });
+  test("where agents share the daemon's user, a pack that names no preset asks before what is risky, and one that picks Free in its folder is free", async () => {
+    // There the CLI is the daemon's user, which reads the database and the secret store, and nothing holds it to a
+    // folder: asking is the default. A person who picked Free was still asked, as if the choice had not been kept.
+    const unnamed = setup();
+    await unnamed.runner.run(unnamed.req("one"));
+    const asking = await unnamed.service.connection({ config: { id: "coder", external: { cli: "fake" } }, dir: "" } as unknown as LoadedAgent);
+    expect(await stderrSaid(asking, (line) => line.startsWith("mode:"), 1)).toEqual(["mode:default"]);
+    expect(unnamed.asks.map((ask) => ask.tool)).toEqual(["fake:Bash"]);
+    const { service, runner, req, asks } = setup({ permissions: "folder" });
     await runner.run(req("one"));
     const connection = await service.connection({ config: { id: "coder", external: { cli: "fake" } }, dir: "" } as unknown as LoadedAgent);
-    expect(await stderrSaid(connection, (line) => line.startsWith("mode:"), 1)).toEqual(["mode:default"]);
-    expect([service.preset("folder"), service.preset(), service.preset("all")]).toEqual(["risky", "risky", "all"]);
+    expect(await stderrSaid(connection, (line) => line.startsWith("mode:"), 1)).toEqual(["mode:yolo"]);
+    expect(asks).toEqual([]);
+    expect([service.sharesUser(), service.preset("folder"), service.preset(), service.preset("risky"), service.preset("all")]).toEqual([true, "folder", "risky", "risky", "all"]);
+    // Each its own user: Free in its folder where none is named.
     runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
-    expect([service.preset("folder"), service.preset(), service.preset("risky")]).toEqual(["folder", "folder", "risky"]);
+    expect([service.sharesUser(), service.preset("folder"), service.preset(), service.preset("risky")]).toEqual([false, "folder", "folder", "risky"]);
   });
 
   test("the orchestrator's CLI runs as its pack says, free in its folder by default, and what it asks is an admin's to answer", async () => {
@@ -241,11 +248,11 @@ describe("a turn of an external agent", () => {
     expect(other.asks.map((ask) => [ask.tool, ask.hardlineClass])).toEqual([["fake:Bash", undefined]]);
   });
 
-  test("nothing asks before it deletes only in `folder`, where it is its own user — what a mission's page says (0.8.8)", () => {
+  test("nothing asks before it deletes only in `folder` — what a mission's page says (0.8.8)", () => {
     const { service } = setup();
     const agent = (permissions?: "folder" | "risky" | "all", external = true) => ({ config: { id: "coder", ...(external ? { external: { cli: "fake", ...(permissions ? { permissions } : {}) } } : {}) } }) as unknown as LoadedAgent;
-    // The daemon's own user: `folder` asks as `risky` does.
-    expect(service.freeToDelete(agent("folder"))).toBe(false);
+    // The daemon's own user: free where it was picked, asking where no preset is named.
+    expect([agent("folder"), agent(), agent("risky")].map((one) => service.freeToDelete(one))).toEqual([true, false, false]);
     runAgentCommandsThrough({ prefix: () => ["env"], put: () => [] });
     expect([agent("folder"), agent(), agent("risky"), agent("all")].map((one) => service.freeToDelete(one))).toEqual([true, true, false, false]);
     // An agent its own model answers, or none at all, is held by the approvals.

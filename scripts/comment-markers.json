@@ -735,7 +735,7 @@
   "apps/engine/src/modules/web/control/routes/delegate.ts": { "version": 1 },
   "apps/engine/src/modules/web/control/routes/diagnostics.ts": { "version": 12 },
   "apps/engine/src/modules/web/control/routes/drafts.ts": { "version": 2 },
-  "apps/engine/src/modules/web/control/routes/external-agents.ts": { "version": 7 },
+  "apps/engine/src/modules/web/control/routes/external-agents.ts": { "version": 6 },
   "apps/engine/src/modules/web/control/routes/groups.ts": { "version": 1 },
   "apps/engine/src/modules/web/control/routes/jobs.ts": { "version": 1 },
   "apps/engine/src/modules/web/control/routes/knowledge.ts": { "version": 5 },

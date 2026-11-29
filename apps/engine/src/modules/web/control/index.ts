@@ -80,6 +80,7 @@ import { registerAgentToolRoutes } from "./routes/agent-tools.ts";
 import { registerAgentPublicRoutes } from "./routes/agent-public.ts";
 import { registerCliJobRoutes } from "./routes/cli-jobs.ts";
 import { registerExternalAgentRoutes } from "./routes/external-agents.ts";
+import { registerAnsweredByRoutes } from "./routes/answered-by.ts";
 import { registerUpdateRoutes } from "./routes/update.ts";
 import { registerApplianceRoutes } from "./routes/appliance.ts";
 
@@ -181,6 +182,7 @@ export function mountControlRoutes(app: Hono, deps: ControlDeps): void {
   // Before `registerAgentRoutes` too: `/agents/:id/public` is not one of its actions.
   registerAgentPublicRoutes(control, deps);
   registerExternalAgentRoutes(control, deps);
+  registerAnsweredByRoutes(control, deps);
   registerCliJobRoutes(control, deps);
   // Before `registerAgentRoutes` as well: `name` and `headline` are not actions of an agent.
   registerAgentIdentityRoutes(control, deps);

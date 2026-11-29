@@ -392,14 +392,30 @@ export class ExternalAgents implements RunnerHost {
     } else this.reasons.delete(agentId);
   }
 
+  /**
+   * What an agent's CLI offered, let go: another answers it now, or none. Kept, the agent's page and its chats went on
+   * naming the models and the efforts of the CLI before, until the new one had answered once.
+   */
+  letGoOffered(agentId: string): void {
+    this.models.forget(agentId);
+    this.efforts.forget(agentId);
+  }
+
   preset(chosen?: ExternalPermissions): ExternalPermissions {
-    // Free in its folder is a wall only where the CLI is the agent's own user: elsewhere it is the daemon's, which reads
-    // the database and the secret store, and a pack's "folder" asks as "risky" does — as the Brain tab says.
+    // Where the CLI is the agent's own user, Free in its folder is the default: the user's rights are the wall. Where
+    // the agents share the daemon's user (a Mac, a container without theirs) there is no wall, the CLI reads the
+    // database and the secret store, and the default is to ask before what is risky. A person who picks Free there
+    // gets it: it asked as Risky did whatever was picked, a choice the page showed as taken and did not keep. The
+    // page says what it means on such a server (`sharesUser`).
     // The orchestrator's is its pack's too, Free in its folder by default as any agent's on a coding CLI: a person who
     // set theirs up on a subscription was asked before every command of their own orchestrator and could not turn
     // that off. What it does ask is still an admin's alone to answer (`asksAdmin`).
-    if (!agentCommandsHaveOwnUsers()) return chosen === "all" ? "all" : "risky";
-    return chosen ?? "folder";
+    return chosen ?? (agentCommandsHaveOwnUsers() ? "folder" : "risky");
+  }
+
+  /** Whether the agents' CLIs run as the daemon's own user here: nothing holds one to its folder then. */
+  sharesUser(): boolean {
+    return !agentCommandsHaveOwnUsers();
   }
 
   /**

@@ -226,6 +226,14 @@ export class SessionStore {
     this.db.prepare("UPDATE sessions SET model_override = NULL WHERE id = ?").run(id);
   }
 
+  /**
+   * Every conversation of an agent back on its agent's own model and effort: what answers the agent was changed, and
+   * a model picked in a chat is a name the one before took. Kept, a chat on Gemini asked Claude Code for Gemini.
+   */
+  dropChoicesOf(agentId: string): void {
+    this.db.prepare("UPDATE sessions SET model_override = NULL, effort_override = NULL WHERE agent_id = ? AND (model_override IS NOT NULL OR effort_override IS NOT NULL)").run(agentId);
+  }
+
   /** And `/effort`'s: `/effort default`, a lock, and the same endings. */
   dropEffort(id: string): void {
     this.db.prepare("UPDATE sessions SET effort_override = NULL WHERE id = ?").run(id);
