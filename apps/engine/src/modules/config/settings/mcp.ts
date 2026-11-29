@@ -11,7 +11,7 @@
 
 import { assertSecretName } from "@nouride/secrets";
 import { join, parseToml } from "@nouride/runtime";
-import { MCP_FILE, mcpLibraryPath, parseAgentMcp, parseMcpLibrary, readMcpLibrary, renderAgentMcp } from "@nouride/persona";
+import { MCP_FILE, mcpLibraryPath, parseAgentMcp, parseMcpLibraryText, readMcpLibrary, renderAgentMcp } from "@nouride/persona";
 import { createLogger, type AgentMcpChoice, type McpServerConfig } from "@nouride/shared";
 import { editPackFile } from "@/modules/config/config-file.ts";
 import { removeMcpServer as removeFromToml, upsertMcpServer, type McpServerEdit } from "@/modules/config/edit-blocks.ts";
@@ -108,7 +108,7 @@ export async function saveLibraryServer(deps: SettingsDeps, input: {
     edit: (text) => {
       const next = upsertMcpServer(text, { ...server, ...credential.fields });
       // The loader's own reading, so nothing is written that the agents would then refuse.
-      parseMcpLibrary(parseToml<Record<string, unknown>>(next));
+      parseMcpLibraryText(next);
       return next;
     },
   });

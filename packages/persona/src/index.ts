@@ -45,7 +45,7 @@ export {
   MCP_FILE,
   mcpLibraryPath,
   parseAgentMcp,
-  parseMcpLibrary,
+  parseMcpLibraryText,
   readAgentMcp,
   readMcpLibrary,
   renderAgentMcp,

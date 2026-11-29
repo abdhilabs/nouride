@@ -7,8 +7,7 @@
  * the library's, as its `auth_secret` is. A literal is the server's, the same for every agent on it.
  */
 
-import { parseToml } from "@nouride/runtime";
-import { mcpLibraryPath, parseMcpLibrary, readMcpLibrary } from "@nouride/persona";
+import { mcpLibraryPath, parseMcpLibraryText, readMcpLibrary } from "@nouride/persona";
 import { createLogger, type McpServerConfig } from "@nouride/shared";
 import { editPackFile } from "@/modules/config/config-file.ts";
 import { upsertMcpServer, type McpServerEdit } from "@/modules/config/edit-blocks.ts";
@@ -74,7 +73,7 @@ async function libraryHeader(change: HeaderChange, server: McpServerConfig, head
     edit: (text) => {
       const next = upsertMcpServer(text, edit);
       // The loader's own reading: a header another key already sets, or a literal that looks like a key, is refused.
-      parseMcpLibrary(parseToml<Record<string, unknown>>(next));
+      parseMcpLibraryText(next);
       return next;
     },
   });

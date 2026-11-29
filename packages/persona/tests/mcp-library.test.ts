@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { parseToml } from "@nouride/runtime";
 import type { McpServerConfig } from "@nouride/shared";
-import { effectiveMcpServers, parseAgentMcp, parseMcpLibrary, readMcpLibrary, renderAgentMcp, SHARED_LOGIN } from "../src/mcp-library.ts";
+import { effectiveMcpServers, parseAgentMcp, parseMcpLibrary, parseMcpLibraryText, readMcpLibrary, renderAgentMcp, SHARED_LOGIN } from "../src/mcp-library.ts";
 
 const notion: McpServerConfig = { name: "notion", transport: "streamable-http", url: "https://mcp.notion.com/mcp" };
 const github: McpServerConfig = { name: "github", transport: "stdio", command: "npx", args: ["-y", "gh-mcp"], envSecrets: { GITHUB_TOKEN: "mcp-lib-github-github_token", GITHUB_HOST: "mcp-lib-github-github_host" } };
@@ -93,6 +93,38 @@ describe("the library", () => {
     writeFileSync(path, "[[servers]]\nname = 'b'\ntransport = 'stdio'\ncommand = 'npx'\n");
     utimesSync(path, same, same);
     expect((await readMcpLibrary(dir)).servers.map((server) => server.name)).toEqual(["b"]);
+  });
+
+  /**
+   * Issue #43: a `[servers.identity]` with no `[[servers]]` above it read as "[[servers]] must be a list", and one written
+   * before its server as TOML's "Cannot redefine table" — neither said that the block order is the rule, or where.
+   */
+  describe("a server's sub-table above every [[servers]] entry is said by its line and the rule", () => {
+    const identity = '[servers.identity]\nheader = "x-actor"\nformat = "{accounts}"\n';
+    const crm = '[[servers]]\nname = "crm"\ntransport = "streamable-http"\nurl = "https://crm.example/mcp"\n';
+
+    test("alone, with no server: it belongs to none, and the message says where it must go", () => {
+      const text = `# the CRM's sender\n${identity}`;
+      expect(() => parseMcpLibraryText(text)).toThrow("agents/mcp.toml line 2: [servers.identity] belongs to no server: there is no [[servers]] entry above it.");
+      expect(() => parseMcpLibraryText(text)).toThrow("must come after that server's [[servers]] entry and its keys");
+    });
+
+    test("written before its server: the server after it is named with its line", () => {
+      const text = `${identity}\n${crm}`;
+      expect(() => parseMcpLibraryText(text)).toThrow('agents/mcp.toml line 1: [servers.identity] comes before every [[servers]] entry; the first is "crm" (line 5).');
+      expect(() => parseMcpLibraryText(text)).toThrow("Move it below the keys of the server it is for.");
+    });
+
+    test("in its place it is that server's, and the daemon's reader takes it", async () => {
+      expect(parseMcpLibraryText(`${crm}\n${identity}`)).toEqual([expect.objectContaining({ name: "crm", identity: expect.objectContaining({ header: "x-actor" }) })]);
+      writeFileSync(join(dir, "mcp.toml"), `${identity}\n${crm}`);
+      expect((await readMcpLibrary(dir)).error).toContain('the first is "crm" (line 5)');
+    });
+
+    test("any other TOML mistake is TOML's own message, as before", () => {
+      expect(() => parseMcpLibraryText("[[servers]\nname = 1\n")).toThrow("TOML");
+      expect(parseMcpLibraryText("  \n")).toEqual([]);
+    });
   });
 
   test("none at all is an empty library, not an error", async () => {
