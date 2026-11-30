@@ -132,6 +132,25 @@ describe("web_search", () => {
     expect(result.content).toContain("A fast runtime");
   });
 
+  test("normalizes empty optional tool fields to Brave defaults", async () => {
+    let seenUrl = "";
+    const tool = createWebSearchTool({
+      searchApiKey: "brave-key",
+      fetchImpl: fetchReturning(BRAVE_BODY, 200, (url) => {
+        seenUrl = url;
+      }),
+    });
+
+    const result = await tool!.execute(
+      { query: "bun runtime", queries: [], sources: [], lang: "", recent: false, kind: "web" },
+      ctx,
+    );
+
+    expect(seenUrl).toContain("api.search.brave.com");
+    expect(result.isError).toBe(false);
+    expect(result.content).toContain("https://bun.sh");
+  });
+
   test("searxng: asks for JSON, sends no bearer, and reads `content`", async () => {
     let seenUrl = "";
     let seenHeaders: Record<string, string> = {};

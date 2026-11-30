@@ -21,7 +21,9 @@ export type QueryOutcome =
 /** `query` or `queries`, as a list with duplicates dropped, or the sentence explaining what is wrong. */
 export function parseQueries(query: unknown, queries: unknown): { queries: string[]; batch: boolean } | string {
   const hasOne = query !== undefined && query !== null && query !== "";
-  const hasMany = queries !== undefined && queries !== null;
+  // Some model/tool adapters serialize an omitted optional array as []. Treat that as absent,
+  // not as a second search input that conflicts with `query`.
+  const hasMany = queries !== undefined && queries !== null && !(Array.isArray(queries) && queries.length === 0);
   if (hasOne && hasMany) return "Pass `query` or `queries`, not both.";
   if (hasOne) {
     return typeof query === "string" && query.trim()

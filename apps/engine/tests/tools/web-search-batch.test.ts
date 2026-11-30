@@ -73,6 +73,14 @@ describe("several queries in one call", () => {
 });
 
 describe("what it accepts", () => {
+  test("an empty batch field from the tool call does not invalidate a single query", async () => {
+    const { tool } = toolAnswering();
+    const result = await tool.execute({ query: "nouride brave search", queries: [] }, {} as never);
+
+    expect(result.isError).toBe(false);
+    expect(result.content).toContain('Results for "nouride brave search"');
+  });
+
   test("refuses both, neither, too many, and blanks — each with a sentence that says why", () => {
     expect(parseQueries("a", ["b"])).toContain("not both");
     expect(parseQueries(undefined, undefined)).toContain("Pass `query`");

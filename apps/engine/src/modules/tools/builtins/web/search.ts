@@ -492,14 +492,18 @@ function stripTags(text: string): string {
 /** `sources`, `lang` and `recent`, or a sentence saying what is wrong with them. */
 function parseIntent(sources: unknown, lang: unknown, recent: unknown): SearchIntent | string {
   let groups = DEFAULT_SEARCH_INTENT.groups;
-  if (sources !== undefined) {
-    if (!Array.isArray(sources) || sources.some((s) => !SEARCH_GROUPS.includes(s as SearchGroup)) || sources.length === 0) {
+  // Tool-call adapters may materialize omitted optional fields as empty arrays/strings.
+  const hasSources = sources !== undefined && sources !== null && !(Array.isArray(sources) && sources.length === 0);
+  if (hasSources) {
+    if (!Array.isArray(sources) || sources.some((s) => !SEARCH_GROUPS.includes(s as SearchGroup))) {
       return `\`sources\` takes a non-empty list of: ${SEARCH_GROUPS.join(", ")}.`;
     }
     groups = [...new Set(sources as SearchGroup[])];
   }
-  if (lang !== undefined && (typeof lang !== "string" || !/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/i.test(lang))) {
+  const hasLang = lang !== undefined && lang !== null && lang !== "";
+  if (hasLang && (typeof lang !== "string" || !/^[a-z]{2,3}(-[a-z0-9]{2,4})?$/i.test(lang))) {
     return '`lang` is a language tag such as "en", "id", "ja" or "pt-BR".';
   }
-  return { groups, lang: (lang as string | undefined) ?? DEFAULT_SEARCH_INTENT.lang, recent: recent === true };
+  const language = hasLang ? (lang as string) : DEFAULT_SEARCH_INTENT.lang;
+  return { groups, lang: language, recent: recent === true };
 }
